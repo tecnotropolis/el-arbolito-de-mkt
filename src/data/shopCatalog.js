@@ -34,7 +34,7 @@ export const SHOP_ITEMS = [
     icon: '🤖',
     name: 'Duende Cyborg 3D',
     desc: 'Duende futurista con armadura titanio, visor neón cian y reactor LED. Camina, saluda, charla con los duendes y entrega regalos en el árbol.',
-    price: 60,
+    price: 25,
     featured: true,
     effect: { type: 'companion', value: 'cyborg_elf' },
   },
@@ -44,7 +44,7 @@ export const SHOP_ITEMS = [
     icon: '🧚',
     name: 'Hada de Batalla 3D',
     desc: 'Guerrera mágica con alas de cristal en movimiento, espada luminosa y armadura dorada. Flota alrededor del árbol protegiendo los regalos.',
-    price: 75,
+    price: 30,
     featured: true,
     effect: { type: 'companion', value: 'battle_fairy' },
   },
@@ -54,7 +54,7 @@ export const SHOP_ITEMS = [
     icon: '🦌',
     name: 'Reno Zombie 3D',
     desc: 'Reno navideño zombificado con ojos neón verdes, astas épicas y bufanda festiva. Trota por la nieve, interactúa y cuida el árbol.',
-    price: 65,
+    price: 25,
     featured: true,
     effect: { type: 'companion', value: 'zombie_reindeer' },
   },
@@ -64,7 +64,7 @@ export const SHOP_ITEMS = [
     icon: '🚃',
     name: 'Vagón Extra del Tren (+1 · Máx 5)',
     desc: 'Añade un nuevo vagón navideño al tren sobre rieles (hasta 5 vagones extra además de la locomotora y el vagón inicial). ¡Cada vagón tiene diseño único!',
-    price: 45,
+    price: 25,
     featured: true,
     maxExtraWagons: 5,
     effect: { type: 'train_wagon', value: 1 },
@@ -102,7 +102,7 @@ export const SHOP_ITEMS = [
     icon: '🫧',
     name: 'Bambalinas de Cristal',
     desc: 'Esferas perla, champán y rosa con reflejo vivo',
-    price: 20,
+    price: 15,
     effect: { type: 'baubles', value: 'glass' },
   },
   {
@@ -111,7 +111,7 @@ export const SHOP_ITEMS = [
     icon: '🎀',
     name: 'Bambalinas Oro & Rubí',
     desc: 'Edición clásica de lujo en latón dorado y rubí',
-    price: 30,
+    price: 25,
     effect: { type: 'baubles', value: 'vintage' },
   },
   {
@@ -120,7 +120,7 @@ export const SHOP_ITEMS = [
     icon: '🏺',
     name: 'Bambalinas Cerámica Nórdica',
     desc: 'Acabado artesanal marfil, azul noche y oro',
-    price: 25,
+    price: 20,
     effect: { type: 'baubles', value: 'ceramic' },
   },
 
@@ -131,7 +131,7 @@ export const SHOP_ITEMS = [
     icon: '🕯️',
     name: 'Luces Brillo Vela',
     desc: 'Guirnalda cálida dorada con resplandor envolvente',
-    price: 20,
+    price: 15,
     effect: { type: 'lights', value: 'warm' },
   },
   {
@@ -140,7 +140,7 @@ export const SHOP_ITEMS = [
     icon: '✨',
     name: 'Luces Festivas Multicolor',
     desc: 'Destellos en tonos joya alrededor de cada rama',
-    price: 25,
+    price: 20,
     effect: { type: 'lights', value: 'colorful' },
   },
   {
@@ -149,7 +149,7 @@ export const SHOP_ITEMS = [
     icon: '🌌',
     name: 'Luces Aurora Boreal',
     desc: 'Brillo ártico esmeralda, turquesa y dorado',
-    price: 40,
+    price: 30,
     effect: { type: 'lights', value: 'aurora' },
   },
 
@@ -160,7 +160,7 @@ export const SHOP_ITEMS = [
     icon: '⭐',
     name: 'Estrella Dorada 3D',
     desc: 'Estrella escultórica de 8 puntas radiante 360°',
-    price: 30,
+    price: 20,
     effect: { type: 'topper', value: 'star' },
   },
   {
@@ -169,7 +169,7 @@ export const SHOP_ITEMS = [
     icon: '💎',
     name: 'Diamante de Hielo',
     desc: 'Corona cristalina tallada que refleja la nieve',
-    price: 40,
+    price: 30,
     effect: { type: 'topper', value: 'diamond' },
   },
   {
@@ -178,7 +178,7 @@ export const SHOP_ITEMS = [
     icon: '💛',
     name: 'Corazón de Oro',
     desc: 'Símbolo de cariño y amistad en la cima del árbol',
-    price: 35,
+    price: 25,
     effect: { type: 'topper', value: 'heart' },
   },
   {
@@ -187,7 +187,7 @@ export const SHOP_ITEMS = [
     icon: '🌙',
     name: 'Luna Creciente Nórdica',
     desc: 'Media luna dorada de ensueño invernal',
-    price: 35,
+    price: 25,
     effect: { type: 'topper', value: 'moon' },
   },
   {
@@ -196,7 +196,7 @@ export const SHOP_ITEMS = [
     icon: '✿',
     name: 'Flor Invernal Dorada',
     desc: 'Detalle botánico delicado para coronar el pino',
-    price: 30,
+    price: 20,
     effect: { type: 'topper', value: 'flower' },
   },
 
@@ -207,7 +207,7 @@ export const SHOP_ITEMS = [
     icon: '🌸',
     name: 'Nieve Rosa Escarchada',
     desc: 'Tiñe las ramas nevadas con un rubor pastel mágico',
-    price: 35,
+    price: 20,
     effect: { type: 'glaze', value: 'rose' },
   },
   {
@@ -216,7 +216,7 @@ export const SHOP_ITEMS = [
     icon: '👑',
     name: 'Nieve Oro Champán',
     desc: 'Escarcha dorada couture sobre todo el follaje',
-    price: 45,
+    price: 25,
     effect: { type: 'glaze', value: 'antique_gold' },
   },
   {
@@ -225,7 +225,7 @@ export const SHOP_ITEMS = [
     icon: '❄️',
     name: 'Escarcha Azul Invernal',
     desc: 'Tono zafiro helado ideal para noches estrelladas',
-    price: 35,
+    price: 20,
     effect: { type: 'glaze', value: 'ink' },
   },
   {
@@ -234,7 +234,7 @@ export const SHOP_ITEMS = [
     icon: '🌠',
     name: 'Escenario Aurora Boreal',
     desc: 'Regala un paisaje nocturno bajo la aurora boreal',
-    price: 50,
+    price: 30,
     effect: { type: 'atmosphere', value: 'aurora' },
   },
   {
@@ -243,7 +243,7 @@ export const SHOP_ITEMS = [
     icon: '🔥',
     name: 'Escenario Velada Dorada',
     desc: 'Atmósfera cálida de cabaña nevada al atardecer',
-    price: 40,
+    price: 25,
     effect: { type: 'atmosphere', value: 'velada' },
   },
   {
@@ -252,7 +252,7 @@ export const SHOP_ITEMS = [
     icon: '🎅',
     name: 'Show de Duendes y Destellos',
     desc: 'Envía una lluvia mágica de luces y saludo de duendes',
-    price: 15,
+    price: 10,
     effect: { type: 'magic_show', value: true },
   },
 ];

@@ -37,6 +37,8 @@ const PUBLIC_REVEAL_ISO = (process.env.PUBLIC_REVEAL_ISO || '').trim() || '2026-
 const PUBLIC_REVEAL_MS = Date.parse(PUBLIC_REVEAL_ISO);
 
 const WELCOME_HEARTS = 50;
+const GLOBAL_BONUS_HEARTS = 100;
+const GLOBAL_BONUS_ID = 'bonus_100_dec2026_v1';
 const MAX_GIFTS_SENT_PER_USER = 5;
 const KRAMPUS_PRICE = 200;
 const SUPER_KRAMPUS_PRICE = 500;
@@ -256,10 +258,48 @@ async function loadInitialDb() {
           role: isEmailAdmin(p.email) ? 'admin' : 'member',
           giftsSentCount: Number(p.giftsSentCount) || 0,
           usedSuperKrampus: Boolean(p.usedSuperKrampus),
+          appliedBonuses: { ...(p.appliedBonuses || {}) },
         })),
         chat: Array.isArray(parsed.chat) ? parsed.chat : [],
         krampusLog: Array.isArray(parsed.krampusLog) ? parsed.krampusLog : [],
+        battleLog: Array.isArray(parsed.battleLog) ? parsed.battleLog : [],
       };
+
+      // Idempotent one-time +100 Corazones global bonus for ALL existing participants
+      const nowIso = new Date().toISOString();
+      let bonusRecipients = 0;
+      for (const p of dbState.participants) {
+        if (!p.appliedBonuses[GLOBAL_BONUS_ID]) {
+          p.hearts = (Number(p.hearts) || 0) + GLOBAL_BONUS_HEARTS;
+          p.appliedBonuses[GLOBAL_BONUS_ID] = nowIso;
+          p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+          p.heartsHistory.unshift({
+            id: `h-bonus100-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            delta: GLOBAL_BONUS_HEARTS,
+            label: '🎁✨ Bonus especial navideño para todos (+100 ❤️)',
+            createdAt: nowIso,
+          });
+          bonusRecipients += 1;
+        }
+      }
+      if (bonusRecipients > 0) {
+        dbState.version += 1;
+        dbState.updatedAt = nowIso;
+        dbState.chat.unshift({
+          id: `chat-bonus100-${Date.now()}`,
+          type: 'system_notice',
+          authorId: 'system',
+          authorName: 'Mi Árbol de Navidad',
+          authorRole: 'system',
+          text: `🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +${GLOBAL_BONUS_HEARTS} Corazones de regalo y los precios de la Boutique ahora tienen máximo 30 ❤️ (excepto Krampus y Súper Krampus). ¡A decorar y batallar! 🎄⚔️`,
+          mentions: [],
+          createdAt: nowIso,
+        });
+        if (dbState.chat.length > 180) dbState.chat.length = 180;
+        await persistDbAtomic();
+        console.log(`[server] Applied +${GLOBAL_BONUS_HEARTS} hearts bonus (${GLOBAL_BONUS_ID}) to ${bonusRecipients} participants`);
+      }
+
       console.log(`[server] Loaded clean production DB v3 (${dbState.participants.length} participants)`);
       return;
     }
@@ -1227,14 +1267,25 @@ async function handleApi(req, res, url) {
       if (decision === 'approved') {
         target.approvalStatus = 'approved';
         target.approvedAt = nowIso;
-        if (!target.welcomeBonusAwarded && (Number(target.hearts) || 0) === 0) {
-          target.hearts = WELCOME_HEARTS;
+        target.appliedBonuses = { ...(target.appliedBonuses || {}) };
+        target.heartsHistory = target.heartsHistory || [];
+        if (!target.welcomeBonusAwarded) {
+          target.hearts = (Number(target.hearts) || 0) + WELCOME_HEARTS;
           target.welcomeBonusAwarded = true;
-          target.heartsHistory = target.heartsHistory || [];
           target.heartsHistory.unshift({
             id: `h-welcome-${Date.now()}`,
             delta: WELCOME_HEARTS,
             label: 'Bono de bienvenida al ser aprobado 🎄',
+            createdAt: nowIso,
+          });
+        }
+        if (!target.appliedBonuses[GLOBAL_BONUS_ID]) {
+          target.hearts = (Number(target.hearts) || 0) + GLOBAL_BONUS_HEARTS;
+          target.appliedBonuses[GLOBAL_BONUS_ID] = nowIso;
+          target.heartsHistory.unshift({
+            id: `h-bonus100-${Date.now()}`,
+            delta: GLOBAL_BONUS_HEARTS,
+            label: '🎁✨ Bonus especial navideño para todos (+100 ❤️)',
             createdAt: nowIso,
           });
         }
