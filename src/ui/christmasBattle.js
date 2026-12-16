@@ -7,8 +7,19 @@ import {
 } from '../data/battleCatalog.js';
 import { CommunityStore } from '../services/communityStore.js';
 
-const WORLD_W = 920;
-const WORLD_H = 540;
+const WORLD_W = 1120;
+const WORLD_H = 630;
+
+// Preloaded painterly Lords Mobile Kingdom Map assets (cached once across sessions)
+function loadMapImage(src) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  return img;
+}
+const MAP_BG_IMG = loadMapImage('./battle/kingdom_map_bg.jpg');
+const CASTLE_SPRITE_IMG = loadMapImage('./battle/castle_sprite.png');
+const BOSS_DRAGON_IMG = loadMapImage('./battle/boss_dragon.png');
 
 const FORMATIONS = [
   {
@@ -60,6 +71,13 @@ function computeMight(b) {
     (Number(b?.defenses?.anti_air) || 0) * 180 +
     (Number(b?.defenses?.ground_defense) || 0) * 200
   );
+}
+
+function computeCastleLevel(b) {
+  const might = computeMight(b);
+  const wins = Number(b?.stats?.wins) || 0;
+  const lv = 1 + Math.min(8, Math.floor(might / 220) + wins);
+  return Math.max(1, lv);
 }
 
 function sumValues(obj) {
@@ -118,6 +136,11 @@ export function createChristmasBattleController({
   const balanceEl = dialog.querySelector('#battle-hearts-balance');
   const mightEl = dialog.querySelector('#battle-might-value');
   const coordsEl = dialog.querySelector('#battle-map-coords');
+  const hudHeartsEl = dialog.querySelector('#battle-hud-hearts');
+  const hudArmyEl = dialog.querySelector('#battle-hud-army');
+  const hudDefsEl = dialog.querySelector('#battle-hud-defs');
+  const dockWarBadge = dialog.querySelector('#battle-dock-war-badge');
+  const dockGardenDot = dialog.querySelector('#battle-dock-garden-dot');
   const armyStripEl = dialog.querySelector('#battle-my-army-strip');
   const territoryChipsEl = dialog.querySelector('#battle-territory-chips');
   const selectedCardEl = dialog.querySelector('#battle-selected-territory');
@@ -149,29 +172,19 @@ export function createChristmasBattleController({
     targetZoom: 1,
   };
 
-  // Ambient floating magical dust motes (inspired by lordsmobile.igg.com particles)
-  const dustMotes = Array.from({ length: 34 }, (_, i) => ({
-    wx: ((i * 197) % WORLD_W),
-    wy: ((i * 131) % WORLD_H),
-    r: 1.2 + (i % 3) * 0.85,
-    vx: 4 + (i % 5) * 2.2,
-    vy: -6 - (i % 4) * 2.5,
-    hue: i % 3 === 0 ? 'rgba(255, 224, 130, 0.55)' : i % 3 === 1 ? 'rgba(130, 232, 255, 0.45)' : 'rgba(255, 255, 255, 0.4)',
-  }));
-
-  // Decorative Kingdom Terrain Props (mountains + pine clusters around the Wonder)
-  const mountainPeaks = [
-    { x: 95, y: 74, s: 1.05 },
-    { x: 165, y: 58, s: 0.85 },
-    { x: 760, y: 66, s: 1.15 },
-    { x: 830, y: 92, s: 0.88 },
-    { x: 86, y: 465, s: 0.92 },
-    { x: 834, y: 458, s: 1.02 },
+  // Roaming World Boss Frost Dragons (iconic Lords Mobile monsters with HP bars!)
+  const worldBosses = [
+    { wx: 292, wy: 158, level: 1, hpText: '86.62%', hpPct: 0.8662, flip: false },
+    { wx: 965, wy: 345, level: 1, hpText: '99.23%', hpPct: 0.9923, flip: true },
   ];
-  const pineGroves = [
-    { x: 240, y: 90 }, { x: 262, y: 102 }, { x: 660, y: 88 }, { x: 685, y: 104 },
-    { x: 140, y: 265 }, { x: 785, y: 255 }, { x: 230, y: 460 }, { x: 695, y: 452 },
-    { x: 350, y: 486 }, { x: 585, y: 482 },
+
+  // Decorative Resource Tiles (Crystal veins, stone quarries, timber camps with blue level ribbons!)
+  const resourceNodes = [
+    { wx: 695, wy: 68, kind: 'crystal', lv: 1 },
+    { wx: 472, wy: 242, kind: 'ruins', lv: 1 },
+    { wx: 392, wy: 382, kind: 'stone', lv: 1 },
+    { wx: 214, wy: 396, kind: 'timber', lv: 1 },
+    { wx: 928, wy: 102, kind: 'gold', lv: 2 },
   ];
 
   const getActiveParticipants = () => {
@@ -191,21 +204,21 @@ export function createChristmasBattleController({
   };
 
   function clampCamera() {
-    cam.targetZoom = Math.max(0.85, Math.min(2.15, cam.targetZoom));
-    const padX = WORLD_W * 0.42;
-    const padY = WORLD_H * 0.42;
+    cam.targetZoom = Math.max(0.85, Math.min(2.2, cam.targetZoom));
+    const padX = WORLD_W * 0.4;
+    const padY = WORLD_H * 0.4;
     cam.targetX = Math.max(WORLD_W / 2 - padX, Math.min(WORLD_W / 2 + padX, cam.targetX));
     cam.targetY = Math.max(WORLD_H / 2 - padY, Math.min(WORLD_H / 2 + padY, cam.targetY));
   }
 
   function updateCoordsBadge() {
     if (!coordsEl) return;
-    const tx = Math.round((cam.x / WORLD_W) * 999);
-    const ty = Math.round((cam.y / WORLD_H) * 999);
-    coordsEl.textContent = `K:24 · X:${String(tx).padStart(3, '0')} Y:${String(ty).padStart(3, '0')}`;
+    const tx = Math.round(120 + (cam.x / WORLD_W) * 420);
+    const ty = Math.round(740 + (cam.y / WORLD_H) * 480);
+    coordsEl.textContent = `X:${tx}  Y:${ty}`;
   }
 
-  function centerOnTerritory(id, zoom = 1.32) {
+  function centerOnTerritory(id, zoom = 1.28) {
     const node = territoryNodes.find((n) => n.id === id);
     if (!node) return;
     cam.targetX = node.wx;
@@ -236,7 +249,7 @@ export function createChristmasBattleController({
     const me = getMe();
     if (me) {
       selectedTerritoryId = me.id;
-      centerOnTerritory(me.id, 1.35);
+      centerOnTerritory(me.id, 1.32);
       renderSelectedTerritory();
       renderTerritoryChips();
     } else {
@@ -246,6 +259,29 @@ export function createChristmasBattleController({
   dialog.querySelector('#btn-map-reset')?.addEventListener('click', () => {
     sound?.playSoftClick?.();
     resetCamera();
+  });
+
+  // Wire Bottom Lords Mobile Quick Dock buttons
+  dialog.querySelectorAll('[data-dock-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound?.playSoftClick?.();
+      const act = btn.dataset.dockAction;
+      if (act === 'warlog' || act === 'garden' || act === 'armory') {
+        setActiveTab(act);
+      } else if (act === 'center-me') {
+        const me = getMe();
+        if (me) {
+          selectedTerritoryId = me.id;
+          centerOnTerritory(me.id, 1.32);
+          renderSelectedTerritory();
+          renderTerritoryChips();
+        } else {
+          resetCamera();
+        }
+      } else if (act === 'back-tree') {
+        dialog.close();
+      }
+    });
   });
 
   const setActiveTab = (tabId) => {
@@ -272,40 +308,47 @@ export function createChristmasBattleController({
     });
   });
 
-  // Concentric Lords Mobile Kingdom ring layout around the Central Golden Christmas Wonder!
+  // Spacious Isometric Staggered Kingdom Slots on Sunlit Emerald Plains (clear of left turquoise coastal bays!)
+  const ISOMETRIC_SLOTS = [
+    { wx: 560, wy: 146 },
+    { wx: 745, wy: 148 },
+    { wx: 392, wy: 215 },
+    { wx: 572, wy: 240 },
+    { wx: 758, wy: 268 },
+    { wx: 295, wy: 292 },
+    { wx: 492, wy: 342 },
+    { wx: 688, wy: 368 },
+    { wx: 862, wy: 334 },
+    { wx: 328, wy: 452 },
+    { wx: 538, wy: 472 },
+    { wx: 742, wy: 486 },
+    { wx: 912, wy: 222 },
+    { wx: 890, wy: 470 },
+    { wx: 218, wy: 194 },
+    { wx: 422, wy: 120 },
+  ];
+
   function computeKingdomLayout(list) {
     const n = list.length;
     if (n === 0) return [];
-    const cx = WORLD_W / 2;
-    const cy = WORLD_H / 2;
-
     return list.map((p, idx) => {
-      let hash = 0;
-      for (let i = 0; i < p.id.length; i++) hash = (hash * 31 + p.id.charCodeAt(i)) % 997;
-
-      // Arrange castles in an elliptical inner + outer royal ring around the central Golden Wonder
-      const innerCount = Math.min(n, 8);
       let wx;
       let wy;
-      if (idx < innerCount) {
-        const angle = (idx / innerCount) * Math.PI * 2 - Math.PI * 0.5 + ((hash % 7) - 3) * 0.03;
-        const rx = innerCount <= 4 ? 210 : 285;
-        const ry = innerCount <= 4 ? 135 : 172;
-        wx = cx + Math.cos(angle) * rx;
-        wy = cy + Math.sin(angle) * ry;
+      if (idx < ISOMETRIC_SLOTS.length) {
+        wx = ISOMETRIC_SLOTS[idx].wx;
+        wy = ISOMETRIC_SLOTS[idx].wy;
       } else {
-        const outerIdx = idx - innerCount;
-        const outerTotal = Math.max(1, n - innerCount);
-        const angle = (outerIdx / outerTotal) * Math.PI * 2 - Math.PI * 0.35;
-        wx = cx + Math.cos(angle) * 395;
-        wy = cy + Math.sin(angle) * 218;
+        const extra = idx - ISOMETRIC_SLOTS.length;
+        const col = extra % 4;
+        const row = Math.floor(extra / 4);
+        wx = 300 + col * 200 + (row % 2) * 80;
+        wy = 175 + row * 125;
       }
-
       return {
         id: p.id,
-        wx: Math.max(84, Math.min(WORLD_W - 84, wx)),
-        wy: Math.max(74, Math.min(WORLD_H - 86, wy)),
-        r: 32,
+        wx: Math.max(180, Math.min(WORLD_W - 110, wx)),
+        wy: Math.max(92, Math.min(WORLD_H - 96, wy)),
+        r: 44,
         participant: p,
       };
     });
@@ -326,7 +369,8 @@ export function createChristmasBattleController({
   }
 
   function worldToScreen(wx, wy, w, h, shakeX = 0, shakeY = 0) {
-    const baseScale = Math.min(w / WORLD_W, h / WORLD_H);
+    // Cover-fit horizontally/vertically so the emerald meadow fills the whole viewport cleanly!
+    const baseScale = Math.max(w / WORLD_W, h / WORLD_H);
     const scale = baseScale * cam.zoom;
     return {
       x: (wx - cam.x) * scale + w / 2 + shakeX,
@@ -335,375 +379,466 @@ export function createChristmasBattleController({
     };
   }
 
-  // Draw painterly snow-capped mountain peaks (Lords Mobile realm border)
-  function drawMountain(x, y, s) {
+  // Draw small Lords Mobile Blue Diagonal Level Ribbon Badge (e.g., [1] on resource tiles & [2],[3],[6] on castles!)
+  function drawLevelRibbon(x, y, label, bgColor = '#2874c8', borderColor = '#8ed8ff') {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(s, s);
     ctx.beginPath();
-    ctx.moveTo(-34, 22);
-    ctx.lineTo(-4, -26);
-    ctx.lineTo(30, 22);
+    ctx.moveTo(-10, -10);
+    ctx.lineTo(12, -10);
+    ctx.lineTo(9, 10);
+    ctx.lineTo(-13, 10);
     ctx.closePath();
-    const g = ctx.createLinearGradient(0, -26, 0, 22);
-    g.addColorStop(0, '#eef7ff');
-    g.addColorStop(0.4, '#7d9ab8');
-    g.addColorStop(1, '#263a52');
-    ctx.fillStyle = g;
+    ctx.fillStyle = bgColor;
     ctx.fill();
-    // Sunlit right snow ridge
-    ctx.beginPath();
-    ctx.moveTo(-4, -26);
-    ctx.lineTo(10, -4);
-    ctx.lineTo(1, -9);
-    ctx.lineTo(-10, -2);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawPineCluster(x, y) {
-    ctx.save();
-    ctx.translate(x, y);
-    [
-      [-8, 3, 0.8],
-      [7, 4, 0.75],
-      [0, -2, 1.0],
-    ].forEach(([ox, oy, sc]) => {
-      ctx.fillStyle = '#194538';
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - 13 * sc);
-      ctx.lineTo(ox - 7 * sc, oy + 4 * sc);
-      ctx.lineTo(ox + 7 * sc, oy + 4 * sc);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(235, 248, 255, 0.75)';
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - 13 * sc);
-      ctx.lineTo(ox - 3.5 * sc, oy - 5 * sc);
-      ctx.lineTo(ox + 3.5 * sc, oy - 5 * sc);
-      ctx.closePath();
-      ctx.fill();
-    });
-    ctx.restore();
-  }
-
-  // Draw Central Golden Christmas Wonder Palace (inspired by Lords Mobile 'Conquer Realms' Golden Wonder)
-  function drawGoldenWonder(cx, cy, tSec) {
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    // Radiant golden pulsing floor aura
-    const pulse = 1 + Math.sin(tSec * 2.4) * 0.08;
-    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 62 * pulse);
-    aura.addColorStop(0, 'rgba(255, 224, 120, 0.45)');
-    aura.addColorStop(0.55, 'rgba(240, 152, 52, 0.16)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, 0, 62 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Octagonal gilded Wonder plaza platform
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const px = Math.cos(a) * 38;
-      const py = Math.sin(a) * 26;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fillStyle = '#25334a';
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = '#f2c762';
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = borderColor;
     ctx.stroke();
 
-    // Golden Palace Citadel Keep
-    const wallGrad = ctx.createLinearGradient(-22, -26, 22, 16);
-    wallGrad.addColorStop(0, '#ffe496');
-    wallGrad.addColorStop(0.5, '#d69738');
-    wallGrad.addColorStop(1, '#7c4e18');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(-18, -14, 36, 24);
-    // Flanking golden spires
-    ctx.fillRect(-24, -18, 9, 26);
-    ctx.fillRect(15, -18, 9, 26);
-    // Central royal roof spire
-    ctx.beginPath();
-    ctx.moveTo(0, -38);
-    ctx.lineTo(-14, -14);
-    ctx.lineTo(14, -14);
-    ctx.closePath();
-    ctx.fillStyle = '#c83434';
-    ctx.fill();
-    ctx.strokeStyle = '#ffe59c';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    // Gate arch
-    ctx.fillStyle = '#201818';
-    ctx.beginPath();
-    ctx.arc(0, 10, 6, Math.PI, 0);
-    ctx.fill();
-
-    // Crown star atop Wonder
-    ctx.fillStyle = '#fff5be';
-    ctx.beginPath();
-    ctx.arc(0, -40, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wonder label plate
-    ctx.font = '800 8.5px Inter, sans-serif';
+    ctx.font = '900 11.5px Inter, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffe59c';
-    ctx.fillText('👑 WONDER REINO #24', 0, 36);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 2;
+    ctx.fillText(String(label), -1, 0.5);
     ctx.restore();
   }
 
-  // Draw 2.5D Isometric Stone Castle Fortress + Participant's Pantone Christmas Tree Keep + Defense Turrets!
+  // Draw decorative Lords Mobile Resource Nodes (Purple Crystal Vein, Ruins, Quarry, Timber Camp)
+  function drawResourceTile(res, tSec) {
+    ctx.save();
+    ctx.translate(res.wx, res.wy);
+
+    // Subtle ground shadow
+    ctx.fillStyle = 'rgba(20, 46, 16, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 26, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (res.kind === 'crystal') {
+      // Glowing amethyst crystal cluster
+      const glow = 0.25 + Math.sin(tSec * 3.2) * 0.1;
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+      g.addColorStop(0, `rgba(196, 104, 255, ${glow + 0.25})`);
+      g.addColorStop(1, 'rgba(150, 60, 240, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      [
+        [-12, 8, -4, -14, 4, 8, '#7b2cbf'],
+        [4, 9, 14, -10, 20, 9, '#9d4edd'],
+        [-6, 10, 3, -22, 12, 10, '#c77dff'],
+      ].forEach(([x1, y1, tx, ty, x2, y2, col]) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(x2, y2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 255, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    } else if (res.kind === 'ruins') {
+      // Sandy ancient ziggurat ruin
+      ctx.fillStyle = '#c89b62';
+      ctx.beginPath();
+      ctx.moveTo(-22, 12);
+      ctx.lineTo(-10, -16);
+      ctx.lineTo(10, -16);
+      ctx.lineTo(22, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#6c4924';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#e5be82';
+      ctx.fillRect(-8, -22, 16, 8);
+      ctx.fillStyle = '#3b2412';
+      ctx.fillRect(-4, -2, 8, 14);
+    } else if (res.kind === 'stone') {
+      // Rocky silver-gray quarry outcrop
+      ctx.fillStyle = '#8b96a0';
+      ctx.beginPath();
+      ctx.moveTo(-20, 10);
+      ctx.lineTo(-10, -10);
+      ctx.lineTo(4, -6);
+      ctx.lineTo(16, -12);
+      ctx.lineTo(22, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4c5660';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    } else if (res.kind === 'gold') {
+      // Gleaming gold ore vein
+      ctx.fillStyle = '#e8b339';
+      ctx.beginPath();
+      ctx.moveTo(-18, 10);
+      ctx.lineTo(-6, -12);
+      ctx.lineTo(8, -14);
+      ctx.lineTo(18, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fff0a8';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else {
+      // Timber camp
+      ctx.fillStyle = '#7e522d';
+      ctx.fillRect(-16, -4, 32, 14);
+      ctx.fillStyle = '#a46c3a';
+      ctx.fillRect(-12, -10, 24, 8);
+      ctx.strokeStyle = '#422814';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-16, -4, 32, 14);
+    }
+
+    drawLevelRibbon(22, 10, res.lv);
+    ctx.restore();
+  }
+
+  // Draw Roaming Silver Frost-Dragon World Bosses (just like the reference screenshot with `1  86.62%` red bars!)
+  function drawWorldBoss(boss, tSec) {
+    ctx.save();
+    ctx.translate(boss.wx, boss.wy);
+    const bob = Math.sin(tSec * 2.6 + boss.wx) * 2.5;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(18, 40, 14, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 32, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Transparent armored silver dragon sprite!
+    if (BOSS_DRAGON_IMG.complete && BOSS_DRAGON_IMG.naturalWidth > 0) {
+      ctx.save();
+      if (boss.flip) ctx.scale(-1, 1);
+      ctx.drawImage(BOSS_DRAGON_IMG, -44, -46 + bob, 88, 84);
+      ctx.restore();
+    } else {
+      ctx.font = '38px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🐉', 0, bob);
+    }
+
+    // Iconic Lords Mobile Dark Badge `1` + Crimson HP Percentage Bar (`86.62%` / `99.23%`)
+    const barW = 58;
+    const barH = 14;
+    const bx = -20;
+    const by = 24;
+    // Level square
+    ctx.fillStyle = 'rgba(24, 24, 28, 0.92)';
+    ctx.fillRect(bx - 18, by, 17, barH);
+    ctx.strokeStyle = '#6c7280';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 18, by, 17, barH);
+    ctx.font = '900 10.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(boss.level), bx - 9.5, by + barH / 2 + 0.5);
+
+    // Crimson HP bar
+    ctx.fillStyle = 'rgba(30, 12, 14, 0.88)';
+    ctx.fillRect(bx, by, barW, barH);
+    ctx.fillStyle = '#cc2c2c';
+    ctx.fillRect(bx + 1, by + 1, (barW - 2) * boss.hpPct, barH - 2);
+    ctx.strokeStyle = 'rgba(255, 190, 180, 0.5)';
+    ctx.strokeRect(bx, by, barW, barH);
+    ctx.font = '800 9.5px Inter, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(boss.hpText, bx + barW / 2, by + barH / 2 + 0.5);
+
+    ctx.restore();
+  }
+
+  // Draw Isometric 3D Stone Castle Fortress (`castle_sprite.png`) + Luminous Emerald Shield Dome + Blue Level Badge + Nameplate!
   function drawCastleFortress(node, isMe, isSel, tSec) {
     const p = node.participant;
     const b = getParticipantBattle(p);
     const hp = b.territoryHp;
     const isConquered = Boolean(b.conqueredBy);
-    const isBurning = (hp > 0 && hp < 65) || isConquered;
+    const isBurning = (hp > 0 && hp < 55) || isConquered;
     const isRuined = hp === 0;
-    const might = computeMight(b);
+    const hasShield = hp >= 55 && !isConquered;
+    const level = computeCastleLevel(b);
     const treeHex = /^#[0-9a-f]{6}$/i.test(p.treeConfig?.branchColor || '')
       ? p.treeConfig.branchColor
-      : '#26694a';
+      : '#1f7a46';
 
     ctx.save();
     ctx.translate(node.wx, node.wy);
 
-    // 1. Isometric Turf Hex/Diamond Tile under the Castle
+    // 1. Soft sunlit meadow ground contact shadow & golden selection ring
+    ctx.fillStyle = 'rgba(22, 52, 16, 0.36)';
     ctx.beginPath();
-    ctx.moveTo(0, -28);
-    ctx.lineTo(40, 0);
-    ctx.lineTo(0, 28);
-    ctx.lineTo(-40, 0);
-    ctx.closePath();
-    ctx.fillStyle = isMe
-      ? 'rgba(246, 204, 106, 0.24)'
-      : isRuined
-        ? 'rgba(90, 34, 34, 0.42)'
-        : isConquered
-          ? 'rgba(218, 68, 56, 0.24)'
-          : 'rgba(66, 146, 128, 0.22)';
+    ctx.ellipse(0, 16, 46, 22, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = isSel ? 2.8 : isMe ? 2 : 1.2;
-    ctx.strokeStyle = isSel
-      ? '#ffe68c'
-      : isMe
-        ? '#f4c55c'
-        : isConquered || isRuined
-          ? '#ff6b5e'
-          : 'rgba(170, 218, 255, 0.42)';
-    ctx.stroke();
 
-    // Pulsing golden selection halo (Lords Mobile target lock)
     if (isSel) {
       const pulse = 4 + Math.sin(tSec * 5.2) * 3;
       ctx.beginPath();
-      ctx.ellipse(0, 2, 42 + pulse, 28 + pulse * 0.65, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 228, 126, 0.78)';
-      ctx.lineWidth = 2;
+      ctx.ellipse(0, 14, 52 + pulse, 28 + pulse * 0.5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff08a';
+      ctx.lineWidth = 3;
       ctx.stroke();
     }
 
-    // 2. 2.5D Stone Curtain Wall & Battlements
-    ctx.fillStyle = isRuined ? '#4b454c' : isMe ? '#8c9eb4' : '#73859c';
-    ctx.strokeStyle = isMe ? '#f6d27a' : '#2a3748';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(-24, -4, 48, 20, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // Crenellations / Merlons across castle wall
-    for (let mx = -22; mx <= 16; mx += 9) {
-      if (isRuined && mx === -4) continue; // breached wall gap at 0% HP!
-      ctx.fillStyle = isRuined ? '#5c5259' : '#a4b5c9';
-      ctx.fillRect(mx, -8, 6, 5);
+    // 2. Crisp Transparent 2.5D Isometric Medieval Stone Castle Sprite!
+    if (CASTLE_SPRITE_IMG.complete && CASTLE_SPRITE_IMG.naturalWidth > 0) {
+      ctx.save();
+      if (isRuined) {
+        ctx.filter = 'brightness(0.55) saturate(0.4)';
+      }
+      ctx.drawImage(CASTLE_SPRITE_IMG, -49, -46, 98, 82);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#c8bca6';
+      ctx.fillRect(-30, -20, 60, 34);
     }
 
-    // Corner Stone Watchtowers
-    [
-      [-26, -12],
-      [18, -12],
-    ].forEach(([tx, ty]) => {
-      ctx.fillStyle = isRuined ? '#4f4850' : '#7d8fa8';
-      ctx.fillRect(tx, ty, 8, 24);
-      ctx.fillStyle = isMe ? '#d99e32' : isConquered ? '#c43b3b' : '#2e6cb8';
-      ctx.beginPath();
-      ctx.moveTo(tx - 1, ty);
-      ctx.lineTo(tx + 4, ty - 8);
-      ctx.lineTo(tx + 9, ty);
-      ctx.closePath();
-      ctx.fill();
-    });
-
-    // Castle Gatehouse Arch
-    ctx.fillStyle = '#1b1d26';
-    ctx.beginPath();
-    ctx.arc(0, 16, 6, Math.PI, 0);
-    ctx.fill();
-
-    // 3. Christmas Tree Keep rising inside the Castle Courtyard (with participant's Pantone color!)
-    ctx.fillStyle = '#5c381f';
-    ctx.fillRect(-2.5, -6, 5, 7);
+    // Tiny Participant Pantone Christmas Tree crest beside the castle courtyard gate!
+    ctx.save();
+    ctx.translate(-22, 14);
     ctx.fillStyle = treeHex;
     ctx.beginPath();
-    ctx.moveTo(0, -34);
-    ctx.lineTo(-14, -4);
-    ctx.lineTo(14, -4);
+    ctx.moveTo(0, -19);
+    ctx.lineTo(-9, 1);
+    ctx.lineTo(9, 1);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.68)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
-    // Top golden star (absent if stripped to 0% HP!)
     if (!isRuined) {
-      ctx.fillStyle = '#ffe58f';
+      ctx.fillStyle = '#ffe878';
       ctx.beginPath();
-      ctx.arc(0, -36, 3.3, 0, Math.PI * 2);
+      ctx.arc(0, -20.5, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
-    // 4. Visible Mounted Self-Defense Turrets flanking the Fortress!
-    if (b.defenses.anti_air > 0) {
-      // Glowing Anti-Air Flak Turret (left bastion)
-      ctx.fillStyle = 'rgba(30, 118, 200, 0.92)';
+    // 3. LUMINOUS TRANSLUCENT EMERALD PROTECTIVE SHIELD DOME (EXACT Lords Mobile bubble look!)
+    if (hasShield) {
+      const shimmer = 0.96 + Math.sin(tSec * 2.4 + node.wx * 0.02) * 0.04;
+      const rDome = 51 * shimmer;
+      const domeY = -2;
+
+      // Soft radial bubble body (hollow bright center → glowing luminous green rim!)
+      const bubbleGrad = ctx.createRadialGradient(-10, domeY - 16, 10, 0, domeY, rDome);
+      bubbleGrad.addColorStop(0, 'rgba(235, 255, 224, 0.06)');
+      bubbleGrad.addColorStop(0.58, 'rgba(156, 255, 134, 0.14)');
+      bubbleGrad.addColorStop(0.86, 'rgba(164, 255, 128, 0.34)');
+      bubbleGrad.addColorStop(0.96, 'rgba(220, 255, 198, 0.62)');
+      bubbleGrad.addColorStop(1, 'rgba(140, 255, 120, 0.02)');
+
+      ctx.fillStyle = bubbleGrad;
       ctx.beginPath();
-      ctx.arc(-32, -10, 9.5, 0, Math.PI * 2);
+      ctx.arc(0, domeY, rDome, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#8ce0ff';
+
+      // Subtle crisp outer green-white dome rim arc
+      ctx.strokeStyle = isMe ? 'rgba(152, 255, 232, 0.72)' : 'rgba(202, 255, 178, 0.68)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, domeY, rDome - 1.5, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.stroke();
+
+      // Top glossy bubble specular crescent highlight
+      ctx.strokeStyle = 'rgba(244, 255, 238, 0.52)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, domeY, rDome - 6, -Math.PI * 0.78, -Math.PI * 0.28);
+      ctx.stroke();
+    }
+
+    // 4. Mounted Self-Defense Badges (🎯 AA / 🏰 Ground Defense) when active
+    if (b.defenses.anti_air > 0) {
+      ctx.fillStyle = 'rgba(18, 92, 176, 0.92)';
+      ctx.beginPath();
+      ctx.arc(-44, -18, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#9ee8ff';
       ctx.lineWidth = 1.3;
       ctx.stroke();
-      ctx.font = '11px sans-serif';
+      ctx.font = '10.5px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🎯', -32, -10);
+      ctx.fillText('🎯', -44, -18);
     }
     if (b.defenses.ground_defense > 0) {
-      // Fortified Ground Bastion Tower (right bastion)
-      ctx.fillStyle = 'rgba(180, 118, 36, 0.94)';
+      ctx.fillStyle = 'rgba(168, 102, 20, 0.92)';
       ctx.beginPath();
-      ctx.arc(32, -10, 9.5, 0, Math.PI * 2);
+      ctx.arc(44, -18, 9.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffe194';
+      ctx.strokeStyle = '#ffe394';
       ctx.lineWidth = 1.3;
       ctx.stroke();
-      ctx.font = '11px sans-serif';
+      ctx.font = '10.5px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🏰', 32, -10);
+      ctx.fillText('🏰', 44, -18);
     }
 
-    // 5. Animated Castle Fire & Smoke Plumes when damaged or conquered!
+    // 5. Animated Fire & Smoke Plumes when damaged or conquered!
     if (isBurning) {
       const flick = Math.sin(tSec * 14 + node.wx) * 2.5;
-      ctx.fillStyle = 'rgba(255, 118, 32, 0.85)';
+      ctx.fillStyle = 'rgba(255, 110, 24, 0.88)';
       ctx.beginPath();
-      ctx.arc(-10, -2 + flick * 0.4, 5.5, 0, Math.PI * 2);
-      ctx.arc(11, -3 - flick * 0.4, 5, 0, Math.PI * 2);
+      ctx.arc(-14, -6 + flick * 0.4, 7, 0, Math.PI * 2);
+      ctx.arc(12, -10 - flick * 0.4, 6.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 224, 110, 0.9)';
+      ctx.fillStyle = 'rgba(255, 234, 118, 0.92)';
       ctx.beginPath();
-      ctx.arc(-10, -2, 2.8, 0, Math.PI * 2);
-      ctx.arc(11, -3, 2.5, 0, Math.PI * 2);
+      ctx.arc(-14, -6, 3.4, 0, Math.PI * 2);
+      ctx.arc(12, -10, 3, 0, Math.PI * 2);
       ctx.fill();
-      // Rising smoke wisps
-      const smokeY = -14 - ((tSec * 18 + node.wy) % 18);
-      ctx.fillStyle = 'rgba(40, 44, 54, 0.42)';
+      const smokeY = -22 - ((tSec * 18 + node.wy) % 22);
+      ctx.fillStyle = 'rgba(34, 38, 46, 0.42)';
       ctx.beginPath();
-      ctx.arc(-9, smokeY, 5, 0, Math.PI * 2);
-      ctx.arc(10, smokeY - 4, 4.5, 0, Math.PI * 2);
+      ctx.arc(-12, smokeY, 6, 0, Math.PI * 2);
+      ctx.arc(11, smokeY - 5, 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 6. Lords Mobile Wall HP Bar (beveled metallic track + % label)
-    const barW = 60;
-    const barH = 8;
-    const bx = -barW / 2;
-    const by = 20;
-    ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
-    ctx.fillRect(bx - 1.5, by - 1.5, barW + 3, barH + 3);
-    ctx.strokeStyle = 'rgba(242, 200, 108, 0.65)';
-    ctx.lineWidth = 0.9;
-    ctx.strokeRect(bx - 1.5, by - 1.5, barW + 3, barH + 3);
-    ctx.fillStyle = hp > 60 ? '#3ee082' : hp > 30 ? '#f6be44' : '#ff4444';
-    ctx.fillRect(bx, by, (barW * hp) / 100, barH);
-    ctx.font = '800 8px Inter, sans-serif';
+    // 6. Iconic Blue Diagonal Castle Level Badge on Lower-Right Corner (like `2`, `3`, `6` in reference!)
+    drawLevelRibbon(
+      34,
+      19,
+      level,
+      isRuined ? '#8f2424' : isMe ? '#1c88d8' : '#246cc2',
+      isRuined ? '#ff9c9c' : '#9ee6ff'
+    );
+
+    // 7. Authentic Shadowed Lords Mobile Nameplate (Bright Cyan for YOU, Warm Gold-Yellow for others!)
+    const shortName = p.name.length > 13 ? `${p.name.slice(0, 12)}…` : p.name;
+    ctx.font = isMe ? '900 12.5px Inter, sans-serif' : '800 11.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${hp}%`, 0, by + barH / 2 + 0.5);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(14, 24, 10, 0.92)';
+    ctx.strokeText(shortName, 0, 39);
+    ctx.fillStyle = isMe ? '#5ceeff' : isRuined ? '#ff8b82' : '#ffde4d';
+    ctx.fillText(shortName, 0, 39);
 
-    // 7. Royal Heraldic Nameplate + Might Badge
-    const shortName = p.name.length > 12 ? `${p.name.slice(0, 11)}…` : p.name;
-    const labelText = isMe ? `★ ${shortName}` : shortName;
-    ctx.font = isMe ? '800 10.5px Inter, sans-serif' : '700 10px Inter, sans-serif';
-    const plateW = Math.max(66, ctx.measureText(labelText).width + 16);
-    ctx.fillStyle = isMe
-      ? 'rgba(136, 92, 18, 0.92)'
-      : isRuined
-        ? 'rgba(116, 26, 28, 0.92)'
-        : 'rgba(14, 24, 42, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(-plateW / 2, by + 11, plateW, 16, 5);
-    ctx.fill();
-    ctx.strokeStyle = isMe ? '#ffe188' : 'rgba(176, 214, 255, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = isMe ? '#fff4cc' : '#f2f7ff';
-    ctx.fillText(labelText, 0, by + 19.5);
-
-    if (might > 0) {
-      ctx.font = '700 8px Inter, sans-serif';
-      ctx.fillStyle = '#ffd978';
-      ctx.fillText(`⚡ ${might}`, 0, by + 33);
-    }
+    // 8. Sleek Micro Wall-HP Bar cleanly beneath Nameplate (shows exact territory HP at a glance!)
+    const barW = 54;
+    const barH = 5.5;
+    const bx = -barW / 2;
+    const by = 48;
+    ctx.fillStyle = 'rgba(12, 20, 10, 0.78)';
+    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    ctx.fillStyle = hp > 60 ? '#4ae67a' : hp > 30 ? '#f6be44' : '#ff4444';
+    ctx.fillRect(bx, by, (barW * hp) / 100, barH);
 
     ctx.restore();
   }
 
-  // Draw animated Lords Mobile Marching Lane with moving glowing chevrons!
-  function drawMarchingLane(src, dst, color, tSec, dashed = false) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = dashed ? 2 : 3.2;
-    if (dashed) ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(src.wx, src.wy);
-    ctx.lineTo(dst.wx, dst.wy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Animated directional chevrons marching toward target
+  // Draw Bright-Blue / Crimson Lords Mobile Directional Arrowhead March Trail (`▶ ▶ ▶`) + Marching Cavalry Squad!
+  function drawMarchingArrows(src, dst, { isSiege = false, marcherName = '', progress = null, tSec = 0 } = {}) {
     const dx = dst.wx - src.wx;
     const dy = dst.wy - src.wy;
     const dist = Math.hypot(dx, dy);
+    if (dist < 20) return;
     const angle = Math.atan2(dy, dx);
-    const step = 36;
-    const offset = (tSec * 52) % step;
-    for (let d = offset; d < dist - 20; d += step) {
-      const px = src.wx + (dx / dist) * d;
-      const py = src.wy + (dy / dist) * d;
+    const ux = dx / dist;
+    const uy = dy / dist;
+
+    ctx.save();
+    const step = 28;
+    const offset = (tSec * (isSiege ? 85 : 44)) % step;
+    for (let d = 24 + offset; d < dist - 24; d += step) {
+      const px = src.wx + ux * d;
+      const py = src.wy + uy * d;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(angle);
-      ctx.strokeStyle = '#ffe594';
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-4, -4);
-      ctx.lineTo(2, 0);
-      ctx.lineTo(-4, 4);
+      ctx.moveTo(-6, -4.5);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(-6, 4.5);
+      ctx.lineTo(-2.5, 0);
+      ctx.closePath();
+      ctx.fillStyle = isSiege ? '#ff3c2e' : '#1894ff';
+      ctx.fill();
+      ctx.strokeStyle = isSiege ? '#ffe588' : '#a8e8ff';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
       ctx.restore();
     }
+
+    // Animated Mounted Hero Cavalry Squad marching along the arrow trail (just like `Molavide` in screenshot!)
+    const squadT = progress !== null ? Math.min(0.92, Math.max(0.08, progress)) : 0.45 + Math.sin(tSec * 1.1) * 0.12;
+    const sx = src.wx + dx * squadT;
+    const sy = src.wy + dy * squadT;
+    const gallop = Math.abs(Math.sin(tSec * 12)) * 2.5;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    // Shadow
+    ctx.fillStyle = 'rgba(15, 36, 12, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mounted armored horse & lance knight silhouette
+    const dir = dx >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.translate(0, -gallop);
+    // Warhorse body
+    ctx.fillStyle = '#7e522d';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Horse neck & head
+    ctx.beginPath();
+    ctx.moveTo(6, -1);
+    ctx.lineTo(13, -7);
+    ctx.lineTo(15, -3);
+    ctx.lineTo(9, 3);
+    ctx.closePath();
+    ctx.fill();
+    // Knight torso & blue/crimson banner
+    ctx.fillStyle = isSiege ? '#d42c2c' : '#2688ee';
+    ctx.fillRect(-4, -10, 8, 9);
+    ctx.fillStyle = '#e8f2ff';
+    ctx.beginPath();
+    ctx.arc(0, -13, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Lance & fluttering pennant
+    ctx.strokeStyle = '#f8df94';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(3, -5);
+    ctx.lineTo(14, -16);
+    ctx.stroke();
+    ctx.fillStyle = isSiege ? '#ff4636' : '#3ecbff';
+    ctx.beginPath();
+    ctx.moveTo(14, -16);
+    ctx.lineTo(6, -14);
+    ctx.lineTo(10, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Floating cyan player label above marching squad (exact Lords Mobile touch!)
+    if (marcherName) {
+      ctx.font = '800 10.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10, 22, 10, 0.9)';
+      ctx.strokeText(marcherName, 0, -24);
+      ctx.fillStyle = isSiege ? '#ffdf6e' : '#58ebff';
+      ctx.fillText(marcherName, 0, -24);
+    }
+    ctx.restore();
     ctx.restore();
   }
 
@@ -744,27 +879,34 @@ export function createChristmasBattleController({
       }
     }
 
-    // 1. Rich Lords Mobile Dark-Slate & Frosted-Emerald Kingdom Backdrop
-    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    bgGrad.addColorStop(0, '#1e3e4d');
-    bgGrad.addColorStop(0.55, '#13283c');
-    bgGrad.addColorStop(1, '#0b1626');
-    ctx.fillStyle = bgGrad;
+    // 1. Sunlit Emerald Grass Fallback Fill
+    ctx.fillStyle = '#629a43';
     ctx.fillRect(0, 0, w, h);
 
-    // Transform into interactive Kingdom World Space
-    const baseScale = Math.min(w / WORLD_W, h / WORLD_H);
+    // Transform into interactive 16:9 Lords Mobile Kingdom World Space
+    const baseScale = Math.max(w / WORLD_W, h / WORLD_H);
     const scale = baseScale * cam.zoom;
     ctx.save();
     ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
     ctx.scale(scale, scale);
     ctx.translate(-cam.x, -cam.y);
 
-    // Isometric Kingdom Diamond Tile Grid (classic Lords Mobile Kingdom Map look)
-    ctx.strokeStyle = 'rgba(154, 212, 240, 0.08)';
+    // Draw Lush Generated Lords Mobile Sunlit Emerald & Turquoise-Bay Kingdom Backdrop!
+    if (MAP_BG_IMG.complete && MAP_BG_IMG.naturalWidth > 0) {
+      ctx.drawImage(MAP_BG_IMG, 0, 0, WORLD_W, WORLD_H);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+      g.addColorStop(0, '#5a923e');
+      g.addColorStop(1, '#72aa4e');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
+    // Ultra-subtle isometric diamond meadow grid overlay (keeps painterly terrain crystal clear!)
+    ctx.strokeStyle = 'rgba(220, 255, 190, 0.065)';
     ctx.lineWidth = 1;
-    const tileW = 64;
-    const tileH = 38;
+    const tileW = 84;
+    const tileH = 46;
     for (let gx = -WORLD_W; gx < WORLD_W * 2; gx += tileW) {
       ctx.beginPath();
       ctx.moveTo(gx, 0);
@@ -776,47 +918,29 @@ export function createChristmasBattleController({
       ctx.stroke();
     }
 
-    // Winding Glacial Kingdom River
-    ctx.strokeStyle = 'rgba(92, 188, 242, 0.25)';
-    ctx.lineWidth = 22;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-40, WORLD_H * 0.78);
-    ctx.bezierCurveTo(WORLD_W * 0.26, WORLD_H * 0.54, WORLD_W * 0.64, WORLD_H * 0.86, WORLD_W + 40, WORLD_H * 0.24);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(196, 240, 255, 0.22)';
-    ctx.lineWidth = 5;
-    ctx.stroke();
+    // Resource Tiles (Purple Crystals, Ruins, Quarry, Timber, Gold)
+    resourceNodes.forEach((res) => drawResourceTile(res, tSec));
 
-    // Painterly Mountains & Pine Groves around Kingdom Edges
-    mountainPeaks.forEach((m) => drawMountain(m.x, m.y, m.s));
-    pineGroves.forEach((g) => drawPineCluster(g.x, g.y));
+    // Roaming Silver Frost-Dragon World Bosses with HP bars (`86.62%` / `99.23%`)
+    worldBosses.forEach((boss) => drawWorldBoss(boss, tSec));
 
-    // Kingdom Supply Roads radiating from the Central Wonder
-    ctx.strokeStyle = 'rgba(244, 206, 120, 0.14)';
-    ctx.setLineDash([4, 7]);
-    ctx.lineWidth = 1.5;
-    territoryNodes.forEach((n) => {
-      ctx.beginPath();
-      ctx.moveTo(WORLD_W / 2, WORLD_H / 2);
-      ctx.lineTo(n.wx, n.wy);
-      ctx.stroke();
-    });
-    ctx.setLineDash([]);
-
-    // Central Golden Christmas Wonder Citadel
-    drawGoldenWonder(WORLD_W / 2, WORLD_H / 2, tSec);
-
-    // Tactical Marching Preview Lane (when player selects an enemy castle before launching!)
+    // Bright-Blue Directional Arrow March Trail + Mounted Knight Squad when targeting an enemy castle!
     if (!activeAnimation && me && selectedTerritoryId && selectedTerritoryId !== me.id) {
       const myNode = territoryNodes.find((n) => n.id === me.id);
       const tgtNode = territoryNodes.find((n) => n.id === selectedTerritoryId);
       if (myNode && tgtNode) {
-        drawMarchingLane(myNode, tgtNode, 'rgba(255, 96, 76, 0.65)', tSec, true);
+        drawMarchingArrows(myNode, tgtNode, { isSiege: false, marcherName: me.name, tSec });
       }
+    } else if (!activeAnimation && territoryNodes.length >= 2) {
+      // Ambient patrolling allied march between the first two castles so the map always feels alive!
+      drawMarchingArrows(territoryNodes[0], territoryNodes[1], {
+        isSiege: false,
+        marcherName: territoryNodes[0].participant.name,
+        tSec,
+      });
     }
 
-    // Draw Every Participant's 2.5D Stone Castle Fortress (sorted back-to-front by Y for clean isometric depth!)
+    // Draw Every Participant's Isometric Stone Castle + Luminous Emerald Shield Dome (sorted back-to-front by Y!)
     const sortedNodes = [...territoryNodes].sort((a, b) => a.wy - b.wy);
     sortedNodes.forEach((node) => {
       const isMe = Boolean(me && node.id === me.id);
@@ -824,7 +948,7 @@ export function createChristmasBattleController({
       drawCastleFortress(node, isMe, isSel, tSec);
     });
 
-    // Save screen positions for crisp hit-testing
+    // Save screen positions for crisp tap hit-testing
     territoryNodes.forEach((n) => {
       const sc = worldToScreen(n.wx, n.wy, w, h);
       n.sx = sc.x;
@@ -832,7 +956,7 @@ export function createChristmasBattleController({
       n.sr = n.r * sc.scale;
     });
 
-    // 2. CINEMATIC LORDS MOBILE SIEGE CHOREOGRAPHY (March → Turret Flak & Cannon Clash → Impact → Verdict Crest)
+    // 2. CINEMATIC LORDS MOBILE SIEGE CHOREOGRAPHY (Crimson Arrow March → Air & Ground Volley → Turret Flak → Impact!)
     if (activeAnimation) {
       const elapsed = nowMs - activeAnimation.startMs;
       const progress = elapsed / activeAnimation.durationMs;
@@ -840,15 +964,20 @@ export function createChristmasBattleController({
         activeAnimation = null;
       } else {
         const bat = activeAnimation.battle;
-        const src = territoryNodes.find((n) => n.id === bat.attackerId) || { wx: 120, wy: WORLD_H / 2 };
-        const dst = territoryNodes.find((n) => n.id === bat.defenderId) || { wx: WORLD_W - 120, wy: WORLD_H / 2 };
+        const src = territoryNodes.find((n) => n.id === bat.attackerId) || { wx: 260, wy: WORLD_H / 2 };
+        const dst = territoryNodes.find((n) => n.id === bat.defenderId) || { wx: WORLD_W - 220, wy: WORLD_H / 2 };
         const dep = bat.deployed || {};
         const defBefore = bat.defenderBefore || { anti_air: 0, ground_defense: 0 };
-
-        // Active Crimson Battle March Line!
-        drawMarchingLane(src, dst, 'rgba(255, 68, 52, 0.88)', tSec * 2.2, false);
-
         const marchT = Math.min(1, progress * 1.9);
+
+        // Fiery Crimson Directional Arrow March Line + Mounted Cavalry!
+        drawMarchingArrows(src, dst, {
+          isSiege: true,
+          marcherName: bat.attackerName,
+          progress: marchT,
+          tSec,
+        });
+
         const lerpPt = (t, arcH = 0) => {
           const mt = 1 - t;
           const mx = (src.wx + dst.wx) / 2;
@@ -862,87 +991,72 @@ export function createChristmasBattleController({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // Ground Siege Vanguard + Flaming Catapult Fireballs
-        if (dep.siege_troops > 0 && marchT < 0.98) {
-          for (let s = 0; s < Math.min(3, Math.ceil(dep.siege_troops / 4)); s++) {
-            const pt = lerpPt(Math.max(0, marchT - s * 0.08), 8);
-            ctx.font = '18px sans-serif';
-            ctx.fillText('⚔️', pt.x, pt.y + (s - 1) * 7);
-          }
-          // Catapult fireball volley arcing into castle walls
-          if (progress > 0.2 && progress < 0.72) {
-            const fbT = ((progress - 0.2) / 0.52) % 1;
-            const fb = lerpPt(fbT, 85);
-            ctx.font = '16px sans-serif';
-            ctx.fillText('☄️', fb.x, fb.y);
-          }
+        if (dep.siege_troops > 0 && progress > 0.2 && progress < 0.72) {
+          const fbT = ((progress - 0.2) / 0.52) % 1;
+          const fb = lerpPt(fbT, 95);
+          ctx.font = '18px sans-serif';
+          ctx.fillText('☄️', fb.x, fb.y);
         }
-
-        // Poop Elf Saboteurs hurling poop bombs
         if (dep.poop_elves > 0 && marchT < 0.98) {
           const pt = lerpPt(Math.min(1, marchT + 0.03), -26);
-          ctx.font = '17px sans-serif';
+          ctx.font = '18px sans-serif';
           ctx.fillText('💩', pt.x, pt.y);
         }
-
-        // Medieval Rocket Biplanes firing glowing missile streaks
         if (dep.medieval_planes > 0 && marchT < 0.98) {
-          const pt = lerpPt(marchT, 76);
-          ctx.font = '22px sans-serif';
+          const pt = lerpPt(marchT, 84);
+          ctx.font = '24px sans-serif';
           ctx.fillText('✈️', pt.x, pt.y);
-          const rocketPt = lerpPt(Math.min(1, marchT + 0.14), 68);
-          ctx.font = '14px sans-serif';
+          const rocketPt = lerpPt(Math.min(1, marchT + 0.14), 74);
+          ctx.font = '15px sans-serif';
           ctx.fillText('🚀', rocketPt.x, rocketPt.y);
         }
-
-        // Armored Fire Dragons sweeping flame cones!
         if (dep.fire_dragons > 0 && marchT < 0.98) {
-          const pt = lerpPt(Math.max(0, marchT - 0.06), 54);
-          ctx.font = '24px sans-serif';
+          const pt = lerpPt(Math.max(0, marchT - 0.06), 60);
+          ctx.font = '26px sans-serif';
           ctx.fillText('🐉', pt.x, pt.y);
-          const flamePt = lerpPt(Math.min(1, marchT + 0.09), 44);
-          ctx.font = '18px sans-serif';
+          const flamePt = lerpPt(Math.min(1, marchT + 0.09), 50);
+          ctx.font = '19px sans-serif';
           ctx.fillText('🔥', flamePt.x, flamePt.y);
         }
 
-        // Defender Anti-Air & Ground Tower Counter-Fire! (0.25 → 0.68)
+        // Defender Anti-Air & Ground Tower Counter-Fire!
         if (progress > 0.24 && progress < 0.72) {
           if (defBefore.anti_air > 0 && (dep.medieval_planes > 0 || dep.fire_dragons > 0)) {
-            const targetAir = lerpPt(Math.min(0.95, marchT), 62);
+            const targetAir = lerpPt(Math.min(0.95, marchT), 68);
             ctx.save();
-            ctx.strokeStyle = 'rgba(104, 232, 255, 0.92)';
-            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = 'rgba(104, 238, 255, 0.95)';
+            ctx.lineWidth = 2.6;
             ctx.setLineDash([8, 6]);
             ctx.beginPath();
-            ctx.moveTo(dst.wx - 32, dst.wy - 10);
+            ctx.moveTo(dst.wx - 44, dst.wy - 18);
             ctx.lineTo(targetAir.x, targetAir.y);
             ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = 'rgba(255, 240, 140, 0.85)';
+            ctx.fillStyle = 'rgba(255, 244, 150, 0.9)';
             ctx.beginPath();
-            ctx.arc(targetAir.x, targetAir.y, 10 + Math.sin(nowMs * 0.04) * 4, 0, Math.PI * 2);
+            ctx.arc(targetAir.x, targetAir.y, 11 + Math.sin(nowMs * 0.04) * 4, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
           if (defBefore.ground_defense > 0 && (dep.siege_troops > 0 || dep.poop_elves > 0)) {
-            const targetGrd = lerpPt(Math.min(0.95, marchT), 6);
+            const targetGrd = lerpPt(Math.min(0.95, marchT), 8);
             ctx.save();
-            ctx.strokeStyle = 'rgba(255, 198, 86, 0.88)';
-            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = 'rgba(255, 206, 90, 0.92)';
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.moveTo(dst.wx + 32, dst.wy - 10);
-            ctx.quadraticCurveTo((dst.wx + targetGrd.x) / 2, dst.wy - 48, targetGrd.x, targetGrd.y);
+            ctx.moveTo(dst.wx + 44, dst.wy - 18);
+            ctx.quadraticCurveTo((dst.wx + targetGrd.x) / 2, dst.wy - 55, targetGrd.x, targetGrd.y);
             ctx.stroke();
             ctx.restore();
           }
         }
 
-        // Fiery Siege Impact Shockwaves + Floating Damage Numbers (0.42 → 0.95)
+        // Impact Shockwaves + Floating Damage Numbers
         if (progress > 0.42) {
           const boomP = Math.min(1, (progress - 0.42) / 0.52);
-          const rad = 16 + Math.sin(boomP * Math.PI) * 52;
+          const rad = 18 + Math.sin(boomP * Math.PI) * 60;
           const grad = ctx.createRadialGradient(dst.wx, dst.wy, 4, dst.wx, dst.wy, rad);
-          grad.addColorStop(0, bat.attackerWon ? 'rgba(255, 232, 128, 0.96)' : 'rgba(116, 224, 255, 0.9)');
+          grad.addColorStop(0, bat.attackerWon ? 'rgba(255, 236, 134, 0.96)' : 'rgba(120, 232, 255, 0.92)');
           grad.addColorStop(0.55, bat.attackerWon ? 'rgba(255, 76, 36, 0.62)' : 'rgba(46, 128, 255, 0.48)');
           grad.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = grad;
@@ -950,28 +1064,17 @@ export function createChristmasBattleController({
           ctx.arc(dst.wx, dst.wy, rad, 0, Math.PI * 2);
           ctx.fill();
 
-          // Floating damage callout
-          ctx.font = '900 15px Inter, sans-serif';
+          ctx.font = '900 17px Inter, sans-serif';
           ctx.fillStyle = '#ffdf78';
-          ctx.strokeStyle = 'rgba(22, 10, 10, 0.92)';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(22, 10, 10, 0.95)';
+          ctx.lineWidth = 4.5;
           const dmgLabel = `−${bat.hpDamage}% MURALLA`;
-          const floatY = dst.wy - 44 - boomP * 26;
+          const floatY = dst.wy - 54 - boomP * 28;
           ctx.strokeText(dmgLabel, dst.wx, floatY);
           ctx.fillText(dmgLabel, dst.wx, floatY);
         }
       }
     }
-
-    // Floating Magical Kingdom Dust Motes
-    dustMotes.forEach((m) => {
-      const mx = (m.wx + tSec * m.vx) % WORLD_W;
-      const my = ((m.wy + tSec * m.vy) % WORLD_H + WORLD_H) % WORLD_H;
-      ctx.fillStyle = m.hue;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
 
     ctx.restore();
 
@@ -984,10 +1087,9 @@ export function createChristmasBattleController({
       const totalPow = atkPow + defPow;
       const atkRatio = Math.max(0.18, Math.min(0.82, atkPow / totalPow));
 
-      // Top Lords Mobile Crimson vs Royal-Blue Clash Bar
       const hudW = Math.min(w - 32, 420);
       const hudX = (w - hudW) / 2;
-      const hudY = 44;
+      const hudY = 48;
       ctx.save();
       ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
       ctx.beginPath();
@@ -997,15 +1099,12 @@ export function createChristmasBattleController({
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // Crimson Attacker bar
       const splitX = hudX + hudW * atkRatio;
       ctx.fillStyle = '#c83232';
       ctx.fillRect(hudX, hudY, splitX - hudX, 22);
-      // Royal-Blue Defender bar
       ctx.fillStyle = '#2569c2';
       ctx.fillRect(splitX, hudY, hudX + hudW - splitX, 22);
 
-      // Names inside bar
       ctx.font = '800 10.5px Inter, sans-serif';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fff5e0';
@@ -1014,7 +1113,6 @@ export function createChristmasBattleController({
       ctx.textAlign = 'right';
       ctx.fillText(`(${defPow}) ${bat.defenderName} 🛡️`, hudX + hudW - 8, hudY + 11);
 
-      // Center Gold Crossed-Swords VS Emblem
       ctx.fillStyle = '#f2c154';
       ctx.beginPath();
       ctx.arc(splitX, hudY + 11, 13, 0, Math.PI * 2);
@@ -1027,13 +1125,12 @@ export function createChristmasBattleController({
       ctx.fillStyle = '#281404';
       ctx.fillText('VS', splitX, hudY + 11.5);
 
-      // Royal Gold-Beveled Siege Verdict Crest (0.64 → 1.0)
       if (progress > 0.62) {
         const alpha = Math.min(1, (progress - 0.62) / 0.14);
         ctx.globalAlpha = alpha;
         const bw = Math.min(w - 36, 360);
         const bx = (w - bw) / 2;
-        const by = h - 76;
+        const by = h - 108;
         const banGrad = ctx.createLinearGradient(bx, by, bx, by + 54);
         if (bat.treeStripped) {
           banGrad.addColorStop(0, '#a81c1c');
@@ -1106,7 +1203,7 @@ export function createChristmasBattleController({
     if (Math.hypot(dx, dy) > 6) dragState.moved = true;
     if (dragState.moved) {
       const rect = canvas.getBoundingClientRect();
-      const scale = Math.min(rect.width / WORLD_W, rect.height / WORLD_H) * cam.zoom;
+      const scale = Math.max(rect.width / WORLD_W, rect.height / WORLD_H) * cam.zoom;
       cam.targetX = dragState.camStartX - dx / Math.max(0.2, scale);
       cam.targetY = dragState.camStartY - dy / Math.max(0.2, scale);
       clampCamera();
@@ -1121,7 +1218,7 @@ export function createChristmasBattleController({
       const rect = canvas.getBoundingClientRect();
       const cx = ev.clientX - rect.left;
       const cy = ev.clientY - rect.top;
-      const hit = territoryNodes.find((n) => Math.hypot(cx - n.sx, cy - n.sy) <= Math.max(26, n.sr + 10));
+      const hit = territoryNodes.find((n) => Math.hypot(cx - n.sx, cy - n.sy) <= Math.max(28, n.sr + 10));
       if (hit) {
         sound?.playSoftClick?.();
         selectedTerritoryId = hit.id;
@@ -1148,13 +1245,18 @@ export function createChristmasBattleController({
   function renderMyArmyStrip() {
     if (!armyStripEl) return;
     const me = getMe();
+    if (hudHeartsEl) hudHeartsEl.textContent = String(getHeartsBalance());
     if (!me) {
       if (mightEl) mightEl.textContent = '0';
+      if (hudArmyEl) hudArmyEl.textContent = '0';
+      if (hudDefsEl) hudDefsEl.textContent = '0';
       armyStripEl.innerHTML = `<span class="battle-pill">Inicia sesión para reclutar tu ejército y defender tu castillo</span>`;
       return;
     }
     const b = getParticipantBattle(me);
     if (mightEl) mightEl.textContent = computeMight(b).toLocaleString('es-VE');
+    if (hudArmyEl) hudArmyEl.textContent = String(sumValues(b.army));
+    if (hudDefsEl) hudDefsEl.textContent = String(sumValues(b.defenses));
     armyStripEl.innerHTML = `
       <span class="battle-pill">⚔️ ${b.army.siege_troops} Asedio</span>
       <span class="battle-pill">💩 ${b.army.poop_elves} Popó</span>
@@ -1675,6 +1777,12 @@ export function createChristmasBattleController({
       }
     }
     if (gardenTabBadge) gardenTabBadge.hidden = !ready;
+    if (dockGardenDot) dockGardenDot.hidden = !ready;
+    if (dockWarBadge) {
+      const logs = Array.isArray(getCommunity()?.battleLog) ? getCommunity().battleLog : [];
+      dockWarBadge.hidden = logs.length === 0;
+      dockWarBadge.textContent = String(Math.min(99, logs.length));
+    }
     if (topbarBattleBadge) {
       topbarBattleBadge.hidden = !ready;
       topbarBattleBadge.textContent = '💩';

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-20';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-21';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -8,6 +8,9 @@ const CORE_ASSETS = [
   './scenes/velada.jpg',
   './scenes/nordic.jpg',
   './scenes/aurora.jpg',
+  './battle/kingdom_map_bg.jpg',
+  './battle/castle_sprite.png',
+  './battle/boss_dragon.png',
 ];
 
 self.addEventListener('install', (event) => {

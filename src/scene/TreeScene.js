@@ -2087,7 +2087,7 @@ export class TreeScene {
     marchGround(bu.siege);
     marchGround(bu.poop);
 
-    // 4. Animate Circling 3D Medieval Rocket Biplanes
+    // 4. Animate Circling 3D Medieval Rocket Biplanes (propeller + pulsing rocket flames + fluttering scarf!)
     for (let i = 0; i < bu.planes.length; i++) {
       const pl = bu.planes[i];
       pl.angle += pl.speed * dt;
@@ -2098,25 +2098,50 @@ export class TreeScene {
       const dz = nz - pl.root.position.z;
       pl.root.position.set(nx, ny, nz);
       pl.root.rotation.y = Math.atan2(dx, dz);
-      pl.root.rotation.z = -0.22; // sleek banked turn
-      pl.propeller.rotation.z += dt * 32;
+      pl.root.rotation.z = -0.24 + Math.sin(elapsed * 2.2 + i) * 0.05; // sleek banked turn
+      pl.propeller.rotation.z += dt * 38;
+      if (pl.rocketFlames) {
+        const flScale = 0.8 + Math.sin(elapsed * 24 + i * 2) * 0.35;
+        for (let r = 0; r < pl.rocketFlames.length; r++) {
+          pl.rocketFlames[r].scale.set(1, flScale, 1);
+        }
+      }
+      if (pl.scarf) {
+        pl.scarf.rotation.y = Math.sin(elapsed * 14 + i) * 0.25;
+      }
     }
 
-    // 5. Animate Soaring 3D Fire-Breathing Dragons (articulated flapping wings!)
+    // 5. Animate Soaring 3D Fire-Breathing Dragons (scalloped wing flap + waving 4-segment tail + neck bob + fire plume!)
     for (let i = 0; i < bu.dragons.length; i++) {
       const dr = bu.dragons[i];
       dr.angle += dr.speed * dt;
       const nx = Math.cos(dr.angle) * dr.radius;
       const nz = Math.sin(dr.angle) * dr.radius;
-      const ny = dr.altitude + Math.sin(elapsed * 2.8 + dr.phase) * 0.16;
+      const flapPhase = elapsed * 8.2 + dr.phase;
+      const ny = dr.altitude + Math.sin(flapPhase - 0.5) * 0.14;
       const dx = nx - dr.root.position.x;
       const dz = nz - dr.root.position.z;
       dr.root.position.set(nx, ny, nz);
       dr.root.rotation.y = Math.atan2(dx, dz);
-      const flap = Math.sin(elapsed * 9.5 + dr.phase) * 0.58;
+      dr.root.rotation.z = 0.16; // majestic banked circle
+      const flap = Math.sin(flapPhase) * 0.56;
       dr.leftWing.rotation.z = flap;
       dr.rightWing.rotation.z = -flap;
-      dr.flameMouth.scale.setScalar(0.85 + Math.sin(elapsed * 14 + dr.phase) * 0.3);
+      dr.leftWing.rotation.x = Math.cos(flapPhase) * 0.12;
+      dr.rightWing.rotation.x = Math.cos(flapPhase) * 0.12;
+      if (dr.neckGroup) {
+        dr.neckGroup.rotation.x = Math.sin(flapPhase) * 0.09;
+      }
+      if (dr.tailSegments) {
+        for (let s = 0; s < dr.tailSegments.length; s++) {
+          dr.tailSegments[s].rotation.y = Math.sin(flapPhase * 0.8 - s * 0.65) * 0.22;
+          dr.tailSegments[s].rotation.x = Math.cos(flapPhase - s * 0.5) * 0.08;
+        }
+      }
+      if (dr.flameMouth) {
+        const firePulse = 0.72 + Math.sin(elapsed * 16 + dr.phase) * 0.42;
+        dr.flameMouth.scale.set(0.85 + firePulse * 0.2, 0.85 + firePulse * 0.2, firePulse);
+      }
     }
 
     // 6. Advance Live 3D Self-Defense Interception Choreography!
@@ -2130,11 +2155,20 @@ export class TreeScene {
       const tMove = Math.min(1, bat.age / Math.max(0.8, inv.killAt));
       inv.obj.root.position.lerpVectors(inv.startPos, inv.targetPos, tMove);
       if (inv.domain === 'air') {
-        if (inv.obj.propeller) inv.obj.propeller.rotation.z += dt * 36;
+        if (inv.obj.propeller) inv.obj.propeller.rotation.z += dt * 40;
+        if (inv.obj.rocketFlames) {
+          const fs = 0.8 + Math.sin(elapsed * 26) * 0.35;
+          for (let r = 0; r < inv.obj.rocketFlames.length; r++) inv.obj.rocketFlames[r].scale.set(1, fs, 1);
+        }
         if (inv.obj.leftWing) {
-          const fl = Math.sin(elapsed * 12) * 0.65;
+          const fl = Math.sin(elapsed * 11) * 0.62;
           inv.obj.leftWing.rotation.z = fl;
           inv.obj.rightWing.rotation.z = -fl;
+        }
+        if (inv.obj.tailSegments) {
+          for (let s = 0; s < inv.obj.tailSegments.length; s++) {
+            inv.obj.tailSegments[s].rotation.y = Math.sin(elapsed * 9 - s * 0.6) * 0.24;
+          }
         }
       } else {
         const s = elapsed * 10;

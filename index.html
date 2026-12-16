@@ -1107,17 +1107,47 @@
         <!-- TAB 1: MAPA DE REINOS ESTILO LORDS MOBILE -->
         <section id="battle-panel-map" class="battle-panel">
           <div class="battle-map-wrap lords-map-frame">
+            <!-- Top Center Search & Coordinates Pill (Lords Mobile style) -->
             <div class="lords-map-hud-top">
-              <span id="battle-map-coords" class="lords-coords-badge">K:24 · X:500 Y:500</span>
-              <div class="lords-map-controls" role="toolbar" aria-label="Controles del mapa del reino">
+              <div class="lords-map-controls" role="toolbar" aria-label="Zoom del mapa">
                 <button type="button" id="btn-map-zoom-in" class="lords-map-btn" title="Acercar mapa">＋</button>
                 <button type="button" id="btn-map-zoom-out" class="lords-map-btn" title="Alejar mapa">－</button>
-                <button type="button" id="btn-map-center-me" class="lords-map-btn" title="Centrar en mi castillo">🎯</button>
                 <button type="button" id="btn-map-reset" class="lords-map-btn" title="Ver todo el reino">🗺️</button>
               </div>
+              <div class="lords-coord-bar">
+                <span class="lords-coord-icon" aria-hidden="true">🔍</span>
+                <span id="battle-map-coords" class="lords-coords-text">X:258  Y:980</span>
+                <button type="button" id="btn-map-center-me" class="lords-coord-pin" title="Ir a mi castillo">📍</button>
+              </div>
+              <div class="lords-res-stack" aria-label="Resumen rápido de recursos">
+                <div class="lords-res-row"><strong id="battle-hud-hearts">0</strong><span>❤️</span></div>
+                <div class="lords-res-row"><strong id="battle-hud-army">0</strong><span>⚔️</span></div>
+                <div class="lords-res-row"><strong id="battle-hud-defs">0</strong><span>🎯</span></div>
+              </div>
             </div>
+
             <canvas id="battle-map-canvas" class="battle-map-canvas" aria-label="Mapa táctico interactivo de territorios navideños estilo Lords Mobile"></canvas>
-            <div class="lords-map-footer-hint">Arrastra para explorar el reino · Toca cualquier castillo para ver defensas o asediar</div>
+
+            <!-- Bottom Sculpted Medieval-Gold Lords Mobile Quick Dock -->
+            <div class="lords-map-dock" role="toolbar" aria-label="Accesos rápidos del reino">
+              <button type="button" class="lords-dock-btn" data-dock-action="warlog" title="Reportes de Guerra">
+                <span class="lords-dock-ico">✉️</span>
+                <span id="battle-dock-war-badge" class="lords-dock-badge" hidden>0</span>
+              </button>
+              <button type="button" class="lords-dock-btn" data-dock-action="garden" title="Jardín de Popó (+100 ❤️)">
+                <span class="lords-dock-ico">💩</span>
+                <span id="battle-dock-garden-dot" class="lords-dock-dot" hidden></span>
+              </button>
+              <button type="button" class="lords-dock-btn" data-dock-action="armory" title="Armería y Tropas">
+                <span class="lords-dock-ico">🎒</span>
+              </button>
+              <button type="button" class="lords-dock-btn" data-dock-action="center-me" title="Mi Castillo">
+                <span class="lords-dock-ico">🛡️</span>
+              </button>
+              <button type="button" class="lords-dock-btn lords-dock-btn--castle" data-dock-action="back-tree" title="Volver a mi Árbol 3D">
+                <span class="lords-dock-ico">🏰</span>
+              </button>
+            </div>
           </div>
 
           <div id="battle-territory-chips" class="battle-territory-chips" aria-label="Lista rápida de territorios"></div>
