@@ -2254,9 +2254,17 @@ async function handleApi(req, res, url) {
 
       const attackerWon = finalAtkScore > finalDefScore;
       const hpDamage = attackerWon
-        ? Math.min(100, Math.max(35, Math.round(35 + (finalAtkScore - finalDefScore) * 0.6)))
-        : Math.min(25, Math.max(5, Math.round(finalAtkScore * 0.22)));
+        ? Math.min(50, Math.max(25, Math.round(25 + (finalAtkScore - finalDefScore) * 0.25)))
+        : Math.min(18, Math.max(5, Math.round(finalAtkScore * 0.16)));
       defBattle.territoryHp = Math.max(0, defBattle.territoryHp - hpDamage);
+
+      // If the territory loses its ENTIRE health bar (0% HP), the tree loses ALL customizations
+      // (colors, rug, lights, baubles, topper, atmosphere, train, companions) — while keeping ALL gifts intact!
+      let treeStripped = false;
+      if (defBattle.territoryHp === 0) {
+        defender.treeConfig = { ...BARE_TREE_CONFIG, companions: [] };
+        treeStripped = true;
+      }
 
       const nowIso = new Date().toISOString();
       let lootHearts = 0;
@@ -2319,6 +2327,7 @@ async function handleApi(req, res, url) {
         attackerWon,
         hpDamage,
         defenderHpAfter: defBattle.territoryHp,
+        treeStripped,
         lootHearts,
         createdAt: nowIso,
       };
@@ -2342,9 +2351,11 @@ async function handleApi(req, res, url) {
         authorId: attacker.id,
         authorName: attacker.name,
         authorRole: 'member',
-        text: attackerWon
-          ? `⚔️🔥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó el territorio de @${defender.name} (${forceSummary}) y ¡CONQUISTÓ EL TERRITORIO! (-${hpDamage}% HP · +${lootHearts} ❤️ botín) 🏆`
-          : `🛡️💥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó a @${defender.name} (${forceSummary}), pero las defensas de @${defender.name} ¡RESISTIERON EL ATAQUE! (+10 ❤️ defensa) 🎯`,
+        text: treeStripped
+          ? `💥🎄 ¡TERRITORIO CAÍDO A 0% HP! @${attacker.name} destruyó la barra de vida de @${defender.name} (${forceSummary}): el árbol de @${defender.name} perdió todas sus personalizaciones, ¡pero sus regalos siguen intactos! 🎁🔥`
+          : attackerWon
+            ? `⚔️🔥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó el territorio de @${defender.name} (${forceSummary}) y ¡CONQUISTÓ EL TERRITORIO! (-${hpDamage}% HP · queda ${defBattle.territoryHp}% · +${lootHearts} ❤️ botín) 🏆`
+            : `🛡️💥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó a @${defender.name} (${forceSummary}), pero las defensas de @${defender.name} ¡RESISTIERON EL ATAQUE! (queda ${defBattle.territoryHp}% HP · +10 ❤️ defensa) 🎯`,
         mentions: [attacker.name, defender.name],
         createdAt: nowIso,
       });

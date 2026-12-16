@@ -3627,10 +3627,12 @@ CommunityStore.initLiveSync(
       if (currentUser?.id && meta.battle.defenderId === currentUser.id) {
         sound.playRattle();
         showToast(
-          meta.battle.attackerWon
-            ? `⚔️🔥 ¡ALERTA CHRISTMAS BATTLE! ${meta.battle.attackerName} atacó y conquistó tu territorio (-${meta.battle.hpDamage}% HP). ¡Entra a Battle para contraatacar!`
-            : `🛡️🎯 ¡DEFENSA EXITOSA! ${meta.battle.attackerName} atacó tu territorio pero tus defensas resistieron (+10 ❤️)!`,
-          8200
+          meta.battle.treeStripped
+            ? `💥🎄 ¡TU TERRITORIO LLEGÓ A 0% HP! ${meta.battle.attackerName} destruyó tu barra de vida: tu árbol perdió sus personalizaciones, pero tus regalos siguen intactos 🎁.`
+            : meta.battle.attackerWon
+              ? `⚔️🔥 ¡ALERTA CHRISTMAS BATTLE! ${meta.battle.attackerName} atacó tu territorio (-${meta.battle.hpDamage}% HP · queda ${meta.battle.defenderHpAfter}%). ¡Defiéndete en Battle!`
+              : `🛡️🎯 ¡DEFENSA EXITOSA! ${meta.battle.attackerName} atacó tu territorio pero tus defensas resistieron (+10 ❤️)!`,
+          8600
         );
       }
     }

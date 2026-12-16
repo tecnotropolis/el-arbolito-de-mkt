@@ -336,22 +336,26 @@ export function createChristmasBattleController({
         ctx.fillText('🔥', node.x + node.r - 2, node.y + 4);
       }
 
-      // Territory HP bar right under circle
-      const barW = 46;
-      const barH = 4.5;
+      // Prominent Territory Health Bar right under circle
+      const barW = 54;
+      const barH = 7;
       const bx = node.x - barW / 2;
-      const by = node.y + node.r + 5;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(bx, by, barW, barH);
-      ctx.fillStyle = b.territoryHp > 60 ? '#4be28a' : b.territoryHp > 30 ? '#f6c358' : '#ff5e5e';
+      const by = node.y + node.r + 4;
+      ctx.fillStyle = 'rgba(0,0,0,0.72)';
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.fillStyle = b.territoryHp > 60 ? '#4be28a' : b.territoryHp > 30 ? '#f6c358' : '#ff4d4d';
       ctx.fillRect(bx, by, (barW * b.territoryHp) / 100, barH);
+      ctx.font = '700 8.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${b.territoryHp}%`, node.x, by + 6.5);
 
       // Owner name tag
       ctx.font = isMe ? '700 11px Inter, sans-serif' : '600 10.5px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = isMe ? '#ffe496' : '#f2f6ff';
       const shortName = p.name.length > 13 ? p.name.slice(0, 12) + '…' : p.name;
-      ctx.fillText(isMe ? `★ ${shortName}` : shortName, node.x, by + 15);
+      ctx.fillText(isMe ? `★ ${shortName}` : shortName, node.x, by + 18);
       ctx.restore();
     });
 
@@ -440,7 +444,11 @@ export function createChristmasBattleController({
           ctx.font = '700 13px Inter, sans-serif';
           ctx.fillStyle = '#fff9e6';
           ctx.fillText(
-            bat.attackerWon ? '💥 ¡CONQUISTADO!' : '🛡️ ¡DEFENSA EXITOSA!',
+            bat.treeStripped
+              ? '💥 ¡0% HP · ÁRBOL SIN ADORNOS!'
+              : bat.attackerWon
+                ? '💥 ¡CONQUISTADO!'
+                : '🛡️ ¡DEFENSA EXITOSA!',
             dst.x,
             dst.y - 36 - boomP * 14
           );
@@ -501,8 +509,8 @@ export function createChristmasBattleController({
       btn.type = 'button';
       btn.className = `battle-territory-chip${selectedTerritoryId === p.id ? ' is-selected' : ''}${me && p.id === me.id ? ' is-mine' : ''}`;
       btn.innerHTML = `
-        <span>${b.conqueredBy ? '🔥' : '🎄'} ${p.name}</span>
-        <small>${b.territoryHp}%</small>
+        <span>${b.territoryHp === 0 ? '💥' : b.conqueredBy ? '🔥' : '🎄'} ${p.name}</span>
+        <small>${b.territoryHp}% HP</small>
       `;
       btn.addEventListener('click', () => {
         sound?.playSoftClick?.();
@@ -545,14 +553,27 @@ export function createChristmasBattleController({
 
     selectedCardEl.innerHTML = '';
 
+    const hpTone = tb.territoryHp > 60 ? 'is-high' : tb.territoryHp > 30 ? 'is-mid' : 'is-low';
     const head = document.createElement('div');
     head.className = 'battle-target-head';
     head.innerHTML = `
-      <div>
-        <div class="battle-target-title">${tb.conqueredBy ? '🔥' : '🎄'} Territorio de ${target.name} ${isOwn ? '(Tu territorio)' : ''}</div>
+      <div style="flex:1;min-width:190px">
+        <div class="battle-target-title">${tb.territoryHp === 0 ? '💥' : tb.conqueredBy ? '🔥' : '🎄'} Territorio de ${target.name} ${isOwn ? '(Tu territorio)' : ''}</div>
+        <div class="battle-hp-wrap">
+          <div class="battle-hp-row">
+            <span>❤️ Barra de Vida del Territorio</span>
+            <strong>${tb.territoryHp} / 100%</strong>
+          </div>
+          <div class="battle-hp-track">
+            <div class="battle-hp-fill ${hpTone}" style="width:${tb.territoryHp}%"></div>
+          </div>
+          <div class="battle-hp-rule">
+            ${tb.territoryHp === 0 ? '💥 ¡Sin vida! Este árbol perdió sus personalizaciones (sus regalos siguen a salvo 🎁).' : '⚠️ Si llega a 0%, el árbol pierde todas sus personalizaciones pero conserva sus regalos 🎁.'}
+          </div>
+        </div>
         <div class="battle-target-meta">
-          Integridad: <strong>${tb.territoryHp}%</strong> · 🎯 ${tb.defenses.anti_air} AA · 🏰 ${tb.defenses.ground_defense} Tierra · 🏆 ${tb.stats.wins} Victorias
-          ${tb.conqueredBy ? `<br/><span class="battle-conquered-tag">🚩 Conquistado recientemente por ${tb.conqueredBy.name}</span>` : ''}
+          🎯 ${tb.defenses.anti_air} AA · 🏰 ${tb.defenses.ground_defense} Tierra · 🎁 ${target.giftsCount || 0} Regalos · 🏆 ${tb.stats.wins} Victorias
+          ${tb.conqueredBy ? `<br/><span class="battle-conquered-tag">🚩 Conquistado por ${tb.conqueredBy.name}</span>` : ''}
         </div>
       </div>
       <button type="button" class="pill-toggle battle-visit-btn">🎄 Ver Árbol 3D</button>
@@ -730,10 +751,11 @@ export function createChristmasBattleController({
     reportBoxEl.className = `battle-report ${b.attackerWon ? 'battle-report--win' : 'battle-report--def'}`;
     reportBoxEl.innerHTML = `
       <div class="battle-report__head">
-        <strong>${b.attackerWon ? '🏆 ¡VICTORIA ATACANTE!' : '🛡️ ¡DEFENSA VICTORIOSA!'}</strong>
+        <strong>${b.treeStripped ? '💥 ¡TERRITORIO A 0% HP!' : b.attackerWon ? '🏆 ¡VICTORIA ATACANTE!' : '🛡️ ¡DEFENSA VICTORIOSA!'}</strong>
         <span>${b.attackerName} ⚔️ ${b.defenderName}</span>
       </div>
       <div class="battle-report__body">
+        ${b.treeStripped ? `<div class="battle-stripped-alert">🎄💥 <strong>El árbol de ${b.defenderName} perdió TODAS sus personalizaciones</strong> al quedarse sin vida (sus regalos siguen intactos 🎁).</div>` : ''}
         <div>💀 <strong>Bajas del atacante:</strong> ${summarizeCasualties(b.attackerLost)}</div>
         <div>💥 <strong>Bajas/Defensas destruidas del defensor:</strong> ${summarizeCasualties(b.defenderLost)}</div>
         <div>🏰 <strong>Daño al territorio:</strong> -${b.hpDamage}% HP (queda en ${b.defenderHpAfter}%) ${b.attackerWon ? `· Botín: +${b.lootHearts} ❤️` : '· Defensor gana +10 ❤️'}</div>

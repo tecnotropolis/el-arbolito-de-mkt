@@ -4238,4 +4238,62 @@ input[type='password']:focus {
   }
 }
 
+.battle-hp-wrap {
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.battle-hp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  color: #f6efe0;
+}
+
+.battle-hp-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.battle-hp-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.battle-hp-fill.is-high {
+  background: linear-gradient(90deg, #35c76e, #6ef29c);
+}
+
+.battle-hp-fill.is-mid {
+  background: linear-gradient(90deg, #e8a430, #f8d86b);
+}
+
+.battle-hp-fill.is-low {
+  background: linear-gradient(90deg, #d42a2a, #ff6c54);
+}
+
+.battle-hp-rule {
+  font-size: 0.67rem;
+  color: #ffcf96;
+  line-height: 1.3;
+}
+
+.battle-stripped-alert {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(180, 32, 32, 0.45);
+  border: 1px solid rgba(255, 118, 102, 0.65);
+  color: #ffe2dc;
+}
+
+
 
