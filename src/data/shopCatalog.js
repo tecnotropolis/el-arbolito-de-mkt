@@ -1,9 +1,12 @@
+import { BATTLE_UNITS } from './battleCatalog.js';
+
 /**
- * Boutique de Corazones (❤️): Decorations redeemable with Corazones to customize
- * other participants' Christmas trees (bambalinas, luces, estrellas, nieve y magia).
+ * Boutique de Corazones (❤️): Decorations, 3D Companions, Christmas Battle armies/defenses,
+ * and legendary Krampus powers redeemable with Corazones.
  */
 export const SHOP_CATEGORIES = [
   { id: 'all', label: 'Todo' },
+  { id: 'battle', label: '⚔️ Batalla' },
   { id: 'companions', label: 'Compañeros 3D' },
   { id: 'baubles', label: 'Bambalinas' },
   { id: 'lights', label: 'Luces' },
@@ -11,7 +14,19 @@ export const SHOP_CATEGORIES = [
   { id: 'style', label: 'Follaje y Magia' },
 ];
 
+const BATTLE_SHOP_ITEMS = BATTLE_UNITS.map((u) => ({
+  id: `shop-battle-${u.key}`,
+  category: 'battle',
+  icon: u.icon,
+  name: `${u.name}`,
+  desc: u.desc,
+  price: u.price,
+  battleUnit: u,
+  effect: { type: 'battle_unit', value: u.key, packSize: u.packSize },
+}));
+
 export const SHOP_ITEMS = [
+  ...BATTLE_SHOP_ITEMS,
   // Compañeros Animados 3D (con la misma vida y dinámica interactiva de los duendes!)
   {
     id: 'shop-companion-cyborg-elf',

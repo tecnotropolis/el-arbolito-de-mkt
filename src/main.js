@@ -39,6 +39,7 @@ import {
 import { Soundscape } from './audio/soundscape.js';
 import { TreeScene } from './scene/TreeScene.js';
 import { closeDialogSmoothly, enhanceDialog, initAccessibleValidation } from './ui/dialogs.js';
+import { createChristmasBattleController } from './ui/christmasBattle.js';
 
 const SHAPE_SVGS = {
   cube: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="9" width="18" height="14" rx="2"/><rect x="4" y="6" width="20" height="4" rx="1"/><line x1="14" y1="6" x2="14" y2="23"/></svg>`,
@@ -2442,6 +2443,7 @@ function renderShopUI() {
       const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
       const isCompanion = item.effect?.type === 'companion';
       const isTrainWagon = item.effect?.type === 'train_wagon';
+      const isBattleUnit = item.effect?.type === 'battle_unit';
       const isHeist = isKrampus || isSuperKrampus;
       const alreadyUsed =
         (isKrampus && Boolean(heartsWallet.usedKrampus)) ||
@@ -2454,6 +2456,7 @@ function renderShopUI() {
       if (isSuperKrampus) badgeLabel = 'Poder Supremo · Roba TODOS los regalos (1 vez)';
       else if (isKrampus) badgeLabel = 'Edición Única · 1 sola vez por participante';
       else if (isCompanion) badgeLabel = 'Compañero 3D Animado · Dinámica de Duendes';
+      else if (isBattleUnit) badgeLabel = `⚔️ Christmas Battle · ${item.battleUnit?.badge || 'Tropa / Defensa'}`;
       else if (isTrainWagon) {
         const myExtra = Math.max(0, Math.min(5, Number(state.tree.extraTrainWagons) || 0));
         badgeLabel = `Tren Navideño · Tus vagones extra: ${myExtra}/5`;
@@ -3431,6 +3434,7 @@ setInterval(checkSessionInactivity, 15000);
 // Live Real-Time Snapshot Application & SSE Sync
 // ============================================================================
 let handledDeepLink = false;
+let battleController = null;
 
 function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   community = {
@@ -3446,6 +3450,8 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
     pendingCount: Number(fresh.pendingCount) || 0,
     pendingResetCount: Number(fresh.pendingResetCount) || 0,
     passwordResetRequests: Array.isArray(fresh.passwordResetRequests) ? fresh.passwordResetRequests : [],
+    battleLog: Array.isArray(fresh.battleLog) ? fresh.battleLog : [],
+    gardenCooldownMs: Number(fresh.gardenCooldownMs) || 6 * 60 * 60 * 1000,
   };
   CommunityStore.save(community);
   syncOwnStateFromCommunity();
@@ -3474,8 +3480,38 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   updateCopyAndSummary();
   renderCommunityUI();
   renderShopUI();
+  battleController?.sync?.();
   if (el.adminDialog?.open) renderAdminPanel();
 }
+
+// ============================================================================
+// CHRISTMAS BATTLE — Interactive War Room, Territory Map & Daily Poop Garden
+// ============================================================================
+const battleDialogEl = document.getElementById('battle-dialog');
+battleController = createChristmasBattleController({
+  dialog: battleDialogEl,
+  getCommunity: () => community,
+  getCurrentUser: () => currentUser,
+  getHeartsBalance: () => Number(heartsWallet.balance) || 0,
+  applyLiveSnapshot,
+  showToast,
+  sound,
+  onVisitTree: (participantId) => {
+    if (currentUser?.id && participantId === currentUser.id) {
+      switchToTreeView(null);
+    } else {
+      switchToTreeView(participantId);
+    }
+  },
+  openAuthModal,
+  openDialogSmoothly,
+});
+
+document.getElementById('btn-christmas-battle')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  closeDrawers(true);
+  battleController.open('map');
+});
 
 let isRefreshingApp = false;
 
@@ -3585,6 +3621,20 @@ CommunityStore.initLiveSync(
         : null;
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
 
+    // Live Christmas Battle animation & instant defender alert!
+    if (meta?.reason === 'christmas_battle' && meta.battle) {
+      battleController?.playLiveBattle?.(meta.battle);
+      if (currentUser?.id && meta.battle.defenderId === currentUser.id) {
+        sound.playRattle();
+        showToast(
+          meta.battle.attackerWon
+            ? `⚔️🔥 ¡ALERTA CHRISTMAS BATTLE! ${meta.battle.attackerName} atacó y conquistó tu territorio (-${meta.battle.hpDamage}% HP). ¡Entra a Battle para contraatacar!`
+            : `🛡️🎯 ¡DEFENSA EXITOSA! ${meta.battle.attackerName} atacó tu territorio pero tus defensas resistieron (+10 ❤️)!`,
+          8200
+        );
+      }
+    }
+
     // Real-time private notification ONLY for Admin when someone awaits approval or password reset
     if (isCurrentUserAdmin() && meta?.reason === 'participant_pending') {
       sound.playSparkle();
@@ -3638,6 +3688,7 @@ enhanceDialog(el.authDialog);
 enhanceDialog(el.termsDialog);
 enhanceDialog(el.adminDialog);
 enhanceDialog(shopConfirmDialog);
+enhanceDialog(battleDialogEl);
 enhanceDialog(el.unwrapDialog, {
   onClose: () => {
     sound.stopSong();

@@ -67,6 +67,8 @@ export const CommunityStore = {
         pendingCount: Number(snap.pendingCount) || 0,
         pendingResetCount: Number(snap.pendingResetCount) || 0,
         passwordResetRequests: Array.isArray(snap.passwordResetRequests) ? snap.passwordResetRequests : [],
+        battleLog: Array.isArray(snap.battleLog) ? snap.battleLog : [],
+        gardenCooldownMs: Number(snap.gardenCooldownMs) || 6 * 60 * 60 * 1000,
       };
       this.save(normalized);
       return normalized;
@@ -198,6 +200,51 @@ export const CommunityStore = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ adminId, message }),
+    });
+    return res.json();
+  },
+
+  async plantPoopGarden(userId) {
+    const res = await fetch('./api/battle/garden/plant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    return res.json();
+  },
+
+  async harvestPoopGarden(userId) {
+    const res = await fetch('./api/battle/garden/harvest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    return res.json();
+  },
+
+  async buyBattleUnit(buyerId, unitKey, packs = 1, targetId = '') {
+    const res = await fetch('./api/battle/buy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ buyerId, unitKey, packs, targetId: targetId || buyerId }),
+    });
+    return res.json();
+  },
+
+  async repairTerritory(userId) {
+    const res = await fetch('./api/battle/repair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    return res.json();
+  },
+
+  async launchBattleAttack(attackerId, targetId, deployment) {
+    const res = await fetch('./api/battle/attack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attackerId, targetId, deployment }),
     });
     return res.json();
   },

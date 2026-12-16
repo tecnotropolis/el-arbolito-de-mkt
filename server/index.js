@@ -68,6 +68,124 @@ const BARE_TREE_CONFIG = {
   companions: [],
 };
 
+// Christmas Battle & Daily Poop Garden economy (authoritative server rules)
+const GARDEN_COOLDOWN_MS = Math.max(
+  1000,
+  Number(process.env.BATTLE_GARDEN_COOLDOWN_MS) || 6 * 60 * 60 * 1000
+);
+const GARDEN_REWARD_HEARTS = 100;
+const TERRITORY_REPAIR_COST = 10;
+
+const BATTLE_UNITS_SERVER = {
+  siege_troops: {
+    key: 'siege_troops',
+    role: 'attack',
+    domain: 'ground',
+    icon: '⚔️',
+    name: '10 Tropas de Asedio',
+    shortName: 'Tropas de Asedio',
+    packSize: 10,
+    price: 20,
+    atk: 4,
+    hp: 3,
+  },
+  poop_elves: {
+    key: 'poop_elves',
+    role: 'attack',
+    domain: 'ground',
+    icon: '💩',
+    name: '8 Duendes Lanzapopó',
+    shortName: 'Duendes Lanzapopó',
+    packSize: 8,
+    price: 15,
+    atk: 5,
+    hp: 2,
+  },
+  medieval_planes: {
+    key: 'medieval_planes',
+    role: 'attack',
+    domain: 'air',
+    icon: '✈️',
+    name: '2 Aviones Medievales Lanzacohetes',
+    shortName: 'Aviones Medievales',
+    packSize: 2,
+    price: 25,
+    atk: 16,
+    hp: 10,
+  },
+  fire_dragons: {
+    key: 'fire_dragons',
+    role: 'attack',
+    domain: 'air',
+    icon: '🐉',
+    name: '1 Dragón Lanzallamas',
+    shortName: 'Dragón Lanzallamas',
+    packSize: 1,
+    price: 20,
+    atk: 26,
+    hp: 18,
+  },
+  anti_air: {
+    key: 'anti_air',
+    role: 'defense',
+    domain: 'air',
+    icon: '🎯',
+    name: '2 Defensas Antiaéreas',
+    shortName: 'Defensas AA',
+    packSize: 2,
+    price: 20,
+    def: 18,
+    hp: 14,
+  },
+  ground_defense: {
+    key: 'ground_defense',
+    role: 'defense',
+    domain: 'ground',
+    icon: '🏰',
+    name: '2 Defensas Terrestres',
+    shortName: 'Defensas Tierra',
+    packSize: 2,
+    price: 20,
+    def: 20,
+    hp: 16,
+  },
+};
+
+function ensureBattleState(participant) {
+  if (!participant.battle || typeof participant.battle !== 'object') {
+    participant.battle = {};
+  }
+  const b = participant.battle;
+  if (typeof b.territoryHp !== 'number' || Number.isNaN(b.territoryHp)) b.territoryHp = 100;
+  b.territoryHp = Math.max(0, Math.min(100, Math.round(b.territoryHp)));
+  if (!b.army || typeof b.army !== 'object') b.army = {};
+  b.army = {
+    siege_troops: Math.max(0, Math.floor(Number(b.army.siege_troops) || 0)),
+    poop_elves: Math.max(0, Math.floor(Number(b.army.poop_elves) || 0)),
+    medieval_planes: Math.max(0, Math.floor(Number(b.army.medieval_planes) || 0)),
+    fire_dragons: Math.max(0, Math.floor(Number(b.army.fire_dragons) || 0)),
+  };
+  if (!b.defenses || typeof b.defenses !== 'object') b.defenses = {};
+  b.defenses = {
+    anti_air: Math.max(0, Math.floor(Number(b.defenses.anti_air) || 0)),
+    ground_defense: Math.max(0, Math.floor(Number(b.defenses.ground_defense) || 0)),
+  };
+  if (!b.garden || typeof b.garden !== 'object') b.garden = {};
+  b.garden = {
+    plantedAt: b.garden.plantedAt ? Number(b.garden.plantedAt) : null,
+    harvestCount: Math.max(0, Math.floor(Number(b.garden.harvestCount) || 0)),
+  };
+  if (!b.stats || typeof b.stats !== 'object') b.stats = {};
+  b.stats = {
+    wins: Math.max(0, Math.floor(Number(b.stats.wins) || 0)),
+    defensesWon: Math.max(0, Math.floor(Number(b.stats.defensesWon) || 0)),
+    losses: Math.max(0, Math.floor(Number(b.stats.losses) || 0)),
+    enemiesDestroyed: Math.max(0, Math.floor(Number(b.stats.enemiesDestroyed) || 0)),
+  };
+  if (!b.conqueredBy || typeof b.conqueredBy !== 'object') b.conqueredBy = null;
+  return b;
+}
+
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(ROOT_DIR, 'server', 'data'));
 const DB_PATH = path.join(DATA_DIR, 'arbolito-db-prod-v3.json');
 
@@ -572,6 +690,17 @@ function buildSanitizedSnapshot(viewerId) {
       ),
       online: !p.banned && approvalStatus === 'approved',
       createdAt: p.createdAt,
+      battle: (() => {
+        const b = ensureBattleState(p);
+        return {
+          territoryHp: b.territoryHp,
+          conqueredBy: b.conqueredBy,
+          army: { ...b.army },
+          defenses: { ...b.defenses },
+          stats: { ...b.stats },
+          ...(isOwnTree || isAdmin ? { garden: { ...b.garden } } : {}),
+        };
+      })(),
       ...(isOwnTree || isAdmin
         ? {
             hearts: Number(p.hearts) || 0,
@@ -621,6 +750,7 @@ function buildSanitizedSnapshot(viewerId) {
     revealAt: PUBLIC_REVEAL_ISO,
     isPublicRevealOpen: isApprovedViewer && isPublicRevealOpen,
     maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
+    gardenCooldownMs: GARDEN_COOLDOWN_MS,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
     viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
@@ -631,6 +761,7 @@ function buildSanitizedSnapshot(viewerId) {
     participants,
     chat: sanitizedChat,
     krampusLog: isApprovedViewer ? (dbState.krampusLog || []).slice(0, 60) : [],
+    battleLog: isApprovedViewer ? (dbState.battleLog || []).slice(0, 40) : [],
   };
 }
 
@@ -1629,6 +1760,19 @@ async function handleApi(req, res, url) {
         target.treeConfig.extraTrainWagons = Math.min(5, currentExtra + 1);
         target.treeConfig.trainEnabled = true;
       }
+      if (effect.type === 'battle_unit') {
+        const unit = BATTLE_UNITS_SERVER[String(effect.value || '')];
+        if (!unit) {
+          buyer.hearts += price;
+          return sendJson(res, 400, { ok: false, error: 'Unidad de batalla no reconocida.' });
+        }
+        const b = ensureBattleState(target);
+        if (unit.role === 'defense') {
+          b.defenses[unit.key] = (b.defenses[unit.key] || 0) + unit.packSize;
+        } else {
+          b.army[unit.key] = (b.army[unit.key] || 0) + unit.packSize;
+        }
+      }
 
       const nowIso = new Date().toISOString();
       const isGiftToOther = buyer.id !== target.id;
@@ -1794,6 +1938,426 @@ async function handleApi(req, res, url) {
       sendJson(res, 200, { ok: true, snapshot: buildSanitizedSnapshot(body.actorId) });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al responder solicitud' });
+    }
+    return;
+  }
+
+  // 15B. CHRISTMAS BATTLE — Daily Poop Garden: Plant Poop (6h growth -> +100 ❤️)
+  if (pathname === '/api/battle/garden/plant' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const user = dbState.participants.find((p) => p.id === body.userId);
+      if (!user) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para usar el Jardín de Popó.' });
+      if (user.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(user)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para sembrar en el jardín.' });
+      }
+      const b = ensureBattleState(user);
+      const now = Date.now();
+      if (b.garden.plantedAt) {
+        const elapsed = now - b.garden.plantedAt;
+        if (elapsed >= GARDEN_COOLDOWN_MS) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: '💩✨ ¡Tu cosecha de +100 ❤️ ya está lista! Cosecha primero antes de volver a sembrar.',
+          });
+        }
+        return sendJson(res, 400, {
+          ok: false,
+          error: '🌱 Ya tienes popó sembrado creciendo en tu jardín. Espera a completar las 6 horas para cosechar +100 ❤️.',
+        });
+      }
+      b.garden.plantedAt = now;
+      notifyAllClients('battle_garden_planted', { userId: user.id });
+      sendJson(res, 200, {
+        ok: true,
+        plantedAt: now,
+        readyAt: now + GARDEN_COOLDOWN_MS,
+        message: '💩🌱 ¡Popó sembrado en tu jardín navideño! En 6 horas podrás cosechar +100 ❤️.',
+        snapshot: buildSanitizedSnapshot(user.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al sembrar popó' });
+    }
+    return;
+  }
+
+  // 15C. CHRISTMAS BATTLE — Daily Poop Garden: Harvest (+100 ❤️ every 6 hours)
+  if (pathname === '/api/battle/garden/harvest' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const user = dbState.participants.find((p) => p.id === body.userId);
+      if (!user) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para cosechar.' });
+      if (user.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(user)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada.' });
+      }
+      const b = ensureBattleState(user);
+      if (!b.garden.plantedAt) {
+        return sendJson(res, 400, { ok: false, error: 'Primero debes sembrar popó en tu jardín.' });
+      }
+      const remaining = GARDEN_COOLDOWN_MS - (Date.now() - b.garden.plantedAt);
+      if (remaining > 0) {
+        const mins = Math.ceil(remaining / 60000);
+        return sendJson(res, 400, {
+          ok: false,
+          error: `⏳ Aún faltan ${mins} minuto(s) para que madure tu cosecha de +100 ❤️.`,
+        });
+      }
+      user.hearts = (Number(user.hearts) || 0) + GARDEN_REWARD_HEARTS;
+      user.heartsHistory = user.heartsHistory || [];
+      user.heartsHistory.unshift({
+        id: `h-garden-${Date.now()}`,
+        delta: GARDEN_REWARD_HEARTS,
+        label: `💩✨ Cosecha del Jardín de Popó (+${GARDEN_REWARD_HEARTS} ❤️)`,
+        createdAt: new Date().toISOString(),
+      });
+      b.garden.plantedAt = null;
+      b.garden.harvestCount += 1;
+      notifyAllClients('battle_garden_harvested', { userId: user.id, earned: GARDEN_REWARD_HEARTS });
+      sendJson(res, 200, {
+        ok: true,
+        earned: GARDEN_REWARD_HEARTS,
+        message: `💩✨ ¡Cosecha mágica completada! Ganaste +${GARDEN_REWARD_HEARTS} ❤️. ¡Ya puedes sembrar de nuevo!`,
+        snapshot: buildSanitizedSnapshot(user.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al cosechar' });
+    }
+    return;
+  }
+
+  // 15D. CHRISTMAS BATTLE — Fast Armory Purchase (cheap packs of troops, dragons, planes, defenses)
+  if (pathname === '/api/battle/buy' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const buyer = dbState.participants.find((p) => p.id === body.buyerId);
+      if (!buyer) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para reclutar tropas.' });
+      if (buyer.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(buyer)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada.' });
+      }
+      const unit = BATTLE_UNITS_SERVER[String(body.unitKey || '')];
+      if (!unit) return sendJson(res, 400, { ok: false, error: 'Unidad o defensa no válida.' });
+      const packs = Math.max(1, Math.min(10, Math.floor(Number(body.packs) || 1)));
+      const totalCost = unit.price * packs;
+      if ((Number(buyer.hearts) || 0) < totalCost) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Te faltan ${totalCost - (Number(buyer.hearts) || 0)} ❤️ para comprar ${unit.name}. ¡Usa el Jardín de Popó para ganar +100 ❤️!`,
+        });
+      }
+      const target = body.targetId
+        ? dbState.participants.find((p) => p.id === body.targetId && !p.banned && isParticipantApproved(p))
+        : buyer;
+      if (!target) return sendJson(res, 404, { ok: false, error: 'Territorio destino no encontrado.' });
+
+      buyer.hearts -= totalCost;
+      const b = ensureBattleState(target);
+      const qtyAdded = unit.packSize * packs;
+      if (unit.role === 'defense') {
+        b.defenses[unit.key] = (b.defenses[unit.key] || 0) + qtyAdded;
+      } else {
+        b.army[unit.key] = (b.army[unit.key] || 0) + qtyAdded;
+      }
+      buyer.heartsHistory = buyer.heartsHistory || [];
+      buyer.heartsHistory.unshift({
+        id: `h-battle-buy-${Date.now()}`,
+        delta: -totalCost,
+        label: `${unit.icon} Armería: +${qtyAdded} ${unit.shortName}`,
+        createdAt: new Date().toISOString(),
+      });
+      notifyAllClients('battle_army_updated', { userId: target.id, unitKey: unit.key, qtyAdded });
+      sendJson(res, 200, {
+        ok: true,
+        qtyAdded,
+        unitKey: unit.key,
+        message: `${unit.icon} ¡Reclutaste +${qtyAdded} ${unit.shortName} por ${totalCost} ❤️!`,
+        snapshot: buildSanitizedSnapshot(buyer.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error en Armería' });
+    }
+    return;
+  }
+
+  // 15E. CHRISTMAS BATTLE — Repair Territory (10 ❤️ -> restores 100% HP & clears conquered banner)
+  if (pathname === '/api/battle/repair' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const user = dbState.participants.find((p) => p.id === body.userId);
+      if (!user) return sendJson(res, 401, { ok: false, error: 'Inicia sesión.' });
+      if (user.banned || !isParticipantApproved(user)) {
+        return sendJson(res, 403, { ok: false, error: 'Cuenta no autorizada.' });
+      }
+      const b = ensureBattleState(user);
+      if (b.territoryHp >= 100 && !b.conqueredBy) {
+        return sendJson(res, 400, { ok: false, error: 'Tu territorio ya está al 100% de integridad.' });
+      }
+      if ((Number(user.hearts) || 0) < TERRITORY_REPAIR_COST) {
+        return sendJson(res, 400, { ok: false, error: `Necesitas ${TERRITORY_REPAIR_COST} ❤️ para reconstruir tu territorio.` });
+      }
+      user.hearts -= TERRITORY_REPAIR_COST;
+      b.territoryHp = 100;
+      b.conqueredBy = null;
+      user.heartsHistory = user.heartsHistory || [];
+      user.heartsHistory.unshift({
+        id: `h-repair-${Date.now()}`,
+        delta: -TERRITORY_REPAIR_COST,
+        label: '🛠️ Reconstrucción de territorio (100% HP)',
+        createdAt: new Date().toISOString(),
+      });
+      notifyAllClients('battle_territory_repaired', { userId: user.id });
+      sendJson(res, 200, {
+        ok: true,
+        message: '🛠️ ¡Tu territorio navideño fue reconstruido al 100%!',
+        snapshot: buildSanitizedSnapshot(user.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al reparar territorio' });
+    }
+    return;
+  }
+
+  // 15F. CHRISTMAS BATTLE — Tactical Territory Attack (Air + Ground combat with REAL permanent casualties!)
+  if (pathname === '/api/battle/attack' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const attacker = dbState.participants.find((p) => p.id === body.attackerId);
+      if (!attacker) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para atacar territorios.' });
+      if (attacker.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(attacker)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para combatir.' });
+      }
+      const defender = dbState.participants.find(
+        (p) => p.id === body.targetId && !p.banned && isParticipantApproved(p)
+      );
+      if (!defender) return sendJson(res, 404, { ok: false, error: 'Territorio enemigo no encontrado.' });
+      if (defender.id === attacker.id) {
+        return sendJson(res, 400, { ok: false, error: 'No puedes atacar tu propio territorio navideño.' });
+      }
+
+      const atkBattle = ensureBattleState(attacker);
+      const defBattle = ensureBattleState(defender);
+      const dep = body.deployment || {};
+      const deployed = {
+        siege_troops: Math.max(0, Math.min(atkBattle.army.siege_troops, Math.floor(Number(dep.siege_troops) || 0))),
+        poop_elves: Math.max(0, Math.min(atkBattle.army.poop_elves, Math.floor(Number(dep.poop_elves) || 0))),
+        medieval_planes: Math.max(0, Math.min(atkBattle.army.medieval_planes, Math.floor(Number(dep.medieval_planes) || 0))),
+        fire_dragons: Math.max(0, Math.min(atkBattle.army.fire_dragons, Math.floor(Number(dep.fire_dragons) || 0))),
+      };
+      const totalDeployed =
+        deployed.siege_troops + deployed.poop_elves + deployed.medieval_planes + deployed.fire_dragons;
+      if (totalDeployed <= 0) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Selecciona al menos 1 tropa, avión o dragón para lanzar el ataque.',
+        });
+      }
+
+      const randFactor = () => 0.88 + Math.random() * 0.24; // ±12% tactical excitement
+
+      // --- PHASE 1: AIR COMBAT (Anti-Air batteries vs Medieval Planes & Fire Dragons) ---
+      const defAA = defBattle.defenses.anti_air;
+      const defAirInterceptors = defBattle.army.fire_dragons + defBattle.army.medieval_planes;
+      const aaPower = (defAA * 18 + defAirInterceptors * 9) * randFactor();
+
+      const atkPlanesPower = deployed.medieval_planes * 16;
+      const atkDragonsPower = deployed.fire_dragons * 26;
+      const totalAtkAirPower = (atkPlanesPower + atkDragonsPower) * randFactor();
+
+      // Casualties to Attacker's Air Force (planes & dragons CAN DIE permanently!)
+      let aaDamagePool = aaPower;
+      const lostPlanes =
+        deployed.medieval_planes > 0
+          ? Math.min(deployed.medieval_planes, Math.floor((aaDamagePool * 0.6) / 10))
+          : 0;
+      aaDamagePool = Math.max(0, aaDamagePool - lostPlanes * 10);
+      const lostDragons =
+        deployed.fire_dragons > 0
+          ? Math.min(deployed.fire_dragons, Math.floor(aaDamagePool / 18))
+          : 0;
+
+      const survivingPlanes = deployed.medieval_planes - lostPlanes;
+      const survivingDragons = deployed.fire_dragons - lostDragons;
+
+      // Surviving Air Force bombards Defender's AA & Ground Defenses!
+      const survivingAirStrike = (survivingPlanes * 16 + survivingDragons * 26) * randFactor();
+      const destroyedAA = Math.min(defAA, Math.floor((survivingAirStrike * 0.55) / 14));
+      const airBonusVsGroundDef = Math.floor((survivingAirStrike * 0.45) / 16);
+
+      // --- PHASE 2: GROUND COMBAT (Ground Defenses + Garrison vs Siege Troops & Poop Elves) ---
+      const defGroundDef = defBattle.defenses.ground_defense;
+      const defGarrisonSiege = defBattle.army.siege_troops;
+      const defGarrisonPoop = defBattle.army.poop_elves;
+
+      const groundResistance = (defGroundDef * 20 + defGarrisonSiege * 3 + defGarrisonPoop * 3) * randFactor();
+      const atkGroundPower = (deployed.siege_troops * 4 + deployed.poop_elves * 5) * randFactor();
+
+      // Casualties to Attacker's Ground Army (troops & poop elves DIE permanently!)
+      // Even an undefended citadel causes minor skirmish losses when storming the walls
+      const effectiveGroundThreat = groundResistance + (deployed.siege_troops + deployed.poop_elves > 0 ? 5 : 0);
+      const lostPoopElves =
+        deployed.poop_elves > 0
+          ? Math.min(deployed.poop_elves, Math.floor((effectiveGroundThreat * 0.45) / 3))
+          : 0;
+      const remainingThreat = Math.max(0, effectiveGroundThreat - lostPoopElves * 2.5);
+      const lostSiegeTroops =
+        deployed.siege_troops > 0
+          ? Math.min(deployed.siege_troops, Math.floor(remainingThreat / 4))
+          : 0;
+
+      const survivingSiege = deployed.siege_troops - lostSiegeTroops;
+      const survivingPoop = deployed.poop_elves - lostPoopElves;
+
+      // Poop elves get extra sabotage damage against Ground Defenses!
+      const sabotageDamage = survivingPoop * 6 + survivingSiege * 4;
+      const destroyedGroundDef = Math.min(
+        defGroundDef,
+        airBonusVsGroundDef + Math.floor(sabotageDamage / 16)
+      );
+
+      // Defender garrison also suffers real casualties defending their homeland!
+      const totalStrikeIntoGarrison = survivingAirStrike * 0.4 + atkGroundPower * 0.55;
+      const defLostSiege = Math.min(defGarrisonSiege, Math.floor((totalStrikeIntoGarrison * 0.5) / 4));
+      const defLostPoop = Math.min(defGarrisonPoop, Math.floor((totalStrikeIntoGarrison * 0.35) / 3));
+      const defLostPlanes = Math.min(
+        defBattle.army.medieval_planes,
+        Math.floor((totalAtkAirPower * 0.25) / 14)
+      );
+      const defLostDragons = Math.min(
+        defBattle.army.fire_dragons,
+        Math.floor((totalAtkAirPower * 0.2) / 22)
+      );
+
+      // Apply PERMANENT casualties to both sides!
+      atkBattle.army.siege_troops = Math.max(0, atkBattle.army.siege_troops - lostSiegeTroops);
+      atkBattle.army.poop_elves = Math.max(0, atkBattle.army.poop_elves - lostPoopElves);
+      atkBattle.army.medieval_planes = Math.max(0, atkBattle.army.medieval_planes - lostPlanes);
+      atkBattle.army.fire_dragons = Math.max(0, atkBattle.army.fire_dragons - lostDragons);
+
+      defBattle.defenses.anti_air = Math.max(0, defBattle.defenses.anti_air - destroyedAA);
+      defBattle.defenses.ground_defense = Math.max(0, defBattle.defenses.ground_defense - destroyedGroundDef);
+      defBattle.army.siege_troops = Math.max(0, defBattle.army.siege_troops - defLostSiege);
+      defBattle.army.poop_elves = Math.max(0, defBattle.army.poop_elves - defLostPoop);
+      defBattle.army.medieval_planes = Math.max(0, defBattle.army.medieval_planes - defLostPlanes);
+      defBattle.army.fire_dragons = Math.max(0, defBattle.army.fire_dragons - defLostDragons);
+
+      // --- PHASE 3: OUTCOME & TERRITORY CONQUEST ---
+      const finalAtkScore = survivingAirStrike + survivingSiege * 4 + survivingPoop * 5;
+      const finalDefScore =
+        defBattle.defenses.anti_air * 14 +
+        defBattle.defenses.ground_defense * 16 +
+        defBattle.army.siege_troops * 2 +
+        defBattle.army.fire_dragons * 12 +
+        14;
+
+      const attackerWon = finalAtkScore > finalDefScore;
+      const hpDamage = attackerWon
+        ? Math.min(100, Math.max(35, Math.round(35 + (finalAtkScore - finalDefScore) * 0.6)))
+        : Math.min(25, Math.max(5, Math.round(finalAtkScore * 0.22)));
+      defBattle.territoryHp = Math.max(0, defBattle.territoryHp - hpDamage);
+
+      const nowIso = new Date().toISOString();
+      let lootHearts = 0;
+      const totalEnemiesDestroyed =
+        destroyedAA + destroyedGroundDef + defLostSiege + defLostPoop + defLostPlanes + defLostDragons;
+      const totalAtkLost = lostSiegeTroops + lostPoopElves + lostPlanes + lostDragons;
+
+      if (attackerWon) {
+        lootHearts = 15;
+        attacker.hearts = (Number(attacker.hearts) || 0) + lootHearts;
+        attacker.heartsHistory = attacker.heartsHistory || [];
+        attacker.heartsHistory.unshift({
+          id: `h-win-${Date.now()}`,
+          delta: lootHearts,
+          label: `🏆 Victoria en Christmas Battle vs ${defender.name} (+${lootHearts} ❤️)`,
+          createdAt: nowIso,
+        });
+        defBattle.conqueredBy = { id: attacker.id, name: attacker.name, at: nowIso };
+        atkBattle.stats.wins += 1;
+        atkBattle.stats.enemiesDestroyed += totalEnemiesDestroyed;
+        defBattle.stats.losses += 1;
+        defBattle.stats.enemiesDestroyed += totalAtkLost;
+      } else {
+        const defReward = 10;
+        defender.hearts = (Number(defender.hearts) || 0) + defReward;
+        defender.heartsHistory = defender.heartsHistory || [];
+        defender.heartsHistory.unshift({
+          id: `h-def-${Date.now()}`,
+          delta: defReward,
+          label: `🛡️ Defensa exitosa ante ${attacker.name} (+${defReward} ❤️)`,
+          createdAt: nowIso,
+        });
+        defBattle.stats.defensesWon += 1;
+        defBattle.stats.enemiesDestroyed += totalAtkLost;
+        atkBattle.stats.losses += 1;
+        atkBattle.stats.enemiesDestroyed += totalEnemiesDestroyed;
+      }
+
+      const battleRecord = {
+        id: `bat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        defenderId: defender.id,
+        defenderName: defender.name,
+        deployed,
+        attackerLost: {
+          siege_troops: lostSiegeTroops,
+          poop_elves: lostPoopElves,
+          medieval_planes: lostPlanes,
+          fire_dragons: lostDragons,
+        },
+        defenderLost: {
+          anti_air: destroyedAA,
+          ground_defense: destroyedGroundDef,
+          siege_troops: defLostSiege,
+          poop_elves: defLostPoop,
+          medieval_planes: defLostPlanes,
+          fire_dragons: defLostDragons,
+        },
+        attackerWon,
+        hpDamage,
+        defenderHpAfter: defBattle.territoryHp,
+        lootHearts,
+        createdAt: nowIso,
+      };
+
+      dbState.battleLog = dbState.battleLog || [];
+      dbState.battleLog.unshift(battleRecord);
+      if (dbState.battleLog.length > 60) dbState.battleLog.length = 60;
+
+      // Public Group Chat War Bulletin!
+      const forceSummary = [
+        deployed.fire_dragons ? `${deployed.fire_dragons}🐉` : '',
+        deployed.medieval_planes ? `${deployed.medieval_planes}✈️` : '',
+        deployed.siege_troops ? `${deployed.siege_troops}⚔️` : '',
+        deployed.poop_elves ? `${deployed.poop_elves}💩` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      dbState.chat.unshift({
+        id: `chat-battle-${Date.now()}`,
+        type: 'battle_alert',
+        authorId: attacker.id,
+        authorName: attacker.name,
+        authorRole: 'member',
+        text: attackerWon
+          ? `⚔️🔥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó el territorio de @${defender.name} (${forceSummary}) y ¡CONQUISTÓ EL TERRITORIO! (-${hpDamage}% HP · +${lootHearts} ❤️ botín) 🏆`
+          : `🛡️💥 ¡CHRISTMAS BATTLE! @${attacker.name} atacó a @${defender.name} (${forceSummary}), pero las defensas de @${defender.name} ¡RESISTIERON EL ATAQUE! (+10 ❤️ defensa) 🎯`,
+        mentions: [attacker.name, defender.name],
+        createdAt: nowIso,
+      });
+      if (dbState.chat.length > 180) dbState.chat.length = 180;
+
+      notifyAllClients('christmas_battle', { battle: battleRecord });
+      sendJson(res, 200, {
+        ok: true,
+        battle: battleRecord,
+        snapshot: buildSanitizedSnapshot(attacker.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error en batalla' });
     }
     return;
   }

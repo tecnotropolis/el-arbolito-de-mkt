@@ -156,11 +156,22 @@
             id="btn-hearts-shop"
             class="pill-toggle pill-toggle--hearts"
             aria-expanded="false"
-            title="Tus Corazones · Boutique de decoraciones y Duende Krampus"
+            title="Tus Corazones · Boutique de decoraciones, Batalla y Krampus"
           >
             <span class="hearts-icon" aria-hidden="true">❤️</span>
             <span id="hearts-balance-label" class="num">0</span>
             <span class="hearts-word">Corazones</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-christmas-battle"
+            class="pill-toggle pill-toggle--battle"
+            title="Christmas Battle · Mapa de territorios, ejércitos y Jardín de Popó (+100 ❤️ / 6h)"
+          >
+            <span aria-hidden="true">⚔️</span>
+            <span>Battle</span>
+            <span id="battle-ready-badge" class="live-badge" hidden>💩</span>
           </button>
 
           <button
@@ -1025,6 +1036,77 @@
             <p>El <strong>Duende Krampus (200 ❤️)</strong> roba 1 regalo al azar de otro árbol; el <strong>Súper Krampus (500 ❤️)</strong> roba <strong>TODOS</strong> los regalos de ese árbol. Cada uno se puede comprar <strong>1 sola vez por participante</strong> y todos verán en el Chat Grupal y en el Registro de Krampus quién se lo mandó a quién.</p>
           </details>
         </div>
+      </div>
+    </dialog>
+
+    <!-- MODAL 6: CHRISTMAS BATTLE — Mapa de Territorios, Jardín de Popó (+100 ❤️/6h), Armería y Guerra -->
+    <dialog id="battle-dialog" class="modal modal--battle" closedby="any" aria-labelledby="battle-title">
+      <div class="modal__inner battle-modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar Christmas Battle">✕</button>
+
+        <div class="battle-header">
+          <div>
+            <p class="drawer__eyebrow">⚔️ MODO GUERRA NAVIDEÑA EN TIEMPO REAL</p>
+            <h2 id="battle-title" class="modal__title">Christmas Battle</h2>
+          </div>
+          <div class="battle-wallet-pill" title="Tus Corazones disponibles">
+            <span aria-hidden="true">❤️</span>
+            <strong id="battle-hearts-balance" class="num">0</strong>
+          </div>
+        </div>
+
+        <div id="battle-my-army-strip" class="battle-army-strip" aria-label="Tu ejército y defensas actuales"></div>
+
+        <div class="battle-tabs" role="tablist" aria-label="Secciones de Christmas Battle">
+          <button type="button" class="battle-tab is-active" role="tab" data-battle-tab="map" aria-selected="true">
+            🗺️ Mapa
+          </button>
+          <button type="button" class="battle-tab" role="tab" data-battle-tab="garden" aria-selected="false">
+            💩 Jardín +100 ❤️
+            <span id="battle-garden-ready-dot" class="battle-tab-dot" hidden></span>
+          </button>
+          <button type="button" class="battle-tab" role="tab" data-battle-tab="armory" aria-selected="false">
+            🛒 Armería
+          </button>
+          <button type="button" class="battle-tab" role="tab" data-battle-tab="warlog" aria-selected="false">
+            🏆 Guerra
+          </button>
+        </div>
+
+        <!-- TAB 1: MAPA DE TERRITORIOS -->
+        <section id="battle-panel-map" class="battle-panel">
+          <div class="battle-map-wrap">
+            <canvas id="battle-map-canvas" class="battle-map-canvas" aria-label="Mapa táctico interactivo de territorios navideños"></canvas>
+            <span class="battle-map-hint">Toca cualquier territorio del mapa para ver defensas o atacar</span>
+          </div>
+
+          <div id="battle-territory-chips" class="battle-territory-chips" aria-label="Lista rápida de territorios"></div>
+
+          <div id="battle-last-report" class="battle-report" hidden></div>
+
+          <div id="battle-selected-territory" class="battle-target-card"></div>
+        </section>
+
+        <!-- TAB 2: JARDÍN DIARIO DE POPÓ (+100 ❤️ CADA 6 HORAS) -->
+        <section id="battle-panel-garden" class="battle-panel" hidden>
+          <div id="battle-garden-card" class="battle-garden-card"></div>
+        </section>
+
+        <!-- TAB 3: ARMERÍA BARATA DE CORAZONES -->
+        <section id="battle-panel-armory" class="battle-panel" hidden>
+          <p class="drawer__sub" style="margin:0 0 10px">
+            Recluta tropas de ataque (pueden morir en combate) y defensas para proteger tu árbol. ¡Precios accesibles con tus ❤️!
+          </p>
+          <div id="battle-armory-grid" class="battle-armory-grid"></div>
+        </section>
+
+        <!-- TAB 4: RANKING Y REGISTRO DE BATALLAS -->
+        <section id="battle-panel-warlog" class="battle-panel" hidden>
+          <p class="option-group__label" style="margin-bottom:6px">🏆 Ranking de Conquistadores</p>
+          <div id="battle-ranking-list" class="battle-ranking-list"></div>
+          <p class="option-group__label" style="margin:14px 0 6px">📜 Últimas Batallas en Vivo</p>
+          <div id="battle-warlog-list" class="battle-warlog-list"></div>
+        </section>
       </div>
     </dialog>
 
