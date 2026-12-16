@@ -158,7 +158,7 @@ function createSnowTuftGeometry(wSeg = 6, hSeg = 4) {
  * - Warm fairy lights glowing through the perimeter snowbanks
  * - Animated snow-ripple skirt reference so rotating the tree physically disturbs the snow around it!
  */
-function createIntegratedSnowPavilion(atmosphere) {
+function createIntegratedSnowPavilion(atmosphere, hasLights = true) {
   const group = new THREE.Group();
   const isLight = atmosphere === 'nordic' || atmosphere === 'sunset_snow';
   const glowTex = createGlowTexture();
@@ -252,49 +252,47 @@ function createIntegratedSnowPavilion(atmosphere) {
   innerGoldTrim.position.y = 0.036;
   group.add(innerGoldTrim);
 
-  // 4. Continuous undulating snowdrift skirt (above) forms the seamless snow bank around the sanctuary clearing
-  //    without discrete polygon patches, rippling organically whenever the user spins the 3D scene!
+  // 5. Warm enchanted fairy lights nestled softly in the snowbanks (only when tree has lights!)
+  if (hasLights) {
+    const baseLightCount = 22;
+    const baseLightPos = new Float32Array(baseLightCount * 3);
+    for (let i = 0; i < baseLightCount; i++) {
+      const a = (i / baseLightCount) * Math.PI * 2;
+      const r = 2.42 + (i % 2) * 0.12;
+      baseLightPos[i * 3] = Math.cos(a) * r;
+      baseLightPos[i * 3 + 1] = 0.095;
+      baseLightPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const baseLightsGeom = new THREE.BufferGeometry();
+    baseLightsGeom.setAttribute('position', new THREE.BufferAttribute(baseLightPos, 3));
+    const baseLightsPoints = new THREE.Points(
+      baseLightsGeom,
+      new THREE.PointsMaterial({
+        map: glowTex,
+        color: 0xffe09a,
+        size: 0.44,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    group.add(baseLightsPoints);
 
-  // 5. Warm enchanted fairy lights nestled softly in the snowbanks (1 batched Points draw call!)
-  const baseLightCount = 22;
-  const baseLightPos = new Float32Array(baseLightCount * 3);
-  for (let i = 0; i < baseLightCount; i++) {
-    const a = (i / baseLightCount) * Math.PI * 2;
-    const r = 2.42 + (i % 2) * 0.12;
-    baseLightPos[i * 3] = Math.cos(a) * r;
-    baseLightPos[i * 3 + 1] = 0.095;
-    baseLightPos[i * 3 + 2] = Math.sin(a) * r;
+    const glowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 5.2),
+      new THREE.MeshBasicMaterial({
+        map: createPedestalGlowRingTexture(),
+        transparent: true,
+        opacity: isLight ? 0.36 : 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    glowPlane.rotation.x = -Math.PI / 2;
+    glowPlane.position.y = 0.054;
+    group.add(glowPlane);
   }
-  const baseLightsGeom = new THREE.BufferGeometry();
-  baseLightsGeom.setAttribute('position', new THREE.BufferAttribute(baseLightPos, 3));
-  const baseLightsPoints = new THREE.Points(
-    baseLightsGeom,
-    new THREE.PointsMaterial({
-      map: glowTex,
-      color: 0xffe09a,
-      size: 0.44,
-      transparent: true,
-      opacity: 0.88,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  group.add(baseLightsPoints);
-
-  // Soft warm golden radiance pooling under the tree on the snow
-  const glowPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 5.2),
-    new THREE.MeshBasicMaterial({
-      map: createPedestalGlowRingTexture(),
-      transparent: true,
-      opacity: isLight ? 0.36 : 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  glowPlane.rotation.x = -Math.PI / 2;
-  glowPlane.position.y = 0.054;
-  group.add(glowPlane);
 
   return {
     group,
@@ -422,8 +420,8 @@ export function buildTreeAssembly(config) {
   const snowTex = createFrostSnowTexture();
   const glowTex = createGlowTexture();
 
-  // 1. Integrated Snowy Winter Pavilion (replaces flat floating white plate!)
-  const pavilion = createIntegratedSnowPavilion(config.atmosphere);
+  // 1. Integrated Snowy Winter Pavilion (omits perimeter lights when tree starts bare)
+  const pavilion = createIntegratedSnowPavilion(config.atmosphere, config.lights !== 'none');
   root.add(pavilion.group);
 
   // Sculpted organic central snowbank cradling the wooden trunk inside the golden sanctuary ring
@@ -710,8 +708,10 @@ export function buildTreeAssembly(config) {
     root.add(new THREE.Mesh(garlandGeom, garlandMat));
   }
 
-  // 5. Radiant 3D Celestial Topper seated at the peak of the snowy spire
-  const topperGroup = createTopperMesh(config.topper || 'star');
+  // 5. Radiant 3D Celestial Topper seated at the peak of the snowy spire (omitted on bare tree!)
+  const topperGroup = config.topper && config.topper !== 'none'
+    ? createTopperMesh(config.topper)
+    : new THREE.Group();
   topperGroup.position.set(0, 4.1, 0);
   root.add(topperGroup);
 
@@ -878,7 +878,12 @@ export function buildTreeAssembly(config) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  const isBareTree =
+    config.lights === 'none' &&
+    config.baubles === 'none' &&
+    (!config.topper || config.topper === 'none');
   const magicSpiral = new THREE.Points(spiralGeom, spiralMat);
+  magicSpiral.visible = !isBareTree;
   root.add(magicSpiral);
 
   return {

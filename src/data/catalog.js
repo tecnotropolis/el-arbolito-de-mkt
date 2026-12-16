@@ -12,6 +12,7 @@ export const GLAZES = [
 ];
 
 export const TOPPERS = [
+  { id: 'none', icon: '✕', name: { es: 'Sin estrella', en: 'No topper', pt: 'Sem estrela' } },
   { id: 'star', icon: '★', name: { es: 'Estrella', en: 'Star', pt: 'Estrela' } },
   { id: 'diamond', icon: '◆', name: { es: 'Diamante', en: 'Diamond', pt: 'Diamante' } },
   { id: 'heart', icon: '♥', name: { es: 'Corazón', en: 'Heart', pt: 'Coração' } },
@@ -81,127 +82,23 @@ export const GIFT_CATEGORIES = [
   { id: 'memory', icon: '💌', name: { es: 'Recuerdo del año', en: 'Year Memory', pt: 'Memória do ano' } },
 ];
 
+export const PUBLIC_REVEAL_ISO = '2026-12-25T10:00:00-04:00';
+
 export const DEFAULT_TREE_CONFIG = {
-  id: 'mkt-2026',
-  name: 'El Arbolito de MKT',
-  subtitle: 'Equipo de Marketing · Edición 2026',
-  accessCode: 'MKT2-2026',
-  createdAt: '2026-12-15',
-  unlockDate: '2026-12-25T00:00:00',
+  id: 'mi-arbol-2026',
+  name: 'Mi Árbol de Navidad',
+  subtitle: 'Regístrate para decorar tu árbol y recibir 50 ❤️',
+  createdAt: '2026-12-16',
+  unlockDate: PUBLIC_REVEAL_ISO,
   glaze: 'snow_white',
-  topper: 'star',
-  lights: 'warm',
-  baubles: 'glass',
+  topper: 'none',
+  lights: 'none',
+  baubles: 'none',
   atmosphere: 'sunset_snow', // 'sunset_snow' | 'velada' | 'nordic' | 'aurora'
   snowEnabled: true,
 };
 
-export const STARTER_GIFTS = [
-  {
-    id: 'gift-1',
-    sender: 'Sofi · Diseño',
-    category: 'gratitude',
-    message: 'Gracias equipo por confiar en cada locura visual de este año. ¡Que el 2027 traiga campañas todavía más icónicas y menos cambios de último minuto!',
-    shape: 'cube',
-    material: 'matte',
-    color: 'ivory',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T10:15:00Z',
-    reactions: { '✨': 3, '❤️': 4 },
-    attachments: [
-      { id: 'att-sofi-gif', kind: 'gif', sourceType: 'preset', presetId: 'sparkle_cheers', name: 'Brindis MKT ✨' },
-      { id: 'att-sofi-music', kind: 'music', sourceType: 'preset', presetId: 'jingle_bells', name: 'Cascabeles Mágicos' },
-    ],
-  },
-  {
-    id: 'gift-2',
-    sender: 'Mateo · Paid Media',
-    category: 'win',
-    message: 'Todavía no supero el ROAS de la campaña de lanzamiento. Qué orgullo trabajar con un team que rema junto hasta en los cierres más intensos.',
-    shape: 'tall',
-    material: 'matte',
-    color: 'ink_blue',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T11:02:00Z',
-    reactions: { '🏆': 2, '🥂': 3 },
-  },
-  {
-    id: 'gift-3',
-    sender: 'Valeria · Contenido',
-    category: 'memory',
-    message: 'Mi momento favorito del año fue el brainstorming del viernes donde terminamos riéndonos media hora por un copy. ¡Felices fiestas, familia MKT!',
-    shape: 'cube',
-    material: 'matte',
-    color: 'ink_blue',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T12:20:00Z',
-    reactions: { '❤️': 5 },
-  },
-  {
-    id: 'gift-4',
-    sender: 'Diego · SEO & Data',
-    category: 'wish',
-    message: 'Les deseo un 2027 lleno de tráfico orgánico, dashboards en verde y días tranquilos para disfrutar con quienes más quieren.',
-    shape: 'flat',
-    material: 'matte',
-    color: 'ivory',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T13:10:00Z',
-    reactions: { '🎄': 3 },
-  },
-  {
-    id: 'gift-5',
-    sender: 'Camila · Social',
-    category: 'gratitude',
-    message: '¡Por todas las ideas virales que nacieron en un café de 5 minutos! Gracias por hacer de cada día en MKT algo súper divertido.',
-    shape: 'hatbox',
-    material: 'matte',
-    color: 'champagne',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T14:40:00Z',
-    reactions: { '✨': 6 },
-    attachments: [
-      { id: 'att-cami-gif', kind: 'gif', sourceType: 'preset', presetId: 'winter_magic', name: 'Nieve Mágica ❄️' },
-      { id: 'att-cami-music', kind: 'music', sourceType: 'preset', presetId: 'winter_waltz', name: 'Vals de Invierno' },
-    ],
-  },
-  {
-    id: 'gift-6',
-    sender: 'Lucas · Brand',
-    category: 'wish',
-    message: 'Que nunca perdamos la chispa creativa ni el cuidado por los pequeños detalles. ¡Brindo por otro año inolvidable juntos!',
-    shape: 'tall',
-    material: 'matte',
-    color: 'ivory',
-    ribbon: 'charcoal',
-    createdAt: '2026-12-15T15:05:00Z',
-    reactions: { '🥂': 4 },
-  },
-  {
-    id: 'gift-7',
-    sender: 'Elena · CRM',
-    category: 'memory',
-    message: 'Cero rebotes y 100% de tasa de apertura en nuestros corazones este año. ¡Los quiero un montón, equipo!',
-    shape: 'cube',
-    material: 'printed',
-    color: 'ink_blue',
-    ribbon: 'brass',
-    createdAt: '2026-12-15T16:12:00Z',
-    reactions: { '❤️': 2, '✨': 2 },
-  },
-  {
-    id: 'gift-8',
-    sender: 'Andrés · Dirección',
-    category: 'win',
-    message: 'Lo mejor del 2026 no fueron las métricas, sino ver crecer a cada persona de este equipo. ¡Gracias por dejar el alma en cada proyecto!',
-    shape: 'flat',
-    material: 'matte',
-    color: 'charcoal',
-    ribbon: 'brass',
-    createdAt: '2026-12-15T17:30:00Z',
-    reactions: { '🏆': 5, '❤️': 6 },
-  },
-];
+export const STARTER_GIFTS = [];
 
 export const I18N = {
   es: {

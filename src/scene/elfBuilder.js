@@ -74,7 +74,7 @@ export const ELF_ROSTER = [
     quotes: [
       '❄️ Nieve: ¡Cada vez que tocas una rama caen destellos sobre nosotros! ✨',
       '❄️ Nieve: ¡Cuidamos todos los regalos del equipo hasta el gran día!',
-      '❄️ Nieve: ¿Viste los árboles de tus compañeros en "En vivo"? ¡Están mágicos!',
+      '❄️ Nieve: ¿Viste los árboles en "Participantes"? ¡Puedes buscar a tus amigos!',
     ],
   },
   {
@@ -338,4 +338,68 @@ export function buildArticulatedElf(spec) {
     hitMesh,
     spec,
   };
+}
+
+/**
+ * Builds the mischievous 3D Krampus Elf (200 ❤️ one-time heist character):
+ * obsidian-crimson cloak, curved ivory-gold Krampus horns, glowing ember eyes,
+ * and fiery red-amber sparks!
+ */
+export function buildKrampusElf() {
+  const krampus = buildArticulatedElf({
+    id: 'elf-krampus',
+    name: 'Krampus',
+    coatHex: '#241418',
+    stripeHex: '#8a1820',
+    accentHex: '#e6a84c',
+    hatHex: '#3c0f16',
+    beardHex: '#2e2428',
+    quotes: [
+      '😈 Krampus: ¡Jejeje! Ese regalo ahora tiene nuevo dueño... ¡a correr! 🔥',
+    ],
+  });
+
+  // Curved Krampus horns protruding from head
+  const hornMat = new THREE.MeshPhongMaterial({
+    color: 0xd8b47c,
+    emissive: 0x3b1808,
+    emissiveIntensity: 0.3,
+    specular: 0xffe8c2,
+    shininess: 85,
+  });
+  const addHorn = (xSign) => {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.19, 8), hornMat);
+    horn.position.set(xSign * 0.085, 0.21, 0.02);
+    horn.rotation.z = -xSign * 0.48;
+    horn.rotation.x = -0.25;
+    krampus.head.add(horn);
+  };
+  addHorn(-1);
+  addHorn(1);
+
+  // Glowing mischievous ember eyes
+  const emberMat = new THREE.MeshBasicMaterial({ color: 0xff5a28 });
+  [-1, 1].forEach((xSign) => {
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), emberMat);
+    ember.position.set(xSign * 0.044, 0.112, 0.106);
+    krampus.head.add(ember);
+  });
+
+  // Crimson aura halo around Krampus
+  const aura = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture(),
+      color: 0xff3b2f,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  aura.scale.set(0.95, 0.95, 1);
+  aura.position.set(0, 0.44, 0);
+  krampus.root.add(aura);
+
+  krampus.root.scale.setScalar(0.94);
+  return krampus;
 }

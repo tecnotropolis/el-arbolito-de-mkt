@@ -11,6 +11,19 @@ export const SHOP_CATEGORIES = [
 ];
 
 export const SHOP_ITEMS = [
+  // Edición Legendaria — 1 sola vez por participante
+  {
+    id: 'shop-krampus-heist',
+    category: 'style',
+    icon: '😈',
+    name: 'Duende Krampus (Robo Mágico)',
+    desc: '¡Solo 1 vez por participante! Envía al travieso Duende Krampus a robar 1 regalo anónimo al azar del árbol elegido y colocarlo en tu árbol.',
+    price: 200,
+    oneTimePerUser: true,
+    featured: true,
+    effect: { type: 'krampus_heist', value: true },
+  },
+
   // Bambalinas
   {
     id: 'shop-baubles-glass',

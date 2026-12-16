@@ -77,9 +77,14 @@ export class TreeScene {
   }
 
   initRenderer() {
+    const isMobile =
+      window.innerWidth < 900 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    this.isMobile = isMobile;
+    this._lastBackdropPx = null;
+
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !isMobile,
       alpha: true,
       powerPreference: 'high-performance',
     });
@@ -90,9 +95,10 @@ export class TreeScene {
     this.isSoftGL = isSoftGL;
     this.lastRenderAt = 0;
     this.lastRenderMs = 0;
-    this.renderer.setPixelRatio(isSoftGL ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    const maxDpr = isSoftGL ? 1 : isMobile ? 1.15 : 1.35;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    this.renderer.shadowMap.enabled = false; // soft radial contact shadows keep 60fps & zero artifacts!
+    this.renderer.shadowMap.enabled = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
   }
@@ -100,12 +106,14 @@ export class TreeScene {
   initSceneAndLights() {
     this.scene = new THREE.Scene();
 
-    // Studio PBR environment reflections so crystal pedestal, gold star charms & woven ribbons gleam
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = this.envTex;
-    this.scene.environmentIntensity = 0.82;
-    pmrem.dispose();
+    // Studio PBR environment reflections on desktop GPU only (saves heavy mobile GPU fill-rate!)
+    if (!this.isMobile && !this.isSoftGL) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTex;
+      this.scene.environmentIntensity = 0.78;
+      pmrem.dispose();
+    }
 
     this.camera = new THREE.PerspectiveCamera(
       38,
@@ -115,7 +123,7 @@ export class TreeScene {
     );
     this.camera.position.set(0.55, 2.75, 9.2);
 
-    this.hemiLight = new THREE.HemisphereLight(0xfae2f4, 0xcab6d6, 1.08);
+    this.hemiLight = new THREE.HemisphereLight(0xfae2f4, 0xcab6d6, 1.12);
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(0xffe8d2, 2.15);
@@ -160,8 +168,8 @@ export class TreeScene {
   }
 
   initAtmosphereParticles() {
-    // 1. Soft 3D Multi-Depth Bokeh Snowfall
-    const snowCount = 200;
+    // 1. Soft 3D Multi-Depth Bokeh Snowfall (adaptive count for smooth 60fps on mobile & web)
+    const snowCount = this.isMobile ? 90 : 135;
     const snowPos = new Float32Array(snowCount * 3);
     this.snowSpeeds = new Float32Array(snowCount);
     this.snowPhases = new Float32Array(snowCount);
@@ -190,7 +198,7 @@ export class TreeScene {
     this.scene.add(this.snowPoints);
 
     // 2. Floating Golden Fireflies / Stardust gently orbiting around the tree
-    const fireflyCount = 42;
+    const fireflyCount = this.isMobile ? 16 : 26;
     const ffPos = new Float32Array(fireflyCount * 3);
     this.fireflyMeta = [];
 
@@ -545,8 +553,8 @@ export class TreeScene {
         radius: r,
         targetAngle: a + (idx % 2 === 0 ? 0.9 : -0.85),
         targetRadius: r,
-        state: idx === 0 ? 'wave_camera' : 'walk',
-        stateTimer: idx === 0 ? 2.6 : 4.2 + idx * 1.4,
+        state: idx === 1 ? 'walk' : 'sit',
+        stateTimer: idx === 1 ? 5.2 : 6.0 + idx * 2.4,
         walkPhase: idx * 2.1,
         facingY: elf.root.rotation.y,
         chatPartnerId: null,
@@ -621,6 +629,61 @@ export class TreeScene {
       age: 0,
       placed: false,
     };
+  }
+
+  /**
+   * Spawns the mischievous 3D Krampus Elf in a burst of crimson-gold sparks to deliver
+   * a stolen gift box onto the buyer's tree, then vanish back into the winter night!
+   */
+  triggerKrampusDelivery(giftId) {
+    const giftMesh = this.giftMeshes.get(giftId);
+    const destPos = giftMesh ? giftMesh.userData.restPos : null;
+    if (!giftMesh || !destPos) return;
+
+    const krampus = buildKrampusElf();
+    const destAngle = Math.atan2(destPos.z, destPos.x);
+    const destRadius = Math.hypot(destPos.x, destPos.z);
+    const startAngle = destAngle - 1.5;
+    const startRadius = 2.48;
+
+    krampus.root.position.set(Math.cos(startAngle) * startRadius, 0.036, Math.sin(startAngle) * startRadius);
+    krampus.lanternGroup.visible = false;
+    this.elvesGroup.add(krampus.root);
+
+    giftMesh.position.copy(krampus.root.position);
+    giftMesh.position.y += 0.36;
+    giftMesh.scale.setScalar(0.84);
+    this.giftAnimations.set(giftId, { type: 'elf_carried', t: 0 });
+    this.spawnSparkleBurst(krampus.root.position.clone().add(new THREE.Vector3(0, 0.48, 0)), 38, 0xff4632);
+
+    this.livingElves.push({
+      ...krampus,
+      isTemporaryKrampus: true,
+      angle: startAngle,
+      radius: startRadius,
+      targetAngle: destAngle,
+      targetRadius: destRadius,
+      state: 'deliver_carry',
+      stateTimer: 2.15,
+      walkPhase: 0,
+      facingY: 0,
+      chatPartnerId: null,
+      inspectGiftId: null,
+      quoteIndex: 0,
+      lastFootPuff: 0,
+      delivery: {
+        giftId,
+        giftMesh,
+        destPos: new THREE.Vector3(destPos.x, destPos.y, destPos.z),
+        destRotY: destPos.rotY,
+        startAngle,
+        startRadius,
+        destAngle,
+        destRadius,
+        age: 0,
+        placed: false,
+      },
+    });
   }
 
   setDrawerState(isOpen, showPreviewGift = false) {
@@ -861,9 +924,15 @@ export class TreeScene {
 
   animate() {
     this.rafId = requestAnimationFrame(() => this.animate());
-    if (this.isPaused) return;
+    if (this.isPaused || document.hidden) return;
     const now = performance.now();
-    if (this.lastRenderMs > 22 && now - this.lastRenderAt < Math.min(90, this.lastRenderMs * 1.6)) {
+    // Keep scrolling/typing silky-smooth on phones while a drawer covers the screen
+    const drawerThrottleMs = this.isMobile && this.drawerOpen && !this.previewActive ? 55 : 0;
+    const minInterval = Math.max(
+      drawerThrottleMs,
+      this.lastRenderMs > 20 ? Math.min(85, this.lastRenderMs * 1.55) : 0
+    );
+    if (minInterval > 0 && now - this.lastRenderAt < minInterval) {
       return;
     }
 
@@ -917,10 +986,13 @@ export class TreeScene {
       }
     }
 
-    // Subtle panoramic parallax synced with 360° camera azimuth!
+    // Subtle panoramic parallax synced with 360° camera azimuth (only mutate DOM when moved!)
     if (this.backdropEl && !this.reducedMotion) {
-      const px = Math.sin(az) * 18;
-      this.backdropEl.style.setProperty('--px', `${px.toFixed(1)}px`);
+      const px = Math.round(Math.sin(az) * 180) / 10;
+      if (this._lastBackdropPx === null || Math.abs(px - this._lastBackdropPx) >= 0.3) {
+        this._lastBackdropPx = px;
+        this.backdropEl.style.setProperty('--px', `${px}px`);
+      }
     }
 
     let magicBoost = 0;
@@ -996,7 +1068,6 @@ export class TreeScene {
           if (absSpin > 0.15) {
             o.swayVel += -signedAngVel * 0.045 * dt * 20;
           }
-          // Damped harmonic pendulum spring
           const spring = -14.0 * o.swayAngle;
           o.swayVel = (o.swayVel + spring * dt) * Math.pow(0.22, dt);
           o.swayAngle = THREE.MathUtils.clamp(o.swayAngle + o.swayVel * dt, -0.45, 0.45);
@@ -1016,7 +1087,7 @@ export class TreeScene {
           halo.scale.set(p, p, 1);
         }
       }
-      if (magicSpiral && !this.reducedMotion) {
+      if (magicSpiral && magicSpiral.points.visible && !this.reducedMotion) {
         const posAttr = magicSpiral.points.geometry.getAttribute('position');
         const arr = posAttr.array;
         const speed = magicBoost > 0 ? 0.24 : 0.065;
@@ -1313,9 +1384,15 @@ export class TreeScene {
         headPitch = -0.1;
 
         if (e.stateTimer <= 0) {
+          if (e.isTemporaryKrampus) {
+            this.spawnSparkleBurst(e.root.position.clone().add(new THREE.Vector3(0, 0.45, 0)), 36, 0xff4632);
+            this.elvesGroup.remove(e.root);
+            e._removeMe = true;
+            continue;
+          }
           e.state = 'walk';
           e.targetAngle = e.angle + (Math.random() > 0.5 ? 1.15 : -1.15);
-          e.targetRadius = 1.94 + Math.random() * 0.2;
+          e.targetRadius = 2.14 + Math.random() * 0.2;
           e.stateTimer = 4.5;
         }
       } else if (e.state === 'run_to_greet') {
@@ -1366,6 +1443,30 @@ export class TreeScene {
           e.targetRadius = 1.92 + Math.random() * 0.22;
           e.stateTimer = 4.2 + Math.random() * 2.5;
         }
+      } else if (e.state === 'sit') {
+        // Cozy resting pose: seated peacefully on the snowdrift, legs kicked forward, gently swinging boots!
+        desiredFacing = Math.atan2(
+          this.camera.position.x - e.root.position.x,
+          this.camera.position.z - e.root.position.z
+        );
+        hopY = -0.145;
+        lLegX = -1.32 + Math.sin(elapsed * 2.4 + i) * 0.14;
+        rLegX = -1.28 - Math.sin(elapsed * 2.4 + i) * 0.14;
+        lArmX = -0.52 + Math.sin(elapsed * 1.6 + i) * 0.08;
+        rArmX = -0.46 + Math.cos(elapsed * 1.4 + i) * 0.1;
+        lArmZ = 0.14;
+        rArmZ = -0.14;
+        torsoPitch = -0.06;
+        headYaw = Math.sin(elapsed * 0.9 + i * 2.1) * 0.28;
+        headPitch = -0.08 + Math.sin(elapsed * 1.5 + i) * 0.06;
+        headRoll = Math.sin(elapsed * 1.1 + i) * 0.09;
+
+        if (e.stateTimer <= 0) {
+          e.state = 'walk';
+          e.targetAngle = e.angle + (i % 2 === 0 ? 1.15 : -1.2);
+          e.targetRadius = 2.16 + Math.random() * 0.22;
+          e.stateTimer = 4.5 + Math.random() * 2.5;
+        }
       } else if (e.state === 'inspect_gift') {
         // Leaning curiously over a Chanel gift box, tilting head & tapping the bow!
         const gift = this.giftMeshes.get(e.inspectGiftId);
@@ -1385,7 +1486,7 @@ export class TreeScene {
           e.state = 'walk';
           e.inspectGiftId = null;
           e.targetAngle = e.angle + (Math.random() > 0.5 ? 1.2 : -1.2);
-          e.targetRadius = 1.92 + Math.random() * 0.22;
+          e.targetRadius = 2.12 + Math.random() * 0.24;
           e.stateTimer = 4.5 + Math.random() * 2.5;
         }
       } else if (e.state === 'chat') {
@@ -1410,7 +1511,7 @@ export class TreeScene {
           e.state = 'walk';
           e.chatPartnerId = null;
           e.targetAngle = e.angle + (i % 2 === 0 ? 1.35 : -1.35);
-          e.targetRadius = 1.94 + Math.random() * 0.2;
+          e.targetRadius = 2.14 + Math.random() * 0.2;
           e.stateTimer = 4.6 + Math.random() * 2.0;
         }
       } else {
@@ -1463,7 +1564,7 @@ export class TreeScene {
           }
         }
 
-        // Arrived at waypoint -> pick a movie-like action (inspect nearest gift or wave at viewer!)
+        // Arrived at waypoint -> sit peacefully on snow, inspect nearest gift, or wave!
         if (!startedChat && (Math.abs(diff) < 0.06 || e.stateTimer <= 0)) {
           let nearestGiftId = null;
           let nearestDist = 1.25;
@@ -1475,10 +1576,13 @@ export class TreeScene {
             }
           });
 
-          if (nearestGiftId && Math.random() < 0.6) {
+          if (nearestGiftId && Math.random() < 0.5) {
             e.state = 'inspect_gift';
             e.inspectGiftId = nearestGiftId;
             e.stateTimer = 2.8 + Math.random() * 1.4;
+          } else if (Math.random() < 0.65) {
+            e.state = 'sit';
+            e.stateTimer = 5.5 + Math.random() * 4.0;
           } else {
             e.state = 'wave_camera';
             e.stateTimer = 2.6 + Math.random() * 1.0;
@@ -1571,6 +1675,9 @@ export class TreeScene {
       // Secondary-motion floppy knit hat pom-pom bobbing with stride & winter breeze!
       e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - hopY * 1.4;
       e.hatTipPivot.rotation.z = Math.cos(elapsed * 3.8 + i) * (0.1 + breeze * 0.35);
+    }
+    if (this.livingElves.some((e) => e._removeMe)) {
+      this.livingElves = this.livingElves.filter((e) => !e._removeMe);
     }
   }
 }

@@ -72,10 +72,10 @@
             id="btn-hearts-shop"
             class="pill-toggle pill-toggle--hearts"
             aria-expanded="false"
-            title="Tus Corazones · Canjea decoraciones para otros árboles"
+            title="Tus Corazones · Boutique de decoraciones y Duende Krampus"
           >
             <span class="hearts-icon" aria-hidden="true">❤️</span>
-            <span id="hearts-balance-label" class="num">110</span>
+            <span id="hearts-balance-label" class="num">0</span>
             <span class="hearts-word">Corazones</span>
           </button>
 
@@ -84,18 +84,18 @@
             id="btn-live-community"
             class="pill-toggle pill-toggle--live"
             aria-expanded="false"
-            title="Ver participantes en simultáneo y mensajes"
+            title="Buscar participantes, visitar árboles y Chat Grupal"
           >
             <span class="live-dot" aria-hidden="true"></span>
-            <span id="live-community-label">6 en vivo</span>
-            <span id="live-req-badge" class="live-badge" hidden>1</span>
+            <span id="live-community-label">Participantes (0)</span>
+            <span id="live-req-badge" class="live-badge" hidden>0</span>
           </button>
 
           <button
             type="button"
             id="btn-account"
             class="pill-toggle"
-            title="Crear tu árbol o ingresar con tu correo"
+            title="Regístrate para decorar tu árbol y recibir 50 Corazones"
           >
             <span aria-hidden="true">✦</span>
             <span id="account-pill-label">Ingresar</span>
@@ -103,13 +103,13 @@
 
           <button
             type="button"
-            id="btn-owner-toggle"
-            class="pill-toggle"
-            aria-pressed="false"
-            title="Alternar Modo Anfitrión"
+            id="btn-admin-panel"
+            class="pill-toggle pill-toggle--admin"
+            title="Panel de Administrador de la comunidad"
+            hidden
           >
-            <span class="pill-toggle__dot" aria-hidden="true"></span>
-            <span id="owner-toggle-label">Modo Anfitrión</span>
+            <span aria-hidden="true">🛡️</span>
+            <span>Admin</span>
           </button>
 
           <button
@@ -181,12 +181,12 @@
         </div>
       </header>
 
-      <!-- Floating Banner when Visiting Another Participant's Tree (View-Only / Locked Gifts) -->
+      <!-- Floating Banner when Visiting Another Participant's Tree -->
       <div id="visiting-banner" class="visiting-banner" role="region" aria-label="Visitando otro árbol" hidden>
         <span class="visiting-banner__lock" aria-hidden="true">🔒</span>
-        <span id="visiting-banner-text" class="visiting-banner__text">Viendo el árbol de Sofi · 5 regalos (solo lectura)</span>
+        <span id="visiting-banner-text" class="visiting-banner__text">Viendo árbol de participante</span>
         <button type="button" id="btn-visiting-request" class="visiting-banner__btn visiting-banner__btn--accent">
-          Pedir regalo
+          Pedir en Chat Grupal
         </button>
         <button type="button" id="btn-return-my-tree" class="visiting-banner__btn">
           ← Mi árbol
@@ -470,15 +470,9 @@
           <div id="baubles-grid" class="card-grid card-grid--2" role="radiogroup"></div>
         </fieldset>
 
-        <div class="field">
-          <label for="input-unlock-date" id="label-unlock-date" class="field__label">Fecha de apertura</label>
-          <input type="date" id="input-unlock-date" value="2026-12-25" />
-        </div>
-
-        <label class="switch-row">
-          <input type="checkbox" id="toggle-preview-unlock" />
-          <span id="label-preview-unlock">Permitir abrir regalos ahora (Demo)</span>
-        </label>
+        <p class="field__hint" style="margin-top:8px">
+          🎄 Apertura comunitaria de regalos ajenos: <strong>25 de diciembre · 10:00 AM (Hora de Venezuela)</strong>, manteniendo siempre el anonimato del remitente.
+        </p>
       </div>
 
       <div class="drawer__footer">
@@ -490,13 +484,13 @@
       </div>
     </aside>
 
-    <!-- RIGHT DRAWER 3: Simultaneous Participants, Tree Explorer & Gift Swap Messages -->
+    <!-- RIGHT DRAWER 3: Participantes (con Buscador) y Chat Grupal en Tiempo Real -->
     <aside id="community-drawer" class="drawer" aria-labelledby="community-drawer-title" aria-hidden="true">
       <div class="drawer__header">
         <div>
-          <p class="drawer__eyebrow">En simultáneo · Comunidad MKT</p>
-          <h2 id="community-drawer-title" class="drawer__title">Participando ahora</h2>
-          <p id="community-drawer-sub" class="drawer__sub">Visita cada árbol, mira cuántos regalos tiene y envía solicitudes.</p>
+          <p class="drawer__eyebrow">En tiempo real · Comunidad</p>
+          <h2 id="community-drawer-title" class="drawer__title">Participantes</h2>
+          <p id="community-drawer-sub" class="drawer__sub">Busca a cualquier participante, visita su árbol 3D o escribe en el Chat Grupal.</p>
         </div>
         <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar panel">
           ✕
@@ -504,36 +498,59 @@
       </div>
 
       <div class="community-tabs-wrap">
-        <div class="community-tabs" role="tablist" aria-label="Secciones de comunidad">
+        <div class="community-tabs" role="tablist" aria-label="Secciones de participantes">
           <button type="button" class="community-tab" role="tab" data-community-tab="live" aria-selected="true">
             <span class="live-dot live-dot--sm" aria-hidden="true"></span>
-            <span id="tab-live-label">En vivo (6)</span>
+            <span id="tab-live-label">Participantes (0)</span>
           </button>
           <button type="button" class="community-tab" role="tab" data-community-tab="requests" aria-selected="false">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span id="tab-requests-label">Mensajes (1)</span>
+            <span id="tab-requests-label">Chat Grupal (0)</span>
           </button>
         </div>
       </div>
 
-      <!-- Tab 1: Simultaneous Participants List -->
+      <!-- Tab 1: Searchable Registered Participants List -->
       <div id="community-panel-live" class="drawer__body community-body">
+        <div class="participant-search-wrap">
+          <svg class="participant-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            id="participant-search"
+            class="participant-search-input"
+            placeholder="Buscar participante por nombre..."
+            autocomplete="off"
+          />
+        </div>
         <div id="participants-list" class="participants-list"></div>
       </div>
 
-      <!-- Tab 2: Request a Gift from Another Participant & Inbox -->
+      <!-- Tab 2: Internal Text-Only Real-Time Group Chat + @Mentions + Anonymous Gift Requests -->
       <div id="community-panel-requests" class="drawer__body community-body" hidden>
         <form id="swap-request-form" class="swap-form" novalidate>
-          <p class="option-group__label">Pedir un regalo a otro participante</p>
+          <div class="chat-mode-header">
+            <p class="option-group__label" style="margin:0">Chat Grupal (solo texto)</p>
+            <span class="chat-textonly-badge">Sin archivos ni audios · Usa @nombre</span>
+          </div>
 
-          <div class="swap-form__grid">
+          <div id="chat-mention-chips" class="chat-mention-chips" aria-label="Etiquetar participante"></div>
+
+          <label class="chat-attach-toggle">
+            <input type="checkbox" id="chat-attach-gift" />
+            <span>🎁 Solicitar un regalo anónimo de otro árbol</span>
+          </label>
+
+          <div id="chat-gift-picker" class="swap-form__grid" hidden>
             <label class="swap-select-wrap">
-              <span class="swap-mini-label">Participante</span>
+              <span class="swap-mini-label">Árbol de participante</span>
               <select id="swap-participant-select" class="glass-select"></select>
             </label>
 
             <label class="swap-select-wrap">
-              <span class="swap-mini-label">Regalo que le pides</span>
+              <span class="swap-mini-label">Regalo anónimo</span>
               <select id="swap-gift-select" class="glass-select"></select>
             </label>
           </div>
@@ -541,30 +558,30 @@
           <textarea
             id="swap-message-input"
             rows="2"
-            maxlength="220"
+            maxlength="320"
             required
-            placeholder="Ej. ¡Hola! ¿Me regalarías o cambiarías el paquete que te dejó Valeria? ✨"
+            placeholder="Escribe un mensaje amable (usa @Nombre para etiquetar)..."
           ></textarea>
 
           <button type="submit" class="btn btn--primary btn--sm btn--full">
-            Enviar mensaje de solicitud 💌
+            Enviar al Chat Grupal 💬
           </button>
         </form>
 
         <div class="requests-section">
-          <p class="option-group__label">Buzón de solicitudes</p>
+          <p class="option-group__label">Mensajes del grupo</p>
           <div id="requests-list" class="requests-list"></div>
         </div>
       </div>
     </aside>
 
-    <!-- RIGHT DRAWER 4: Boutique de Corazones (Canje de Decoraciones para Otros Árboles) -->
+    <!-- RIGHT DRAWER 4: Boutique de Corazones (Decoraciones + Duende Krampus 200 ❤️) -->
     <aside id="shop-drawer" class="drawer" aria-labelledby="shop-drawer-title" aria-hidden="true">
       <div class="drawer__header">
         <div>
           <p class="drawer__eyebrow">Boutique Navideña · Moneda Virtual</p>
           <h2 id="shop-drawer-title" class="drawer__title">Canjear Corazones</h2>
-          <p id="shop-drawer-sub" class="drawer__sub">Regala bambalinas, luces, estrellas y magia para los árboles de los demás.</p>
+          <p id="shop-drawer-sub" class="drawer__sub">Decora tu árbol o el de otros participantes, o invoca al Duende Krampus por 200 ❤️ (1 sola vez).</p>
         </div>
         <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar tienda">
           ✕
@@ -574,15 +591,15 @@
       <div class="shop-summary">
         <div class="shop-balance-pill">
           <span aria-hidden="true">❤️</span>
-          <strong id="shop-balance-value" class="num">110</strong>
+          <strong id="shop-balance-value" class="num">0</strong>
           <span>Corazones disponibles</span>
         </div>
-        <span class="shop-rates">Pequeño = 10 ❤️ · Grande = 20 ❤️</span>
+        <span class="shop-rates">Registro = 50 ❤️ · Pequeño = 10 ❤️ · Grande = 20 ❤️</span>
       </div>
 
       <div class="drawer__body shop-body">
         <label class="swap-select-wrap">
-          <span class="option-group__label" style="margin-bottom:4px">¿Para qué árbol quieres comprar decoración?</span>
+          <span class="option-group__label" style="margin-bottom:4px">¿Para qué árbol quieres usar tus Corazones?</span>
           <select id="shop-target-select" class="glass-select"></select>
         </label>
 
@@ -597,19 +614,19 @@
       </div>
     </aside>
 
-    <!-- MODAL 0: Simple Registration & Login (Solo Nombre, Correo y Clave) -->
+    <!-- MODAL 0: Simple Registration & Login (+50 Corazones de bienvenida + Condiciones obligatorias) -->
     <dialog id="auth-dialog" class="modal modal--auth" closedby="any" aria-labelledby="auth-title">
       <div class="modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar">✕</button>
         <p class="drawer__eyebrow">Mi Árbol de Navidad · Acceso</p>
         <h2 id="auth-title" class="modal__title">Crea o ingresa a tu árbol</h2>
         <p id="auth-desc" class="modal__desc">
-          Solo necesitas tu nombre, correo y clave. Tus amigos verán tu árbol como <em>El Arbolito de Navidad de tu nombre</em>.
+          Regístrate con tu nombre, correo y clave para <strong>decorar tu árbol</strong> y recibir <strong>50 ❤️ de bienvenida</strong>.
         </p>
 
         <div class="community-tabs auth-tabs" role="tablist" aria-label="Acceso a cuenta">
           <button type="button" class="community-tab" role="tab" data-auth-tab="register" aria-selected="true">
-            Crear mi árbol
+            Crear mi árbol (+50 ❤️)
           </button>
           <button type="button" class="community-tab" role="tab" data-auth-tab="login" aria-selected="false">
             Ya tengo cuenta
@@ -632,10 +649,25 @@
             <input type="password" id="auth-password" minlength="4" maxlength="64" required autocomplete="current-password" placeholder="Mínimo 4 caracteres" />
           </div>
 
+          <div id="auth-terms-wrap" class="auth-terms-wrap">
+            <label class="chat-attach-toggle">
+              <input type="checkbox" id="auth-accept-terms" />
+              <span>Acepto las <button type="button" id="btn-open-terms-from-auth" class="inline-link-btn">Condiciones de Participación y Convivencia</button> del equipo de Mercadeo.</span>
+            </label>
+          </div>
+
+          <details class="admin-code-details">
+            <summary>Acceso de Administrador (opcional)</summary>
+            <div class="field" style="margin-top:8px">
+              <label for="auth-admin-code" class="field__label">Código de Administrador</label>
+              <input type="password" id="auth-admin-code" maxlength="64" placeholder="Solo para el administrador de la comunidad" />
+            </div>
+          </details>
+
           <p id="auth-error" class="auth-error" hidden></p>
 
           <button type="submit" id="btn-auth-submit" class="btn btn--primary btn--full">
-            Entrar a Mi Árbol de Navidad ✨
+            Crear mi árbol y recibir 50 ❤️ ✨
           </button>
 
           <button type="button" id="btn-auth-logout" class="btn btn--ghost btn--full" hidden>
@@ -650,9 +682,9 @@
       <div class="modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar tarjeta">✕</button>
         <div class="greeting-card">
-          <div class="greeting-card__badge" id="unwrap-category">✨ Agradecimiento</div>
+          <div class="greeting-card__badge" id="unwrap-category">✨ Regalo</div>
           <p class="greeting-card__eyebrow" id="unwrap-from-label">Un regalo de</p>
-          <h2 class="greeting-card__sender" id="unwrap-sender">Sofi · Diseño</h2>
+          <h2 class="greeting-card__sender" id="unwrap-sender">Amigo Secreto</h2>
           <hr class="greeting-card__rule" />
           <blockquote class="greeting-card__message" id="unwrap-message"></blockquote>
           <div id="unwrap-media" class="unwrap-media" hidden></div>
@@ -666,13 +698,13 @@
       </div>
     </dialog>
 
-    <!-- MODAL 2: Share Tree & Host Access Code -->
+    <!-- MODAL 2: Share Tree Link -->
     <dialog id="share-dialog" class="modal" closedby="any" aria-labelledby="share-title">
       <div class="modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar">✕</button>
-        <h2 id="share-title" class="modal__title">Comparte El Arbolito de MKT</h2>
+        <h2 id="share-title" class="modal__title">Comparte Mi Árbol de Navidad</h2>
         <p id="share-desc" class="modal__desc">
-          Envía este enlace a todo el equipo para que cada persona deje su caja personalizada y su mensaje secreto.
+          Envía este enlace a tus amigos y equipo para que se registren, reciban 50 ❤️ de bienvenida y dejen regalos en tiempo real.
         </p>
 
         <div class="copy-box">
@@ -680,45 +712,98 @@
           <button type="button" id="btn-copy-link" class="btn btn--primary btn--sm">Copiar enlace</button>
         </div>
 
-        <div class="code-card">
-          <div>
-            <span id="access-code-label" class="code-card__label">Código de anfitrión</span>
-            <strong id="access-code-value" class="code-card__value num">MKT2-2026</strong>
-          </div>
-          <button type="button" id="btn-copy-code" class="btn btn--ghost btn--sm">Copiar</button>
-        </div>
-
         <p class="modal__footnote">
-          Nota: Actualmente los regalos se guardan en este navegador. En el siguiente paso podemos conectar Firebase o una base de datos en tiempo real para compartirlo con todo el equipo.
+          Sincronizado en tiempo real para Web, Android e iPhone. El 25 de diciembre a las 10:00 AM (Hora de Venezuela) se abrirá el contenido de los regalos ajenos manteniendo el remitente siempre anónimo.
         </p>
       </div>
     </dialog>
 
-    <!-- MODAL 3: Help / How it Works -->
+    <!-- MODAL 3: Condiciones para Participar y Convivencia (Equipo de Mercadeo) -->
+    <dialog id="terms-dialog" class="modal modal--terms" closedby="any" aria-labelledby="terms-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar condiciones">✕</button>
+        <p class="drawer__eyebrow">Normas de Convivencia · Equipo de Mercadeo</p>
+        <h2 id="terms-title" class="modal__title">Condiciones para Participar</h2>
+        <p class="modal__desc">
+          <strong>Mi Árbol de Navidad</strong> es un espacio creado exclusivamente para el <strong>disfrute, la alegría y el compartir sano entre el equipo de Mercadeo</strong>. Al registrarte y participar aceptas estas normas:
+        </p>
+
+        <ul class="terms-list">
+          <li>
+            <strong>1. Protección a la integridad física y salud mental:</strong> Queda <strong>estrictamente prohibido</strong> enviar mensajes, regalos, fotos, videos, GIFs, audios o comentarios en el chat que atenten contra la <strong>integridad física o la salud mental</strong> de cualquier participante (incluyendo acoso, burlas hirientes, insultos, discriminación, amenazas o contenido ofensivo/inapropiado).
+          </li>
+          <li>
+            <strong>2. Espíritu amable y respetuoso:</strong> Toda interacción —incluyendo el Chat Grupal, las dedicatorias y el juego del Duende Krampus— debe mantenerse en un marco de respeto, compañerismo y buen trato durante toda la jornada.
+          </li>
+          <li>
+            <strong>3. Chat Grupal solo de texto:</strong> El chat interno es exclusivamente para escritura y menciones con <code>@Participante</code>; no permite envío de archivos ni audios.
+          </li>
+          <li>
+            <strong>4. Privacidad y apertura navideña:</strong> Solo el dueño de cada árbol conoce quién le envió un regalo. A partir del <strong>25 de diciembre a las 10:00 AM (Hora de Venezuela)</strong> se abrirá el contenido de los regalos ajenos, manteniendo siempre el anonimato del remitente para los visitantes.
+          </li>
+          <li>
+            <strong>5. Moderación y facultad de baneo:</strong> El <strong>Administrador de la comunidad</strong> cuenta con plenas facultades para supervisar la experiencia, revisar el contenido de los regalos en caso de reporte o control, eliminar contenido inapropiado y <strong>banear o suspender de inmediato</strong> a cualquier participante que no sea amable o incumpla estas condiciones.
+          </li>
+        </ul>
+
+        <button type="button" class="btn btn--primary btn--full" data-close-dialog>
+          Entendido · Participar con respeto ✨
+        </button>
+      </div>
+    </dialog>
+
+    <!-- MODAL 4: Panel de Administrador (Solo visible para role === 'admin') -->
+    <dialog id="admin-dialog" class="modal modal--admin" closedby="any" aria-labelledby="admin-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar panel admin">✕</button>
+        <p class="drawer__eyebrow">🛡️ Administración Total · Comunidad Mercadeo</p>
+        <h2 id="admin-title" class="modal__title">Panel de Administrador</h2>
+        <p class="modal__desc">
+          Tienes acceso total para supervisar todos los regalos (con remitente y contenido), moderar el Chat Grupal y banear o reactivar participantes.
+        </p>
+
+        <div class="admin-section">
+          <p class="option-group__label">Participantes registrados (<span id="admin-participants-count">0</span>)</p>
+          <div id="admin-participants-list" class="admin-list"></div>
+        </div>
+
+        <div id="admin-gifts-inspector" class="admin-section" hidden>
+          <p class="option-group__label" id="admin-gifts-title">Regalos del participante</p>
+          <div id="admin-gifts-list" class="admin-list"></div>
+        </div>
+
+        <div class="admin-section">
+          <p class="option-group__label">Moderación del Chat Grupal</p>
+          <div id="admin-chat-list" class="admin-list"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- MODAL 5: Help / How it Works -->
     <dialog id="help-dialog" class="modal" closedby="any" aria-labelledby="help-title">
       <div class="modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar ayuda">✕</button>
-        <h2 id="help-title" class="modal__title">Cómo funciona El Arbolito de MKT</h2>
+        <h2 id="help-title" class="modal__title">Cómo funciona Mi Árbol de Navidad</h2>
         <p class="modal__desc">
-          Un ritual interactivo en 3D para que el equipo de Marketing cierre el año dejando mensajes secretos, logros y buenos deseos.
+          Experiencia 3D en tiempo real para el equipo de Mercadeo: decora tu árbol, intercambia regalos anónimos y celebra el 25 de diciembre.
         </p>
 
         <div class="faq-list">
           <details name="mkt-faq" open>
-            <summary>¿Cómo dejo un regalo bajo el árbol?</summary>
-            <p>Pulsa <strong>Dejar un regalo</strong>, elige la forma de la caja, el papel (mate, brillante, metálico, holográfico, lunares o rayas), el color y el lazo. Verás tu regalo flotando en 3D en vivo antes de escribir tu mensaje.</p>
+            <summary>¿Cómo empiezo y cómo decoro mi árbol?</summary>
+            <p>Tu árbol comienza nevado y sin adornos. Al registrarte con tu nombre, correo, clave y aceptar las Condiciones recibes <strong>50 ❤️ de bienvenida</strong> y se desbloquea <strong>Decorar árbol</strong> y la <strong>Boutique de Corazones</strong>.</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Cuándo se pueden abrir los regalos?</summary>
-            <p>Por defecto se desbloquean el <strong>25 de diciembre</strong> (o en la fecha del brindis que elijas en <em>Decorar árbol</em>). Para probar la animación de apertura hoy mismo, activa el botón <strong>Modo Anfitrión</strong> arriba a la derecha y haz clic sobre cualquier caja 3D.</p>
+            <summary>¿Quién puede ver el contenido y remitente de los regalos?</summary>
+            <p><strong>Solo tú</strong>, como dueño de tu árbol, puedes saber quién te envió un regalo (además del Administrador para velar por la sana convivencia). El <strong>25 de diciembre desde las 10:00 AM (Hora de Venezuela)</strong> los visitantes podrán ver el contenido de los regalos ajenos, pero <strong>el remitente siempre seguirá siendo anónimo</strong>.</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Qué puedo personalizar en el arbolito?</summary>
-            <p>Abre <strong>Decorar árbol</strong> para cambiar el esmalte cerámico, la estrella superior, el modo de luces (cálidas, festivas o aurora boreal), las esferas y alternar entre atmósfera de <em>Noche mágica</em> y <em>Estudio nórdico</em>.</p>
+            <summary>¿Cómo funciona el Chat Grupal y las etiquetas @?</summary>
+            <p>Entra a <strong>Participantes → Chat Grupal</strong>. Es un chat interno solo de escritura donde puedes etiquetar a cualquier compañero con <strong>@Nombre</strong> y solicitar regalos anónimos de otros árboles.</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Qué podemos integrar a continuación?</summary>
-            <p>La arquitectura ya está lista para conectar base de datos en tiempo real (Firebase / Supabase), enlaces únicos por equipo, filtros de moderación y reacciones sincronizadas.</p>
+            <summary>¿Qué es el Duende Krampus (200 ❤️)?</summary>
+            <p>Por <strong>200 Corazones</strong> (compra única de <strong>1 sola vez por participante</strong>), puedes invocar al travieso <strong>Duende Krampus</strong> en la Boutique para robar 1 regalo anónimo al azar de otro árbol y traerlo al tuyo.</p>
           </details>
         </div>
       </div>

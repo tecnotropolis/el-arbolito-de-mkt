@@ -1,12 +1,11 @@
-const ACCOUNTS_KEY = 'el_arbolito_accounts_v1';
-const SESSION_KEY = 'el_arbolito_session_v1';
-const WALLET_KEY = 'el_arbolito_hearts_v1';
+const SESSION_KEY = 'el_arbolito_session_prod_v1';
+const WALLET_KEY = 'el_arbolito_hearts_prod_v1';
 
 /**
- * Lightweight client-side password hash (SHA-256 via Web Crypto with deterministic fallback)
- * so passwords are never stored in plain text in localStorage.
+ * SHA-256 password hash via Web Crypto (deterministic fallback when subtle is unavailable)
+ * so raw passwords never leave the client in plain text.
  */
-async function hashPassword(email, password) {
+export async function hashPassword(email, password) {
   const payload = `arbolito-2026::${email.trim().toLowerCase()}::${password}`;
   try {
     if (crypto?.subtle) {
@@ -26,23 +25,6 @@ async function hashPassword(email, password) {
   return `fnv-${(h >>> 0).toString(16)}`;
 }
 
-function loadAccounts() {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAccounts(accounts) {
-  try {
-    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-  } catch {
-    // ignore storage quota
-  }
-}
-
 export const AuthStore = {
   getSession() {
     try {
@@ -53,7 +35,15 @@ export const AuthStore = {
     }
   },
 
-  async register({ name, email, password }) {
+  saveSession(user) {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    } catch {
+      // ignore
+    }
+  },
+
+  async register({ name, email, password, acceptedTerms = false, adminCode = '' }) {
     const cleanName = String(name || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPass = String(password || '');
@@ -65,51 +55,69 @@ export const AuthStore = {
     if (cleanPass.length < 4) {
       return { ok: false, error: 'La clave debe tener al menos 4 caracteres.' };
     }
-
-    const accounts = loadAccounts();
-    if (accounts.some((a) => a.email === cleanEmail)) {
-      return { ok: false, error: 'Ese correo ya está registrado. Prueba en "Ingresar".' };
+    if (!acceptedTerms) {
+      return { ok: false, error: 'Debes aceptar las Condiciones de Participación y Convivencia.' };
     }
 
     const passHash = await hashPassword(cleanEmail, cleanPass);
-    const account = {
-      id: `usr-${Date.now()}`,
-      name: cleanName,
-      email: cleanEmail,
-      passHash,
-      createdAt: new Date().toISOString(),
-    };
-    accounts.push(account);
-    saveAccounts(accounts);
 
-    const session = { id: account.id, name: account.name, email: account.email };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    return { ok: true, user: session };
+    try {
+      const res = await fetch('./api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          passHash,
+          acceptedTerms: true,
+          adminCode: String(adminCode || '').trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: data?.error || 'No se pudo completar el registro.' };
+      }
+      this.saveSession(data.user);
+      return { ok: true, user: data.user, snapshot: data.snapshot };
+    } catch {
+      return { ok: false, error: 'No pudimos conectar con el servidor en vivo. Revisa tu conexión e intenta de nuevo.' };
+    }
   },
 
-  async login({ email, password }) {
+  async login({ email, password, adminCode = '' }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPass = String(password || '');
     if (!cleanEmail || !cleanPass) {
       return { ok: false, error: 'Ingresa tu correo y clave.' };
     }
-    const accounts = loadAccounts();
-    const account = accounts.find((a) => a.email === cleanEmail);
-    if (!account) {
-      return { ok: false, error: 'No encontramos ese correo. Puedes crear tu árbol en "Crear mi árbol".' };
-    }
+
     const passHash = await hashPassword(cleanEmail, cleanPass);
-    if (account.passHash !== passHash) {
-      return { ok: false, error: 'Clave incorrecta. Intenta de nuevo.' };
+
+    try {
+      const res = await fetch('./api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          passHash,
+          adminCode: String(adminCode || '').trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: data?.error || 'Correo o clave incorrectos.' };
+      }
+      this.saveSession(data.user);
+      return { ok: true, user: data.user, snapshot: data.snapshot };
+    } catch {
+      return { ok: false, error: 'No pudimos conectar con el servidor en vivo. Intenta de nuevo.' };
     }
-    const session = { id: account.id, name: account.name, email: account.email };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    return { ok: true, user: session };
   },
 
   logout() {
     try {
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(WALLET_KEY);
     } catch {
       // ignore
     }
@@ -119,12 +127,11 @@ export const AuthStore = {
 export function getGiftHeartValue(gift) {
   if (gift?.size === 'large') return 20;
   if (gift?.size === 'small') return 10;
-  // Backwards-compatible mapping from box shape
   return gift?.shape === 'tall' || gift?.shape === 'hatbox' ? 20 : 10;
 }
 
 export const HeartsStore = {
-  load(initialGifts = []) {
+  load() {
     try {
       const raw = localStorage.getItem(WALLET_KEY);
       if (raw) {
@@ -132,6 +139,7 @@ export const HeartsStore = {
         if (typeof parsed.balance === 'number') {
           return {
             balance: parsed.balance,
+            usedKrampus: Boolean(parsed.usedKrampus),
             history: Array.isArray(parsed.history) ? parsed.history : [],
           };
         }
@@ -139,19 +147,7 @@ export const HeartsStore = {
     } catch {
       // fallback
     }
-    // Initial balance automatically mirrors starter gifts (10 per small, 20 per large)
-    const starterHearts = initialGifts.reduce((sum, g) => sum + getGiftHeartValue(g), 0) || 110;
-    return {
-      balance: starterHearts,
-      history: [
-        {
-          id: 'h-init',
-          delta: starterHearts,
-          label: `Regalos recibidos bajo tu árbol (${initialGifts.length})`,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    };
+    return { balance: 0, usedKrampus: false, history: [] };
   },
 
   save(wallet) {

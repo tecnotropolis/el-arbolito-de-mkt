@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-2';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-3';
 const CORE_ASSETS = [
   './',
   './index.html',

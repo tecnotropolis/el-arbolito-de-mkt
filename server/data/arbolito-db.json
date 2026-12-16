@@ -1,8 +1,7 @@
 {
-  "app": "Mi Árbol de Navidad · 3D",
-  "updatedAt": "2026-12-16T17:20:00Z",
-  "heartsRates": { "small": 10, "large": 20 },
-  "accounts": [],
-  "participants": ["Sofi · Diseño", "Mateo · Paid Media", "Valeria · Contenido", "Diego · SEO & Data", "Camila · Social"],
-  "requests": []
+  "schemaVersion": 2,
+  "version": 1,
+  "updatedAt": "2026-12-16T18:00:00Z",
+  "participants": [],
+  "chat": []
 }
