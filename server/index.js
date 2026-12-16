@@ -37,8 +37,18 @@ const PUBLIC_REVEAL_ISO = (process.env.PUBLIC_REVEAL_ISO || '').trim() || '2026-
 const PUBLIC_REVEAL_MS = Date.parse(PUBLIC_REVEAL_ISO);
 
 const WELCOME_HEARTS = 50;
-const GLOBAL_BONUS_HEARTS = 100;
-const GLOBAL_BONUS_ID = 'bonus_100_dec2026_v1';
+const GLOBAL_BONUSES = [
+  {
+    id: 'bonus_100_dec2026_v1',
+    amount: 100,
+    label: '🎁✨ Bonus especial navideño para todos (+100 ❤️)',
+  },
+  {
+    id: 'bonus_100_lords_battle_v2',
+    amount: 100,
+    label: '⚔️👑 Bonus Lords Christmas Battle para todos (+100 ❤️)',
+  },
+];
 const MAX_GIFTS_SENT_PER_USER = 5;
 const KRAMPUS_PRICE = 200;
 const SUPER_KRAMPUS_PRICE = 500;
@@ -265,39 +275,50 @@ async function loadInitialDb() {
         battleLog: Array.isArray(parsed.battleLog) ? parsed.battleLog : [],
       };
 
-      // Idempotent one-time +100 Corazones global bonus for ALL existing participants
+      // Idempotent one-time global heart bonuses for ALL existing participants
       const nowIso = new Date().toISOString();
-      let bonusRecipients = 0;
-      for (const p of dbState.participants) {
-        if (!p.appliedBonuses[GLOBAL_BONUS_ID]) {
-          p.hearts = (Number(p.hearts) || 0) + GLOBAL_BONUS_HEARTS;
-          p.appliedBonuses[GLOBAL_BONUS_ID] = nowIso;
-          p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
-          p.heartsHistory.unshift({
-            id: `h-bonus100-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-            delta: GLOBAL_BONUS_HEARTS,
-            label: '🎁✨ Bonus especial navideño para todos (+100 ❤️)',
-            createdAt: nowIso,
-          });
-          bonusRecipients += 1;
+      let totalBonusGrants = 0;
+      const newlyAppliedBonusIds = new Set();
+      for (const bonus of GLOBAL_BONUSES) {
+        let grantedThisBonus = 0;
+        for (const p of dbState.participants) {
+          if (!p.appliedBonuses[bonus.id]) {
+            p.hearts = (Number(p.hearts) || 0) + bonus.amount;
+            p.appliedBonuses[bonus.id] = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-${bonus.id}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              delta: bonus.amount,
+              label: bonus.label,
+              createdAt: nowIso,
+            });
+            grantedThisBonus += 1;
+            totalBonusGrants += 1;
+          }
+        }
+        if (grantedThisBonus > 0) {
+          newlyAppliedBonusIds.add(bonus.id);
+          console.log(`[server] Applied +${bonus.amount} hearts bonus (${bonus.id}) to ${grantedThisBonus} participants`);
         }
       }
-      if (bonusRecipients > 0) {
+      if (totalBonusGrants > 0) {
         dbState.version += 1;
         dbState.updatedAt = nowIso;
+        const msgText = newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
+          ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
+          : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
         dbState.chat.unshift({
-          id: `chat-bonus100-${Date.now()}`,
+          id: `chat-bonus-${Date.now()}`,
           type: 'system_notice',
           authorId: 'system',
           authorName: 'Mi Árbol de Navidad',
           authorRole: 'system',
-          text: `🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +${GLOBAL_BONUS_HEARTS} Corazones de regalo y los precios de la Boutique ahora tienen máximo 30 ❤️ (excepto Krampus y Súper Krampus). ¡A decorar y batallar! 🎄⚔️`,
+          text: msgText,
           mentions: [],
           createdAt: nowIso,
         });
         if (dbState.chat.length > 180) dbState.chat.length = 180;
         await persistDbAtomic();
-        console.log(`[server] Applied +${GLOBAL_BONUS_HEARTS} hearts bonus (${GLOBAL_BONUS_ID}) to ${bonusRecipients} participants`);
       }
 
       console.log(`[server] Loaded clean production DB v3 (${dbState.participants.length} participants)`);
@@ -1014,9 +1035,20 @@ async function handleApi(req, res, url) {
         treeName: `El Arbolito de Navidad de ${cleanName}`,
         treeConfig: { ...BARE_TREE_CONFIG },
         gifts: [],
-        hearts: isAdmin ? WELCOME_HEARTS : 0,
+        hearts: isAdmin ? WELCOME_HEARTS + GLOBAL_BONUSES.reduce((s, b) => s + b.amount, 0) : 0,
+        appliedBonuses: isAdmin
+          ? Object.fromEntries(GLOBAL_BONUSES.map((b) => [b.id, nowIso]))
+          : {},
         heartsHistory: isAdmin
           ? [
+              ...GLOBAL_BONUSES.slice()
+                .reverse()
+                .map((b) => ({
+                  id: `h-${b.id}-${Date.now()}`,
+                  delta: b.amount,
+                  label: b.label,
+                  createdAt: nowIso,
+                })),
               {
                 id: `h-welcome-${Date.now()}`,
                 delta: WELCOME_HEARTS,
@@ -1279,15 +1311,17 @@ async function handleApi(req, res, url) {
             createdAt: nowIso,
           });
         }
-        if (!target.appliedBonuses[GLOBAL_BONUS_ID]) {
-          target.hearts = (Number(target.hearts) || 0) + GLOBAL_BONUS_HEARTS;
-          target.appliedBonuses[GLOBAL_BONUS_ID] = nowIso;
-          target.heartsHistory.unshift({
-            id: `h-bonus100-${Date.now()}`,
-            delta: GLOBAL_BONUS_HEARTS,
-            label: '🎁✨ Bonus especial navideño para todos (+100 ❤️)',
-            createdAt: nowIso,
-          });
+        for (const bonus of GLOBAL_BONUSES) {
+          if (!target.appliedBonuses[bonus.id]) {
+            target.hearts = (Number(target.hearts) || 0) + bonus.amount;
+            target.appliedBonuses[bonus.id] = nowIso;
+            target.heartsHistory.unshift({
+              id: `h-${bonus.id}-${Date.now()}`,
+              delta: bonus.amount,
+              label: bonus.label,
+              createdAt: nowIso,
+            });
+          }
         }
         notifyAllClients('participant_approved', { targetId: target.id, targetName: target.name });
         return sendJson(res, 200, { ok: true, decision: 'approved', snapshot: buildSanitizedSnapshot(admin.id) });
@@ -2206,6 +2240,37 @@ async function handleApi(req, res, url) {
         });
       }
 
+      const formation = ['ground_phalanx', 'air_wedge', 'balanced'].includes(body.formation)
+        ? body.formation
+        : 'balanced';
+      const airBonusMult = formation === 'air_wedge' ? 1.18 : 1.0;
+      const groundBonusMult = formation === 'ground_phalanx' ? 1.18 : 1.0;
+      const wallDamageMult = formation === 'balanced' ? 1.12 : 1.0;
+      const ownCasualtyMult = formation === 'balanced' ? 0.85 : 1.0;
+
+      const hpBefore = defBattle.territoryHp;
+      const defenderBefore = {
+        anti_air: defBattle.defenses.anti_air,
+        ground_defense: defBattle.defenses.ground_defense,
+        siege_troops: defBattle.army.siege_troops,
+        poop_elves: defBattle.army.poop_elves,
+        medieval_planes: defBattle.army.medieval_planes,
+        fire_dragons: defBattle.army.fire_dragons,
+      };
+      const attackerPowerBefore = Math.round(
+        (deployed.medieval_planes * 16 + deployed.fire_dragons * 26) * airBonusMult +
+          (deployed.siege_troops * 4 + deployed.poop_elves * 5) * groundBonusMult
+      );
+      const defenderPowerBefore = Math.round(
+        defenderBefore.anti_air * 18 +
+          defenderBefore.ground_defense * 20 +
+          defenderBefore.siege_troops * 3 +
+          defenderBefore.poop_elves * 3 +
+          defenderBefore.medieval_planes * 9 +
+          defenderBefore.fire_dragons * 14 +
+          14
+      );
+
       const randFactor = () => 0.88 + Math.random() * 0.24; // ±12% tactical excitement
 
       // --- PHASE 1: AIR COMBAT (Anti-Air batteries vs Medieval Planes & Fire Dragons) ---
@@ -2213,12 +2278,12 @@ async function handleApi(req, res, url) {
       const defAirInterceptors = defBattle.army.fire_dragons + defBattle.army.medieval_planes;
       const aaPower = (defAA * 18 + defAirInterceptors * 9) * randFactor();
 
-      const atkPlanesPower = deployed.medieval_planes * 16;
-      const atkDragonsPower = deployed.fire_dragons * 26;
+      const atkPlanesPower = deployed.medieval_planes * 16 * airBonusMult;
+      const atkDragonsPower = deployed.fire_dragons * 26 * airBonusMult;
       const totalAtkAirPower = (atkPlanesPower + atkDragonsPower) * randFactor();
 
       // Casualties to Attacker's Air Force (planes & dragons CAN DIE permanently!)
-      let aaDamagePool = aaPower;
+      let aaDamagePool = aaPower * ownCasualtyMult;
       const lostPlanes =
         deployed.medieval_planes > 0
           ? Math.min(deployed.medieval_planes, Math.floor((aaDamagePool * 0.6) / 10))
@@ -2233,7 +2298,7 @@ async function handleApi(req, res, url) {
       const survivingDragons = deployed.fire_dragons - lostDragons;
 
       // Surviving Air Force bombards Defender's AA & Ground Defenses!
-      const survivingAirStrike = (survivingPlanes * 16 + survivingDragons * 26) * randFactor();
+      const survivingAirStrike = (survivingPlanes * 16 + survivingDragons * 26) * airBonusMult * randFactor();
       const destroyedAA = Math.min(defAA, Math.floor((survivingAirStrike * 0.55) / 14));
       const airBonusVsGroundDef = Math.floor((survivingAirStrike * 0.45) / 16);
 
@@ -2243,11 +2308,11 @@ async function handleApi(req, res, url) {
       const defGarrisonPoop = defBattle.army.poop_elves;
 
       const groundResistance = (defGroundDef * 20 + defGarrisonSiege * 3 + defGarrisonPoop * 3) * randFactor();
-      const atkGroundPower = (deployed.siege_troops * 4 + deployed.poop_elves * 5) * randFactor();
+      const atkGroundPower = (deployed.siege_troops * 4 + deployed.poop_elves * 5) * groundBonusMult * randFactor();
 
       // Casualties to Attacker's Ground Army (troops & poop elves DIE permanently!)
-      // Even an undefended citadel causes minor skirmish losses when storming the walls
-      const effectiveGroundThreat = groundResistance + (deployed.siege_troops + deployed.poop_elves > 0 ? 5 : 0);
+      const effectiveGroundThreat =
+        (groundResistance + (deployed.siege_troops + deployed.poop_elves > 0 ? 5 : 0)) * ownCasualtyMult;
       const lostPoopElves =
         deployed.poop_elves > 0
           ? Math.min(deployed.poop_elves, Math.floor((effectiveGroundThreat * 0.45) / 3))
@@ -2262,7 +2327,7 @@ async function handleApi(req, res, url) {
       const survivingPoop = deployed.poop_elves - lostPoopElves;
 
       // Poop elves get extra sabotage damage against Ground Defenses!
-      const sabotageDamage = survivingPoop * 6 + survivingSiege * 4;
+      const sabotageDamage = (survivingPoop * 6 + survivingSiege * 4) * groundBonusMult;
       const destroyedGroundDef = Math.min(
         defGroundDef,
         airBonusVsGroundDef + Math.floor(sabotageDamage / 16)
@@ -2295,7 +2360,7 @@ async function handleApi(req, res, url) {
       defBattle.army.fire_dragons = Math.max(0, defBattle.army.fire_dragons - defLostDragons);
 
       // --- PHASE 3: OUTCOME & TERRITORY CONQUEST ---
-      const finalAtkScore = survivingAirStrike + survivingSiege * 4 + survivingPoop * 5;
+      const finalAtkScore = survivingAirStrike + (survivingSiege * 4 + survivingPoop * 5) * groundBonusMult;
       const finalDefScore =
         defBattle.defenses.anti_air * 14 +
         defBattle.defenses.ground_defense * 16 +
@@ -2305,8 +2370,8 @@ async function handleApi(req, res, url) {
 
       const attackerWon = finalAtkScore > finalDefScore;
       const hpDamage = attackerWon
-        ? Math.min(50, Math.max(25, Math.round(25 + (finalAtkScore - finalDefScore) * 0.25)))
-        : Math.min(18, Math.max(5, Math.round(finalAtkScore * 0.16)));
+        ? Math.min(50, Math.max(25, Math.round((25 + (finalAtkScore - finalDefScore) * 0.25) * wallDamageMult)))
+        : Math.min(18, Math.max(5, Math.round(finalAtkScore * 0.16 * wallDamageMult)));
       defBattle.territoryHp = Math.max(0, defBattle.territoryHp - hpDamage);
 
       // If the territory loses its ENTIRE health bar (0% HP), the tree loses ALL customizations
@@ -2360,12 +2425,30 @@ async function handleApi(req, res, url) {
         attackerName: attacker.name,
         defenderId: defender.id,
         defenderName: defender.name,
+        formation,
+        attackerPowerBefore,
+        defenderPowerBefore,
         deployed,
+        attackerSurvived: {
+          siege_troops: survivingSiege,
+          poop_elves: survivingPoop,
+          medieval_planes: survivingPlanes,
+          fire_dragons: survivingDragons,
+        },
         attackerLost: {
           siege_troops: lostSiegeTroops,
           poop_elves: lostPoopElves,
           medieval_planes: lostPlanes,
           fire_dragons: lostDragons,
+        },
+        defenderBefore,
+        defenderSurvived: {
+          anti_air: defBattle.defenses.anti_air,
+          ground_defense: defBattle.defenses.ground_defense,
+          siege_troops: defBattle.army.siege_troops,
+          poop_elves: defBattle.army.poop_elves,
+          medieval_planes: defBattle.army.medieval_planes,
+          fire_dragons: defBattle.army.fire_dragons,
         },
         defenderLost: {
           anti_air: destroyedAA,
@@ -2376,6 +2459,7 @@ async function handleApi(req, res, url) {
           fire_dragons: defLostDragons,
         },
         attackerWon,
+        hpBefore,
         hpDamage,
         defenderHpAfter: defBattle.territoryHp,
         treeStripped,

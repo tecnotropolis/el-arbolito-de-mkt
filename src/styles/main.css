@@ -4357,3 +4357,492 @@ dialog.modal.modal--battle {
   font-size: 0.78rem;
   padding: 8px 10px;
 }
+
+/* ============================================================================
+   TREE PANEL: GARRISON, BATTLE TROOPS & SELF-DEFENSE WIDGET
+   ============================================================================ */
+.tree-garrison {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(16, 26, 44, 0.84), rgba(26, 20, 38, 0.78));
+  border: 1px solid rgba(244, 202, 112, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.16), 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.tree-garrison[hidden] {
+  display: none;
+}
+
+.tree-garrison__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tree-garrison__title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffe7a8;
+  text-transform: uppercase;
+}
+
+.tree-garrison__might {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(244, 194, 82, 0.28), rgba(182, 114, 28, 0.3));
+  border: 1px solid rgba(255, 222, 134, 0.55);
+  color: #fff2c6;
+}
+
+.tree-garrison__hp {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tree-garrison__hp-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: #e2ecff;
+}
+
+.tree-garrison__hp-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 220, 140, 0.35);
+  overflow: hidden;
+}
+
+.tree-garrison__hp-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.tree-garrison__hp-fill.is-high {
+  background: linear-gradient(90deg, #2ec868, #70f49e);
+}
+
+.tree-garrison__hp-fill.is-mid {
+  background: linear-gradient(90deg, #e59d28, #f9d96d);
+}
+
+.tree-garrison__hp-fill.is-low {
+  background: linear-gradient(90deg, #cf2828, #ff6d52);
+}
+
+.tree-garrison__section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tree-garrison__label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(230, 238, 255, 0.72);
+}
+
+.tree-garrison__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.garrison-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  font-size: 0.68rem;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f6fc;
+}
+
+.garrison-chip strong {
+  color: #ffe59c;
+  font-weight: 800;
+}
+
+.garrison-chip--def {
+  background: rgba(44, 134, 214, 0.22);
+  border-color: rgba(120, 206, 255, 0.44);
+  color: #dcf2ff;
+}
+
+.garrison-chip--def strong {
+  color: #9ce6ff;
+}
+
+.tree-garrison__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.garrison-btn {
+  flex: 1 1 92px;
+  appearance: none;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f6fc;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.garrison-btn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.garrison-btn--primary {
+  background: linear-gradient(135deg, #c23135, #d9822b);
+  border-color: rgba(255, 224, 140, 0.72);
+  color: #fff9ea;
+}
+
+.garrison-btn--repair {
+  background: linear-gradient(135deg, #1f7a4c, #2ea868);
+  border-color: rgba(146, 255, 192, 0.55);
+  color: #f2fff7;
+}
+
+/* ============================================================================
+   LORDS MOBILE ROYAL GOLD THEME FOR CHRISTMAS BATTLE
+   ============================================================================ */
+dialog.modal.modal--battle {
+  width: min(880px, calc(100vw - 16px));
+  max-height: min(92dvh, 880px);
+  background: linear-gradient(180deg, rgba(14, 22, 38, 0.97), rgba(10, 16, 28, 0.98));
+  border: 1.5px solid rgba(238, 192, 92, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 232, 160, 0.28);
+}
+
+.lords-header {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(242, 198, 102, 0.24);
+}
+
+.lords-crest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lords-shield {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  background: linear-gradient(135deg, #f3c862, #8f5714);
+  border: 1.5px solid #fff0b8;
+  box-shadow: 0 4px 14px rgba(240, 178, 56, 0.4);
+  flex-shrink: 0;
+}
+
+.lords-eyebrow {
+  color: #f4cd78;
+  font-weight: 700;
+}
+
+.lords-title {
+  background: linear-gradient(180deg, #fff8d6 0%, #f5c65c 55%, #c78322 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.04em;
+  font-weight: 900;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.lords-hud-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lords-might-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(240, 184, 62, 0.24), rgba(164, 96, 18, 0.32));
+  border: 1px solid rgba(255, 218, 126, 0.6);
+  color: #ffe9a8;
+  font-size: 0.86rem;
+}
+
+.lords-map-frame {
+  border: 1.5px solid rgba(238, 194, 96, 0.52);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 0 36px rgba(0, 0, 0, 0.45);
+  background: #0b1626;
+}
+
+.lords-map-hud-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.lords-coords-badge {
+  pointer-events: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(10, 18, 32, 0.85);
+  border: 1px solid rgba(242, 198, 102, 0.55);
+  color: #ffe7a8;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.lords-map-controls {
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.lords-map-btn {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(242, 198, 102, 0.55);
+  background: rgba(12, 22, 38, 0.88);
+  color: #fff2cc;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.lords-map-btn:hover {
+  background: rgba(214, 152, 46, 0.38);
+}
+
+.battle-map-canvas {
+  height: 330px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.battle-map-canvas:active {
+  cursor: grabbing;
+}
+
+.lords-map-footer-hint {
+  padding: 5px 10px;
+  font-size: 0.68rem;
+  text-align: center;
+  background: rgba(8, 14, 24, 0.92);
+  border-top: 1px solid rgba(242, 198, 102, 0.25);
+  color: #d6e6ff;
+}
+
+.lords-you-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #f3c458, #b67216);
+  color: #241304;
+  vertical-align: middle;
+}
+
+.lords-formations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lords-formations__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffe39e;
+  letter-spacing: 0.02em;
+}
+
+.lords-formations__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lords-formation-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e4ecff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.lords-formation-btn strong {
+  font-size: 0.73rem;
+  color: #fff6de;
+}
+
+.lords-formation-btn small {
+  font-size: 0.63rem;
+  color: rgba(226, 236, 255, 0.74);
+  line-height: 1.25;
+}
+
+.lords-formation-btn.is-active {
+  background: linear-gradient(135deg, rgba(212, 146, 40, 0.3), rgba(176, 48, 42, 0.28));
+  border-color: #f6cd6e;
+  box-shadow: 0 0 0 1px rgba(246, 205, 110, 0.35);
+}
+
+.lords-march-btn {
+  background: linear-gradient(135deg, #c82a2e, #df7b24) !important;
+  border: 1px solid #ffe49c !important;
+  color: #fff9ea !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+}
+
+.lords-report {
+  border: 1.5px solid rgba(242, 198, 102, 0.62) !important;
+  background: linear-gradient(160deg, rgba(20, 28, 44, 0.94), rgba(14, 18, 30, 0.96)) !important;
+}
+
+.lords-replay-btn {
+  appearance: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 140, 0.62);
+  background: rgba(244, 184, 62, 0.2);
+  color: #fff2cc;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lords-report-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.lords-report-side {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lords-report-side--atk {
+  background: rgba(188, 42, 42, 0.22);
+  border: 1px solid rgba(255, 112, 102, 0.45);
+}
+
+.lords-report-side--def {
+  background: rgba(34, 106, 198, 0.22);
+  border: 1px solid rgba(114, 194, 255, 0.45);
+}
+
+.lords-report-name {
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #fff7e2;
+}
+
+.lords-report-stat {
+  color: #e6eeff;
+}
+
+.lords-report-detail {
+  font-size: 0.67rem;
+  color: rgba(232, 240, 255, 0.78);
+}
+
+.lords-vs-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffe28c, #c47e18);
+  color: #241204;
+  border: 1.5px solid #fff5cc;
+  box-shadow: 0 2px 10px rgba(244, 184, 56, 0.45);
+}
+
+.lords-report-foot {
+  font-size: 0.74rem;
+  color: #ffe5a4;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 640px) {
+  .battle-map-canvas {
+    height: 255px;
+  }
+  .lords-formations__grid {
+    grid-template-columns: 1fr;
+  }
+  .lords-report-vs {
+    grid-template-columns: 1fr;
+  }
+  .lords-vs-badge {
+    margin: 0 auto;
+  }
+  .tree-garrison {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+}
+

@@ -1384,7 +1384,127 @@ function updateCopyAndSummary() {
   renderGiftPickers();
   renderTreePickers();
   renderGiftPills();
+  renderTreeGarrisonPanel();
   updateMoodBar();
+}
+
+function computeParticipantMight(b) {
+  const army = b?.army || {};
+  const def = b?.defenses || {};
+  return (
+    (Number(army.siege_troops) || 0) * 40 +
+    (Number(army.poop_elves) || 0) * 50 +
+    (Number(army.medieval_planes) || 0) * 160 +
+    (Number(army.fire_dragons) || 0) * 260 +
+    (Number(def.anti_air) || 0) * 180 +
+    (Number(def.ground_defense) || 0) * 200
+  );
+}
+
+function renderTreeGarrisonPanel() {
+  const panel = document.getElementById('tree-garrison-panel');
+  if (!panel) return;
+
+  const visitor = getActiveParticipant();
+  const targetParticipant = visitor || getOwnParticipantRecord();
+  if (!targetParticipant) {
+    panel.hidden = true;
+    return;
+  }
+
+  const b = targetParticipant.battle || {};
+  const hp = typeof b.territoryHp === 'number' ? b.territoryHp : 100;
+  const army = {
+    siege_troops: Number(b.army?.siege_troops) || 0,
+    poop_elves: Number(b.army?.poop_elves) || 0,
+    medieval_planes: Number(b.army?.medieval_planes) || 0,
+    fire_dragons: Number(b.army?.fire_dragons) || 0,
+  };
+  const defenses = {
+    anti_air: Number(b.defenses?.anti_air) || 0,
+    ground_defense: Number(b.defenses?.ground_defense) || 0,
+  };
+  const might = computeParticipantMight({ army, defenses });
+  const isOwn = !visitor;
+  const hpTone = hp > 60 ? 'is-high' : hp > 30 ? 'is-mid' : 'is-low';
+
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="tree-garrison__head">
+      <span class="tree-garrison__title">${isOwn ? '⚔️ Mi Ejército y Autodefensa' : `🏰 Guarnición de ${targetParticipant.name}`}</span>
+      <span class="tree-garrison__might" title="Poder Militar del territorio">⚡ ${might.toLocaleString('es-VE')}</span>
+    </div>
+    <div class="tree-garrison__hp">
+      <div class="tree-garrison__hp-row">
+        <span>🛡️ Muralla del Árbol</span>
+        <strong>${hp}% HP</strong>
+      </div>
+      <div class="tree-garrison__hp-track">
+        <div class="tree-garrison__hp-fill ${hpTone}" style="width:${hp}%"></div>
+      </div>
+    </div>
+    <div class="tree-garrison__section">
+      <span class="tree-garrison__label">🛡️ Autodefensa</span>
+      <div class="tree-garrison__chips">
+        <span class="garrison-chip garrison-chip--def" title="Defensas Antiaéreas contra aviones y dragones">🎯 <strong>${defenses.anti_air}</strong> Antiaéreas</span>
+        <span class="garrison-chip garrison-chip--def" title="Defensas Terrestres contra tropas de asedio y lanzapopó">🏰 <strong>${defenses.ground_defense}</strong> Def. Tierra</span>
+      </div>
+    </div>
+    <div class="tree-garrison__section">
+      <span class="tree-garrison__label">⚔️ Tropas de Batalla</span>
+      <div class="tree-garrison__chips">
+        <span class="garrison-chip" title="Tropas de Asedio">⚔️ <strong>${army.siege_troops}</strong> Asedio</span>
+        <span class="garrison-chip" title="Duendes Lanzapopó">💩 <strong>${army.poop_elves}</strong> Popó</span>
+        <span class="garrison-chip" title="Aviones Medievales Lanzacohetes">✈️ <strong>${army.medieval_planes}</strong> Aviones</span>
+        <span class="garrison-chip" title="Dragones Lanzallamas">🐉 <strong>${army.fire_dragons}</strong> Dragones</span>
+      </div>
+    </div>
+    <div class="tree-garrison__actions">
+      ${
+        isOwn
+          ? `
+            <button type="button" class="garrison-btn garrison-btn--primary" id="btn-panel-battle-map">🗺️ Mapa Reino</button>
+            <button type="button" class="garrison-btn" id="btn-panel-battle-armory">🛒 Reclutar</button>
+            ${hp < 100 ? `<button type="button" class="garrison-btn garrison-btn--repair" id="btn-panel-repair-wall">🛠️ Reparar 10 ❤️</button>` : ''}
+          `
+          : `
+            <button type="button" class="garrison-btn garrison-btn--primary" id="btn-panel-attack-target">⚔️ Asediar Territorio</button>
+          `
+      }
+    </div>
+  `;
+
+  panel.querySelector('#btn-panel-battle-map')?.addEventListener('click', () => {
+    sound.playSoftClick();
+    closeDrawers(true);
+    battleController?.open?.('map');
+  });
+  panel.querySelector('#btn-panel-battle-armory')?.addEventListener('click', () => {
+    sound.playSoftClick();
+    closeDrawers(true);
+    battleController?.open?.('armory');
+  });
+  panel.querySelector('#btn-panel-attack-target')?.addEventListener('click', () => {
+    sound.playSoftClick();
+    closeDrawers(true);
+    battleController?.open?.('map', targetParticipant.id);
+  });
+  panel.querySelector('#btn-panel-repair-wall')?.addEventListener('click', async () => {
+    if (!currentUser?.id) return;
+    sound.playSoftClick();
+    try {
+      const res = await CommunityStore.repairTerritory(currentUser.id);
+      if (!res?.ok) {
+        showToast(res?.error || 'No se pudo reparar tu muralla.', 4000);
+        return;
+      }
+      if (res.snapshot) applyLiveSnapshot(res.snapshot);
+      sound.playSparkle();
+      showToast(res.message || '🛠️ Muralla reparada al 100% HP.', 4200);
+    } catch {
+      showToast('Error de red al reparar muralla.', 4000);
+    }
+  });
 }
 
 // Keep live countdown fresh every 30s

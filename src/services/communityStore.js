@@ -240,11 +240,11 @@ export const CommunityStore = {
     return res.json();
   },
 
-  async launchBattleAttack(attackerId, targetId, deployment) {
+  async launchBattleAttack(attackerId, targetId, deployment, formation = 'balanced') {
     const res = await fetch('./api/battle/attack', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ attackerId, targetId, deployment }),
+      body: JSON.stringify({ attackerId, targetId, deployment, formation }),
     });
     return res.json();
   },

@@ -274,6 +274,9 @@
           <div id="gift-pills" class="gift-pills"></div>
         </div>
 
+        <!-- Troops & Self-Defense Garrison Panel right on the Tree Panel -->
+        <div id="tree-garrison-panel" class="tree-garrison" aria-label="Tropas de batalla y autodefensa del árbol" hidden></div>
+
         <!-- Quick Mood Swatches + Actions -->
         <div class="editorial-rail__footer">
           <div class="mood-bar" role="radiogroup" aria-label="Cambiar mundo 3D">
@@ -1055,19 +1058,28 @@
       </div>
     </dialog>
 
-    <!-- MODAL 6: CHRISTMAS BATTLE — Mapa de Territorios, Jardín de Popó (+100 ❤️/6h), Armería y Guerra -->
+    <!-- MODAL 6: LORDS CHRISTMAS BATTLE — Mapa de Reinos, Asedios, Jardín de Popó (+100 ❤️/6h) y Armería -->
     <dialog id="battle-dialog" class="modal modal--battle" closedby="any" aria-labelledby="battle-title">
       <div class="modal__inner battle-modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar Christmas Battle">✕</button>
 
-        <div class="battle-header">
-          <div>
-            <p class="drawer__eyebrow">⚔️ MODO GUERRA NAVIDEÑA EN TIEMPO REAL</p>
-            <h2 id="battle-title" class="modal__title">Christmas Battle</h2>
+        <div class="battle-header lords-header">
+          <div class="lords-crest">
+            <span class="lords-shield" aria-hidden="true">🛡️</span>
+            <div>
+              <p class="drawer__eyebrow lords-eyebrow">⚔️ REINO #24 · GUERRA DE TERRITORIOS EN TIEMPO REAL</p>
+              <h2 id="battle-title" class="modal__title lords-title">LORDS CHRISTMAS BATTLE</h2>
+            </div>
           </div>
-          <div class="battle-wallet-pill" title="Tus Corazones disponibles">
-            <span aria-hidden="true">❤️</span>
-            <strong id="battle-hearts-balance" class="num">0</strong>
+          <div class="lords-hud-pills">
+            <div class="lords-might-pill" title="Tu Poder Militar Total">
+              <span aria-hidden="true">⚡</span>
+              <strong id="battle-might-value" class="num">0</strong>
+            </div>
+            <div class="battle-wallet-pill" title="Tus Corazones disponibles">
+              <span aria-hidden="true">❤️</span>
+              <strong id="battle-hearts-balance" class="num">0</strong>
+            </div>
           </div>
         </div>
 
@@ -1075,7 +1087,7 @@
 
         <div class="battle-tabs" role="tablist" aria-label="Secciones de Christmas Battle">
           <button type="button" class="battle-tab is-active" role="tab" data-battle-tab="map" aria-selected="true">
-            🗺️ Mapa
+            🗺️ Reino
           </button>
           <button type="button" class="battle-tab" role="tab" data-battle-tab="garden" aria-selected="false">
             💩 Jardín +100 ❤️
@@ -1089,11 +1101,20 @@
           </button>
         </div>
 
-        <!-- TAB 1: MAPA DE TERRITORIOS -->
+        <!-- TAB 1: MAPA DE REINOS ESTILO LORDS MOBILE -->
         <section id="battle-panel-map" class="battle-panel">
-          <div class="battle-map-wrap">
-            <canvas id="battle-map-canvas" class="battle-map-canvas" aria-label="Mapa táctico interactivo de territorios navideños"></canvas>
-            <span class="battle-map-hint">Toca cualquier territorio del mapa para ver defensas o atacar</span>
+          <div class="battle-map-wrap lords-map-frame">
+            <div class="lords-map-hud-top">
+              <span id="battle-map-coords" class="lords-coords-badge">K:24 · X:500 Y:500</span>
+              <div class="lords-map-controls" role="toolbar" aria-label="Controles del mapa del reino">
+                <button type="button" id="btn-map-zoom-in" class="lords-map-btn" title="Acercar mapa">＋</button>
+                <button type="button" id="btn-map-zoom-out" class="lords-map-btn" title="Alejar mapa">－</button>
+                <button type="button" id="btn-map-center-me" class="lords-map-btn" title="Centrar en mi castillo">🎯</button>
+                <button type="button" id="btn-map-reset" class="lords-map-btn" title="Ver todo el reino">🗺️</button>
+              </div>
+            </div>
+            <canvas id="battle-map-canvas" class="battle-map-canvas" aria-label="Mapa táctico interactivo de territorios navideños estilo Lords Mobile"></canvas>
+            <div class="lords-map-footer-hint">Arrastra para explorar el reino · Toca cualquier castillo para ver defensas o asediar</div>
           </div>
 
           <div id="battle-territory-chips" class="battle-territory-chips" aria-label="Lista rápida de territorios"></div>
@@ -1111,7 +1132,7 @@
         <!-- TAB 3: ARMERÍA BARATA DE CORAZONES -->
         <section id="battle-panel-armory" class="battle-panel" hidden>
           <p class="drawer__sub" style="margin:0 0 10px">
-            Recluta tropas de ataque (pueden morir en combate) y defensas para proteger tu árbol. ¡Precios accesibles con tus ❤️!
+            Recluta tropas de ataque (pueden morir en combate) y torres de autodefensa para blindar tu castillo. ¡Desde 10 ❤️!
           </p>
           <div id="battle-armory-grid" class="battle-armory-grid"></div>
         </section>
