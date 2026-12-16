@@ -4,6 +4,15 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTreeAssembly } from './treeBuilder.js';
 import { buildGiftMesh, computeGiftPlacement } from './giftBuilder.js';
 import { buildArticulatedElf, buildKrampusElf, buildShopCompanion, ELF_ROSTER } from './elfBuilder.js';
+import {
+  buildAntiAirTurret3D,
+  buildFireDragon3D,
+  buildGroundBastion3D,
+  buildMedievalPlane3D,
+  buildPoopElf3D,
+  buildProjectile3D,
+  buildSiegeTroop3D,
+} from './battle3DBuilder.js';
 import { createGlowTexture, createSnowflakeTexture } from './textures.js';
 
 let cachedContactShadowTex = null;
@@ -43,6 +52,11 @@ export class TreeScene {
     this.treeAssembly = null;
     this.giftsGroup = new THREE.Group();
     this.elvesGroup = new THREE.Group();
+    this.battleGroup = new THREE.Group();
+    this.battleFxGroup = new THREE.Group();
+    this.battleGarrisonKey = '';
+    this.battleUnits3D = { aa: [], groundDef: [], siege: [], poop: [], planes: [], dragons: [] };
+    this.activeDefenseBattle3D = null;
     this.giftMeshes = new Map();
     this.giftAnimations = new Map();
     this.hoveredGiftId = null;
@@ -147,6 +161,8 @@ export class TreeScene {
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.giftsGroup);
     this.stageGroup.add(this.elvesGroup);
+    this.stageGroup.add(this.battleGroup);
+    this.stageGroup.add(this.battleFxGroup);
 
     // Live floating 3D gift preview (shown only while customizing a new gift in "Dejar un regalo")
     this.previewGroup.visible = false;
@@ -1383,6 +1399,8 @@ export class TreeScene {
 
     // Animate all living movie-style articulated 3D elves + Boutique companions!
     this.updateLivingElves(dt, elapsed);
+    // Animate 3D Battle Garrison (AA turrets, ground cannons, siege knights, poop elves, planes, dragons) & live self-defense interception!
+    this.updateBattle3D(dt, elapsed);
 
     const renderStart = performance.now();
     this.renderer.render(this.scene, this.camera);
@@ -1824,6 +1842,377 @@ export class TreeScene {
     }
     if (this.livingElves.some((e) => e._removeMe)) {
       this.livingElves = this.livingElves.filter((e) => !e._removeMe);
+    }
+  }
+
+  /**
+   * Synchronizes visible 3D Battle Troops & Self-Defense Structures around the 3D Christmas tree:
+   * - Anti-Air Flak Turrets (🎯) & Ground Bastion Cannons (🏰) anchored around the snow perimeter
+   * - Animated 3D Siege Knights (⚔️) & Poop-Throwing Elves (💩) patrolling the outer snow ring
+   * - Circling 3D Medieval Rocket Biplanes (✈️) & Soaring Fire-Breathing Dragons (🐉) in the sky
+   */
+  updateBattleGarrison(battleState) {
+    const army = battleState?.army || {};
+    const def = battleState?.defenses || {};
+    const counts = {
+      aa: Math.min(6, Math.max(0, Number(def.anti_air) || 0)),
+      groundDef: Math.min(6, Math.max(0, Number(def.ground_defense) || 0)),
+      siege: Math.min(6, Math.max(0, Math.ceil((Number(army.siege_troops) || 0) / 3))),
+      poop: Math.min(4, Math.max(0, Math.ceil((Number(army.poop_elves) || 0) / 3))),
+      planes: Math.min(4, Math.max(0, Number(army.medieval_planes) || 0)),
+      dragons: Math.min(3, Math.max(0, Number(army.fire_dragons) || 0)),
+    };
+    const key = JSON.stringify(counts);
+    if (key === this.battleGarrisonKey) return;
+    this.battleGarrisonKey = key;
+
+    // Clear previous 3D garrison group cleanly
+    while (this.battleGroup.children.length > 0) {
+      this.battleGroup.remove(this.battleGroup.children[0]);
+    }
+    this.battleUnits3D = { aa: [], groundDef: [], siege: [], poop: [], planes: [], dragons: [] };
+
+    // 1. Place 3D Anti-Air Flak Turrets around snow perimeter (outside train rails)
+    for (let i = 0; i < counts.aa; i++) {
+      const a = (i / Math.max(1, counts.aa)) * Math.PI * 2 + 0.35;
+      const r = 2.26;
+      const turret = buildAntiAirTurret3D();
+      turret.root.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+      turret.root.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+      turret.baseAngle = a;
+      this.battleGroup.add(turret.root);
+      this.battleUnits3D.aa.push(turret);
+    }
+
+    // 2. Place 3D Ground Defense Bastion Cannons offset cleanly between AA turrets
+    for (let i = 0; i < counts.groundDef; i++) {
+      const a = (i / Math.max(1, counts.groundDef)) * Math.PI * 2 + 0.88;
+      const r = 2.42;
+      const bastion = buildGroundBastion3D();
+      bastion.root.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+      bastion.root.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+      bastion.baseAngle = a;
+      this.battleGroup.add(bastion.root);
+      this.battleUnits3D.groundDef.push(bastion);
+    }
+
+    // 3. Spawn Animated 3D Siege Knights patrolling the outer snow defense ring
+    for (let i = 0; i < counts.siege; i++) {
+      const angle = (i / Math.max(1, counts.siege)) * Math.PI * 2;
+      const radius = 2.6 + (i % 2) * 0.2;
+      const unit = buildSiegeTroop3D({ enemy: false });
+      unit.angle = angle;
+      unit.radius = radius;
+      unit.speed = 0.28 + (i % 3) * 0.05;
+      unit.phase = i * 1.3;
+      unit.root.position.set(Math.cos(angle) * radius, 0.02, Math.sin(angle) * radius);
+      this.battleGroup.add(unit.root);
+      this.battleUnits3D.siege.push(unit);
+    }
+
+    // 4. Spawn Animated 3D Poop-Throwing Elves patrolling in opposite direction
+    for (let i = 0; i < counts.poop; i++) {
+      const angle = (i / Math.max(1, counts.poop)) * Math.PI * 2 + 0.6;
+      const radius = 2.74 + (i % 2) * 0.14;
+      const unit = buildPoopElf3D({ enemy: false });
+      unit.angle = angle;
+      unit.radius = radius;
+      unit.speed = -(0.26 + (i % 2) * 0.05);
+      unit.phase = i * 1.7;
+      unit.root.position.set(Math.cos(angle) * radius, 0.02, Math.sin(angle) * radius);
+      this.battleGroup.add(unit.root);
+      this.battleUnits3D.poop.push(unit);
+    }
+
+    // 5. Spawn Circling 3D Medieval Rocket Biplanes around upper branches
+    for (let i = 0; i < counts.planes; i++) {
+      const plane = buildMedievalPlane3D({ enemy: false });
+      plane.angle = (i / Math.max(1, counts.planes)) * Math.PI * 2;
+      plane.radius = 2.25 + (i % 2) * 0.35;
+      plane.altitude = 2.55 + (i % 3) * 0.34;
+      plane.speed = 0.72 + (i % 2) * 0.14;
+      this.battleGroup.add(plane.root);
+      this.battleUnits3D.planes.push(plane);
+    }
+
+    // 6. Spawn Soaring 3D Fire-Breathing Dragons around the star topper
+    for (let i = 0; i < counts.dragons; i++) {
+      const dragon = buildFireDragon3D({ enemy: false });
+      dragon.angle = (i / Math.max(1, counts.dragons)) * Math.PI * 2 + 1.0;
+      dragon.radius = 2.05 + (i % 2) * 0.32;
+      dragon.altitude = 3.25 + (i % 2) * 0.42;
+      dragon.speed = -(0.54 + (i % 2) * 0.1);
+      dragon.phase = i * 2.1;
+      this.battleGroup.add(dragon.root);
+      this.battleUnits3D.dragons.push(dragon);
+    }
+  }
+
+  /**
+   * Triggers a live 3D Self-Defense Interception right on the 3D Tree Stage!
+   * Invading crimson 3D planes, dragons, siege troops & poop elves rush the tree while
+   * your 3D Anti-Air Turrets & Ground Bastions aim, recoil, flash muzzle flares, and fire
+   * blazing 3D interceptor missiles that detonate the enemy forces in 3D spark bursts!
+   */
+  triggerLiveDefenseBattle(battleRecord = {}) {
+    // Clean up any previous unfinished 3D interception FX
+    while (this.battleFxGroup.children.length > 0) {
+      this.battleFxGroup.remove(this.battleFxGroup.children[0]);
+    }
+
+    const dep = battleRecord.deployed || {
+      medieval_planes: 2,
+      fire_dragons: 1,
+      siege_troops: 4,
+      poop_elves: 2,
+    };
+
+    const invaders = [];
+    const spawnAirCount = Math.min(3, Math.max(1, (dep.medieval_planes || 0) + (dep.fire_dragons || 0)));
+    const spawnGroundCount = Math.min(4, Math.max(1, Math.ceil(((dep.siege_troops || 0) + (dep.poop_elves || 0)) / 3)));
+
+    for (let i = 0; i < spawnAirCount; i++) {
+      const isDragon = i === 0 && (dep.fire_dragons || 0) > 0;
+      const obj = isDragon ? buildFireDragon3D({ enemy: true }) : buildMedievalPlane3D({ enemy: true });
+      const ang = (i / spawnAirCount) * Math.PI * 2 + Math.random() * 0.5;
+      const startR = 5.6;
+      const alt = isDragon ? 3.55 : 2.75 + (i % 2) * 0.4;
+      obj.root.position.set(Math.cos(ang) * startR, alt, Math.sin(ang) * startR);
+      obj.root.lookAt(0, alt * 0.85, 0);
+      this.battleFxGroup.add(obj.root);
+      invaders.push({
+        domain: 'air',
+        isDragon,
+        obj,
+        startPos: obj.root.position.clone(),
+        targetPos: new THREE.Vector3(Math.cos(ang) * 1.45, alt * 0.85, Math.sin(ang) * 1.45),
+        killAt: 1.55 + i * 0.52,
+        destroyed: false,
+      });
+    }
+
+    for (let i = 0; i < spawnGroundCount; i++) {
+      const isPoop = i % 2 === 1 && (dep.poop_elves || 0) > 0;
+      const obj = isPoop ? buildPoopElf3D({ enemy: true }) : buildSiegeTroop3D({ enemy: true });
+      const ang = (i / spawnGroundCount) * Math.PI * 2 + 0.7;
+      const startR = 5.2;
+      obj.root.position.set(Math.cos(ang) * startR, 0.02, Math.sin(ang) * startR);
+      obj.root.lookAt(0, 0.02, 0);
+      this.battleFxGroup.add(obj.root);
+      invaders.push({
+        domain: 'ground',
+        isPoop,
+        obj,
+        startPos: obj.root.position.clone(),
+        targetPos: new THREE.Vector3(Math.cos(ang) * 2.1, 0.02, Math.sin(ang) * 2.1),
+        killAt: 1.85 + i * 0.48,
+        destroyed: false,
+      });
+    }
+
+    this.activeDefenseBattle3D = {
+      age: 0,
+      duration: 4.8,
+      invaders,
+      projectiles: [],
+      nextShotAt: 0.35,
+    };
+    this.triggerMagicWave();
+  }
+
+  updateBattle3D(dt, elapsed) {
+    const bu = this.battleUnits3D;
+    if (!bu) return;
+
+    // 1. Animate 3D Anti-Air Turrets (spinning radar + skyward scanning or aiming at invading aircraft)
+    const activeAirInvader = this.activeDefenseBattle3D?.invaders?.find((v) => v.domain === 'air' && !v.destroyed);
+    for (let i = 0; i < bu.aa.length; i++) {
+      const t = bu.aa[i];
+      t.radarPivot.rotation.y += dt * 3.8;
+      if (activeAirInvader) {
+        const dx = activeAirInvader.obj.root.position.x - t.root.position.x;
+        const dz = activeAirInvader.obj.root.position.z - t.root.position.z;
+        t.turretHead.rotation.y = Math.atan2(dx, dz) - t.root.rotation.y;
+      } else {
+        t.turretHead.rotation.y = Math.sin(elapsed * 0.9 + t.scanPhase) * 0.75;
+      }
+      if (t.recoil > 0) {
+        t.recoil = Math.max(0, t.recoil - dt * 5.5);
+        t.barrelsPivot.position.z = 0.05 - t.recoil * 0.08;
+        t.muzzleFlash.material.opacity = t.recoil;
+      } else {
+        t.muzzleFlash.material.opacity = 0;
+      }
+    }
+
+    // 2. Animate 3D Ground Bastion Cannons (fluttering flag + aiming at ground invaders)
+    const activeGroundInvader = this.activeDefenseBattle3D?.invaders?.find((v) => v.domain === 'ground' && !v.destroyed);
+    for (let i = 0; i < bu.groundDef.length; i++) {
+      const g = bu.groundDef[i];
+      g.flag.rotation.y = Math.sin(elapsed * 5.5 + g.scanPhase) * 0.25;
+      if (activeGroundInvader) {
+        const dx = activeGroundInvader.obj.root.position.x - g.root.position.x;
+        const dz = activeGroundInvader.obj.root.position.z - g.root.position.z;
+        g.turretHead.rotation.y = Math.atan2(dx, dz) - g.root.rotation.y;
+      } else {
+        g.turretHead.rotation.y = Math.sin(elapsed * 0.65 + g.scanPhase) * 0.5;
+      }
+      if (g.recoil > 0) {
+        g.recoil = Math.max(0, g.recoil - dt * 5.0);
+        g.muzzleFlash.material.opacity = g.recoil;
+      } else {
+        g.muzzleFlash.material.opacity = 0;
+      }
+    }
+
+    // 3. Animate Patrolling 3D Siege Knights & Poop Elves (articulated marching gait!)
+    const marchGround = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        const u = list[i];
+        u.angle += u.speed * dt;
+        const nx = Math.cos(u.angle) * u.radius;
+        const nz = Math.sin(u.angle) * u.radius;
+        const dx = nx - u.root.position.x;
+        const dz = nz - u.root.position.z;
+        u.root.position.set(nx, 0.02, nz);
+        u.root.rotation.y = Math.atan2(dx, dz);
+        const stride = elapsed * 7.2 + u.phase;
+        u.leftLeg.rotation.x = Math.sin(stride) * 0.55;
+        u.rightLeg.rotation.x = -Math.sin(stride) * 0.55;
+        u.leftArm.rotation.x = -Math.sin(stride) * 0.35;
+        u.rightArm.rotation.x = Math.sin(stride) * 0.45;
+        u.bodyGroup.position.y = Math.abs(Math.sin(stride)) * 0.028;
+      }
+    };
+    marchGround(bu.siege);
+    marchGround(bu.poop);
+
+    // 4. Animate Circling 3D Medieval Rocket Biplanes
+    for (let i = 0; i < bu.planes.length; i++) {
+      const pl = bu.planes[i];
+      pl.angle += pl.speed * dt;
+      const nx = Math.cos(pl.angle) * pl.radius;
+      const nz = Math.sin(pl.angle) * pl.radius;
+      const ny = pl.altitude + Math.sin(elapsed * 2.4 + i) * 0.12;
+      const dx = nx - pl.root.position.x;
+      const dz = nz - pl.root.position.z;
+      pl.root.position.set(nx, ny, nz);
+      pl.root.rotation.y = Math.atan2(dx, dz);
+      pl.root.rotation.z = -0.22; // sleek banked turn
+      pl.propeller.rotation.z += dt * 32;
+    }
+
+    // 5. Animate Soaring 3D Fire-Breathing Dragons (articulated flapping wings!)
+    for (let i = 0; i < bu.dragons.length; i++) {
+      const dr = bu.dragons[i];
+      dr.angle += dr.speed * dt;
+      const nx = Math.cos(dr.angle) * dr.radius;
+      const nz = Math.sin(dr.angle) * dr.radius;
+      const ny = dr.altitude + Math.sin(elapsed * 2.8 + dr.phase) * 0.16;
+      const dx = nx - dr.root.position.x;
+      const dz = nz - dr.root.position.z;
+      dr.root.position.set(nx, ny, nz);
+      dr.root.rotation.y = Math.atan2(dx, dz);
+      const flap = Math.sin(elapsed * 9.5 + dr.phase) * 0.58;
+      dr.leftWing.rotation.z = flap;
+      dr.rightWing.rotation.z = -flap;
+      dr.flameMouth.scale.setScalar(0.85 + Math.sin(elapsed * 14 + dr.phase) * 0.3);
+    }
+
+    // 6. Advance Live 3D Self-Defense Interception Choreography!
+    const bat = this.activeDefenseBattle3D;
+    if (!bat) return;
+    bat.age += dt;
+
+    // Move invading enemy units inward toward the tree
+    for (const inv of bat.invaders) {
+      if (inv.destroyed) continue;
+      const tMove = Math.min(1, bat.age / Math.max(0.8, inv.killAt));
+      inv.obj.root.position.lerpVectors(inv.startPos, inv.targetPos, tMove);
+      if (inv.domain === 'air') {
+        if (inv.obj.propeller) inv.obj.propeller.rotation.z += dt * 36;
+        if (inv.obj.leftWing) {
+          const fl = Math.sin(elapsed * 12) * 0.65;
+          inv.obj.leftWing.rotation.z = fl;
+          inv.obj.rightWing.rotation.z = -fl;
+        }
+      } else {
+        const s = elapsed * 10;
+        inv.obj.leftLeg.rotation.x = Math.sin(s) * 0.65;
+        inv.obj.rightLeg.rotation.x = -Math.sin(s) * 0.65;
+      }
+
+      if (bat.age >= inv.killAt) {
+        inv.destroyed = true;
+        this.spawnSparkleBurst(inv.obj.root.position.clone(), 34, inv.domain === 'air' ? 0x6ef2ff : 0xffaa38);
+        this.battleFxGroup.remove(inv.obj.root);
+      }
+    }
+
+    // Fire 3D interceptor missiles & golden defense bolts from AA Turrets / Ground Bastions!
+    if (bat.age >= bat.nextShotAt && bat.age < bat.duration - 0.7) {
+      const aliveTargets = bat.invaders.filter((v) => !v.destroyed);
+      if (aliveTargets.length > 0) {
+        bat.nextShotAt = bat.age + 0.28;
+        const target = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
+        let origin = new THREE.Vector3(0, 3.4, 0); // fallback: golden star beam
+        let colorHex = 0xffe484;
+
+        if (target.domain === 'air' && bu.aa.length > 0) {
+          const shooter = bu.aa[Math.floor(Math.random() * bu.aa.length)];
+          shooter.recoil = 1;
+          origin = shooter.root.position.clone().add(new THREE.Vector3(0, 0.34, 0));
+          colorHex = 0x62f2ff;
+        } else if (target.domain === 'ground' && bu.groundDef.length > 0) {
+          const shooter = bu.groundDef[Math.floor(Math.random() * bu.groundDef.length)];
+          shooter.recoil = 1;
+          origin = shooter.root.position.clone().add(new THREE.Vector3(0, 0.38, 0));
+          colorHex = 0xffca54;
+        } else if (bu.aa.length > 0) {
+          const shooter = bu.aa[Math.floor(Math.random() * bu.aa.length)];
+          shooter.recoil = 1;
+          origin = shooter.root.position.clone().add(new THREE.Vector3(0, 0.34, 0));
+          colorHex = 0x62f2ff;
+        } else if (bu.groundDef.length > 0) {
+          const shooter = bu.groundDef[Math.floor(Math.random() * bu.groundDef.length)];
+          shooter.recoil = 1;
+          origin = shooter.root.position.clone().add(new THREE.Vector3(0, 0.38, 0));
+          colorHex = 0xffca54;
+        }
+
+        const projMesh = buildProjectile3D(colorHex);
+        projMesh.position.copy(origin);
+        projMesh.lookAt(target.obj.root.position);
+        this.battleFxGroup.add(projMesh);
+        bat.projectiles.push({
+          mesh: projMesh,
+          origin,
+          targetPos: target.obj.root.position.clone(),
+          age: 0,
+          flightTime: 0.34,
+          colorHex,
+        });
+      }
+    }
+
+    // Advance 3D interceptor projectiles
+    for (let i = bat.projectiles.length - 1; i >= 0; i--) {
+      const pr = bat.projectiles[i];
+      pr.age += dt;
+      const k = Math.min(1, pr.age / pr.flightTime);
+      pr.mesh.position.lerpVectors(pr.origin, pr.targetPos, k);
+      if (k >= 1) {
+        this.spawnSparkleBurst(pr.targetPos, 16, pr.colorHex);
+        this.battleFxGroup.remove(pr.mesh);
+        bat.projectiles.splice(i, 1);
+      }
+    }
+
+    if (bat.age >= bat.duration) {
+      while (this.battleFxGroup.children.length > 0) {
+        this.battleFxGroup.remove(this.battleFxGroup.children[0]);
+      }
+      this.activeDefenseBattle3D = null;
     }
   }
 }

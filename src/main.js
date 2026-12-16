@@ -1401,12 +1401,73 @@ function computeParticipantMight(b) {
   );
 }
 
+let defenseBannerTimer = null;
+
+function formatDestroyedTroopsList(lostMap) {
+  if (!lostMap) return '';
+  const parts = [];
+  if (lostMap.siege_troops) parts.push(`${lostMap.siege_troops} ⚔️ Tropas de Asedio`);
+  if (lostMap.poop_elves) parts.push(`${lostMap.poop_elves} 💩 Duendes Lanzapopó`);
+  if (lostMap.medieval_planes) parts.push(`${lostMap.medieval_planes} ✈️ Aviones Medievales`);
+  if (lostMap.fire_dragons) parts.push(`${lostMap.fire_dragons} 🐉 Dragones Lanzallamas`);
+  return parts.join(' · ');
+}
+
+function showDefenseAlertBanner(battleRecord, { isDrill = false } = {}) {
+  const banner = document.getElementById('defense-alert-banner');
+  if (!banner) return;
+  clearTimeout(defenseBannerTimer);
+
+  const destroyedText = formatDestroyedTroopsList(battleRecord?.attackerLost);
+  const attackerName = battleRecord?.attackerName || 'Enemigo';
+  const hpAfter = typeof battleRecord?.defenderHpAfter === 'number' ? battleRecord.defenderHpAfter : 100;
+  const isStripped = Boolean(battleRecord?.treeStripped);
+  const defWon = !battleRecord?.attackerWon;
+
+  banner.className = `defense-alert-banner ${isStripped ? 'is-critical' : defWon || isDrill ? 'is-victory' : 'is-warning'}`;
+  const headline = isDrill
+    ? '🎯 ¡SIMULACRO DE AUTODEFENSA 3D ACTIVO!'
+    : isStripped
+      ? `💥 ¡ALERTA DE ASEDIO! ${attackerName} llevó tu muralla a 0% HP`
+      : destroyedText
+        ? `🛡️ ¡TU MECANISMO DE AUTODEFENSA DESTRUYÓ LAS TROPAS DE ${attackerName.toUpperCase()}!`
+        : `🛡️ ¡AUTODEFENSA ACTIVADA ANTE EL ATAQUE DE ${attackerName.toUpperCase()}!`;
+
+  const detail = isDrill
+    ? 'Tus torretas Antiaéreas 🎯 y Bastiones Terrestres 🏰 están interceptando objetivos enemigos en 3D en tiempo real.'
+    : isStripped
+      ? `${destroyedText ? `Tus defensas destruyeron: ${destroyedText}. ` : ''}Tu árbol perdió sus personalizaciones, ¡pero todos tus regalos siguen intactos! 🎁`
+      : destroyedText
+        ? `Bajas enemigas abatidas: ${destroyedText} · Muralla: ${hpAfter}% HP${defWon ? ' · +10 ❤️ Bono Defensa' : ''}`
+        : `Tus sistemas repelieron el ataque de ${attackerName} · Muralla: ${hpAfter}% HP${defWon ? ' · +10 ❤️ Bono Defensa' : ''}`;
+
+  banner.innerHTML = `
+    <span class="defense-alert-banner__shield" aria-hidden="true">${isStripped ? '💥' : '🛡️'}</span>
+    <div class="defense-alert-banner__copy">
+      <strong>${headline}</strong>
+      <span>${detail}</span>
+    </div>
+    <button type="button" class="defense-alert-banner__close" aria-label="Cerrar alerta">✕</button>
+  `;
+  banner.hidden = false;
+  banner.querySelector('.defense-alert-banner__close')?.addEventListener('click', () => {
+    banner.hidden = true;
+    clearTimeout(defenseBannerTimer);
+  });
+  defenseBannerTimer = setTimeout(() => {
+    banner.hidden = true;
+  }, 9000);
+}
+
 function renderTreeGarrisonPanel() {
   const panel = document.getElementById('tree-garrison-panel');
-  if (!panel) return;
-
   const visitor = getActiveParticipant();
   const targetParticipant = visitor || getOwnParticipantRecord();
+
+  // Sync physical 3D Battle Troops, Aircraft, Dragons, AA Turrets & Ground Bastions right onto the 3D Snow Stage!
+  treeScene.updateBattleGarrison(targetParticipant?.battle || null);
+
+  if (!panel) return;
   if (!targetParticipant) {
     panel.hidden = true;
     return;
@@ -1427,48 +1488,89 @@ function renderTreeGarrisonPanel() {
   const might = computeParticipantMight({ army, defenses });
   const isOwn = !visitor;
   const hpTone = hp > 60 ? 'is-high' : hp > 30 ? 'is-mid' : 'is-low';
+  const hasAnyDefenseOrArmy =
+    defenses.anti_air + defenses.ground_defense + army.siege_troops + army.poop_elves + army.medieval_planes + army.fire_dragons > 0;
 
   panel.hidden = false;
   panel.innerHTML = `
     <div class="tree-garrison__head">
-      <span class="tree-garrison__title">${isOwn ? '⚔️ Mi Ejército y Autodefensa' : `🏰 Guarnición de ${targetParticipant.name}`}</span>
-      <span class="tree-garrison__might" title="Poder Militar del territorio">⚡ ${might.toLocaleString('es-VE')}</span>
+      <div class="tree-garrison__crest">
+        <span class="tree-garrison__shield" aria-hidden="true">🛡️</span>
+        <div>
+          <span class="tree-garrison__eyebrow">${isOwn ? 'FORTALEZA EN VIVO 3D' : `TERRITORIO · ${targetParticipant.name.toUpperCase()}`}</span>
+          <span class="tree-garrison__title">${isOwn ? 'Ejército y Autodefensa' : 'Defensas y Guarnición'}</span>
+        </div>
+      </div>
+      <span class="tree-garrison__might" title="Poder Militar Total">⚡ ${might.toLocaleString('es-VE')}</span>
     </div>
+
     <div class="tree-garrison__hp">
       <div class="tree-garrison__hp-row">
-        <span>🛡️ Muralla del Árbol</span>
+        <span>🏰 Muralla del Árbol</span>
         <strong>${hp}% HP</strong>
       </div>
       <div class="tree-garrison__hp-track">
         <div class="tree-garrison__hp-fill ${hpTone}" style="width:${hp}%"></div>
       </div>
     </div>
+
     <div class="tree-garrison__section">
-      <span class="tree-garrison__label">🛡️ Autodefensa</span>
-      <div class="tree-garrison__chips">
-        <span class="garrison-chip garrison-chip--def" title="Defensas Antiaéreas contra aviones y dragones">🎯 <strong>${defenses.anti_air}</strong> Antiaéreas</span>
-        <span class="garrison-chip garrison-chip--def" title="Defensas Terrestres contra tropas de asedio y lanzapopó">🏰 <strong>${defenses.ground_defense}</strong> Def. Tierra</span>
+      <span class="tree-garrison__label">🛡️ Torres de Autodefensa 3D</span>
+      <div class="garrison-grid garrison-grid--2">
+        <div class="garrison-tile garrison-tile--def" title="Disparan automáticamente en 3D contra aviones y dragones">
+          <span class="garrison-tile__icon">🎯</span>
+          <div class="garrison-tile__meta">
+            <strong>${defenses.anti_air}</strong>
+            <span>Antiaéreas</span>
+          </div>
+        </div>
+        <div class="garrison-tile garrison-tile--def" title="Cañones 3D contra tropas de asedio y lanzapopó">
+          <span class="garrison-tile__icon">🏰</span>
+          <div class="garrison-tile__meta">
+            <strong>${defenses.ground_defense}</strong>
+            <span>Def. Tierra</span>
+          </div>
+        </div>
       </div>
     </div>
+
     <div class="tree-garrison__section">
-      <span class="tree-garrison__label">⚔️ Tropas de Batalla</span>
-      <div class="tree-garrison__chips">
-        <span class="garrison-chip" title="Tropas de Asedio">⚔️ <strong>${army.siege_troops}</strong> Asedio</span>
-        <span class="garrison-chip" title="Duendes Lanzapopó">💩 <strong>${army.poop_elves}</strong> Popó</span>
-        <span class="garrison-chip" title="Aviones Medievales Lanzacohetes">✈️ <strong>${army.medieval_planes}</strong> Aviones</span>
-        <span class="garrison-chip" title="Dragones Lanzallamas">🐉 <strong>${army.fire_dragons}</strong> Dragones</span>
+      <span class="tree-garrison__label">⚔️ Tropas Animadas 3D</span>
+      <div class="garrison-grid garrison-grid--4">
+        <div class="garrison-tile" title="Caballeros de Asedio patrullando">
+          <span class="garrison-tile__icon">⚔️</span>
+          <strong>${army.siege_troops}</strong>
+          <span>Asedio</span>
+        </div>
+        <div class="garrison-tile" title="Duendes Lanzapopó">
+          <span class="garrison-tile__icon">💩</span>
+          <strong>${army.poop_elves}</strong>
+          <span>Popó</span>
+        </div>
+        <div class="garrison-tile" title="Aviones Medievales sobrevolando">
+          <span class="garrison-tile__icon">✈️</span>
+          <strong>${army.medieval_planes}</strong>
+          <span>Aviones</span>
+        </div>
+        <div class="garrison-tile" title="Dragones Lanzallamas en el cielo">
+          <span class="garrison-tile__icon">🐉</span>
+          <strong>${army.fire_dragons}</strong>
+          <span>Dragones</span>
+        </div>
       </div>
     </div>
+
     <div class="tree-garrison__actions">
       ${
         isOwn
           ? `
             <button type="button" class="garrison-btn garrison-btn--primary" id="btn-panel-battle-map">🗺️ Mapa Reino</button>
-            <button type="button" class="garrison-btn" id="btn-panel-battle-armory">🛒 Reclutar</button>
+            <button type="button" class="garrison-btn" id="btn-panel-battle-armory">🛒 Armería</button>
+            ${hasAnyDefenseOrArmy ? `<button type="button" class="garrison-btn garrison-btn--test" id="btn-panel-test-defense" title="Dispara tus torretas 3D en vivo">🎯 Probar 3D</button>` : ''}
             ${hp < 100 ? `<button type="button" class="garrison-btn garrison-btn--repair" id="btn-panel-repair-wall">🛠️ Reparar 10 ❤️</button>` : ''}
           `
           : `
-            <button type="button" class="garrison-btn garrison-btn--primary" id="btn-panel-attack-target">⚔️ Asediar Territorio</button>
+            <button type="button" class="garrison-btn garrison-btn--primary" id="btn-panel-attack-target">⚔️ Asediar Castillo</button>
           `
       }
     </div>
@@ -1483,6 +1585,13 @@ function renderTreeGarrisonPanel() {
     sound.playSoftClick();
     closeDrawers(true);
     battleController?.open?.('armory');
+  });
+  panel.querySelector('#btn-panel-test-defense')?.addEventListener('click', () => {
+    sound.playElfDelivery();
+    treeScene.triggerLiveDefenseBattle({
+      deployed: { medieval_planes: 2, fire_dragons: 1, siege_troops: 6, poop_elves: 3 },
+    });
+    showDefenseAlertBanner({ defenderHpAfter: hp, attackerWon: false }, { isDrill: true });
   });
   panel.querySelector('#btn-panel-attack-target')?.addEventListener('click', () => {
     sound.playSoftClick();
@@ -3839,17 +3948,28 @@ CommunityStore.initLiveSync(
         : null;
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
 
-    // Live Christmas Battle animation & instant defender alert!
+    // Live Christmas Battle animation (both on the Kingdom Map AND live 3D turret interception on the 3D Tree!)
     if (meta?.reason === 'christmas_battle' && meta.battle) {
       battleController?.playLiveBattle?.(meta.battle);
-      if (currentUser?.id && meta.battle.defenderId === currentUser.id) {
+      const viewedParticipantId = visitingParticipantId || currentUser?.id || null;
+      const isViewingDefenderTree = Boolean(viewedParticipantId && meta.battle.defenderId === viewedParticipantId);
+      const isMyTreeUnderAttack = Boolean(currentUser?.id && meta.battle.defenderId === currentUser.id);
+
+      if (isViewingDefenderTree) {
+        // Fire 3D Anti-Air Turrets & Ground Bastions LIVE on the 3D Christmas Tree stage!
+        treeScene.triggerLiveDefenseBattle(meta.battle);
+      }
+
+      if (isMyTreeUnderAttack) {
         sound.playRattle();
+        showDefenseAlertBanner(meta.battle);
+        const destroyedText = formatDestroyedTroopsList(meta.battle.attackerLost);
         showToast(
           meta.battle.treeStripped
-            ? `💥🎄 ¡TU TERRITORIO LLEGÓ A 0% HP! ${meta.battle.attackerName} destruyó tu barra de vida: tu árbol perdió sus personalizaciones, pero tus regalos siguen intactos 🎁.`
-            : meta.battle.attackerWon
-              ? `⚔️🔥 ¡ALERTA CHRISTMAS BATTLE! ${meta.battle.attackerName} atacó tu territorio (-${meta.battle.hpDamage}% HP · queda ${meta.battle.defenderHpAfter}%). ¡Defiéndete en Battle!`
-              : `🛡️🎯 ¡DEFENSA EXITOSA! ${meta.battle.attackerName} atacó tu territorio pero tus defensas resistieron (+10 ❤️)!`,
+            ? `💥🎄 ¡TU MURALLA LLEGÓ A 0% HP! ${meta.battle.attackerName} derrumbó tus defensas: perdiste tus personalizaciones, ¡pero tus regalos siguen intactos 🎁!`
+            : destroyedText
+              ? `🛡️🎯 ¡Tu mecanismo de autodefensa destruyó las tropas de ${meta.battle.attackerName} (${destroyedText})! Muralla: ${meta.battle.defenderHpAfter}% HP.`
+              : `🛡️🔥 ¡Autodefensa activada ante ${meta.battle.attackerName}! Muralla: ${meta.battle.defenderHpAfter}% HP.`,
           8600
         );
       }
