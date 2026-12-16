@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="es" data-atmosphere="sunset_snow">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#8b7fa8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mi Árbol 3D" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="./icons/icon-192.png"
+    />
+    <title>Mi Árbol de Navidad · 3D</title>
+    <meta
+      name="description"
+      content="Deja un regalo 3D personalizado con fotos, música, GIFs y videos bajo tu Árbol de Navidad 3D, gana Corazones y decora los árboles del equipo."
+    />
+    <meta property="og:title" content="Mi Árbol de Navidad · 3D" />
+    <meta
+      property="og:description"
+      content="Árbol de Navidad 3D interactivo para Web, Android y iPhone con duendes animados, regalos multimedia y Corazones."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=Manrope:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Dynamic Living Warm Atmospheric Glow Layers -->
+    <div class="ambient-sky" aria-hidden="true">
+      <div class="ambient-orb ambient-orb--hearth"></div>
+      <div class="ambient-orb ambient-orb--amber"></div>
+      <div class="ambient-orb ambient-orb--rose"></div>
+    </div>
+
+    <!-- Full-viewport Hybrid Cinematic & 3D Interactive Stage -->
+    <main class="stage" aria-label="Escenario interactivo 3D de Mi Árbol de Navidad">
+      <!-- Photorealistic Cross-Fading 4-World Backdrop Layer with Smooth Parallax -->
+      <div id="world-backdrop" class="world-backdrop" aria-hidden="true">
+        <img src="./scenes/sunset_snow.jpg" alt="" class="world-scene is-active" data-world="sunset_snow" />
+        <img src="./scenes/velada.jpg" alt="" class="world-scene" data-world="velada" />
+        <img src="./scenes/nordic.jpg" alt="" class="world-scene" data-world="nordic" />
+        <img src="./scenes/aurora.jpg" alt="" class="world-scene" data-world="aurora" />
+      </div>
+      <div class="editorial-scrim" aria-hidden="true"></div>
+
+      <canvas id="tree-canvas" class="stage__canvas"></canvas>
+
+      <!-- Subtle interactive hint -->
+      <div id="drag-hint" class="drag-hint" aria-hidden="true">
+        <span class="drag-hint__icon">✦</span>
+        <span id="drag-hint-text">Toca cualquier regalo 3D · Cambia de mundo a la izquierda</span>
+      </div>
+
+      <!-- Top Navigation Bar -->
+      <header class="topbar">
+        <a href="#top" id="brand-link" class="wordmark" aria-label="Mi Árbol de Navidad">
+          <span class="wordmark__emblem" aria-hidden="true">✦</span>
+          <span class="wordmark__text">Mi Árbol de Navidad</span>
+        </a>
+
+        <div class="topbar__controls">
+          <button
+            type="button"
+            id="btn-hearts-shop"
+            class="pill-toggle pill-toggle--hearts"
+            aria-expanded="false"
+            title="Tus Corazones · Canjea decoraciones para otros árboles"
+          >
+            <span class="hearts-icon" aria-hidden="true">❤️</span>
+            <span id="hearts-balance-label" class="num">110</span>
+            <span class="hearts-word">Corazones</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-live-community"
+            class="pill-toggle pill-toggle--live"
+            aria-expanded="false"
+            title="Ver participantes en simultáneo y mensajes"
+          >
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="live-community-label">6 en vivo</span>
+            <span id="live-req-badge" class="live-badge" hidden>1</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-account"
+            class="pill-toggle"
+            title="Crear tu árbol o ingresar con tu correo"
+          >
+            <span aria-hidden="true">✦</span>
+            <span id="account-pill-label">Ingresar</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-owner-toggle"
+            class="pill-toggle"
+            aria-pressed="false"
+            title="Alternar Modo Anfitrión"
+          >
+            <span class="pill-toggle__dot" aria-hidden="true"></span>
+            <span id="owner-toggle-label">Modo Anfitrión</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-atmosphere"
+            class="icon-btn"
+            aria-label="Cambiar atmósfera cálida"
+            title="Cambiar atmósfera"
+          >
+            <svg id="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg id="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-snow"
+            class="icon-btn"
+            aria-pressed="true"
+            aria-label="Alternar nieve mágica"
+            title="Alternar nieve mágica"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="btn-sound"
+            class="icon-btn"
+            aria-pressed="false"
+            aria-label="Activar sonido mágico"
+            title="Activar sonido mágico"
+          >
+            <svg id="icon-sound-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+              <line x1="22" x2="16" y1="9" y2="15" />
+              <line x1="16" x2="22" y1="9" y2="15" />
+            </svg>
+            <svg id="icon-sound-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          </button>
+
+          <label class="lang-select-wrap" aria-label="Idioma">
+            <select id="lang-select" class="lang-select">
+              <option value="es">ES</option>
+              <option value="en">EN</option>
+              <option value="pt">PT</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            id="btn-help"
+            class="icon-btn"
+            aria-label="Cómo funciona"
+            title="Cómo funciona"
+          >
+            <span aria-hidden="true">?</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Banner when Visiting Another Participant's Tree (View-Only / Locked Gifts) -->
+      <div id="visiting-banner" class="visiting-banner" role="region" aria-label="Visitando otro árbol" hidden>
+        <span class="visiting-banner__lock" aria-hidden="true">🔒</span>
+        <span id="visiting-banner-text" class="visiting-banner__text">Viendo el árbol de Sofi · 5 regalos (solo lectura)</span>
+        <button type="button" id="btn-visiting-request" class="visiting-banner__btn visiting-banner__btn--accent">
+          Pedir regalo
+        </button>
+        <button type="button" id="btn-return-my-tree" class="visiting-banner__btn">
+          ← Mi árbol
+        </button>
+      </div>
+
+      <!-- Weightless Interactive Left Editorial Rail -->
+      <section id="tree-panel" class="editorial-rail" aria-label="Panel interactivo de El Arbolito de MKT">
+        <div class="editorial-rail__head">
+          <p id="tree-subtitle" class="editorial-rail__eyebrow">Equipo de Marketing · Edición 2026</p>
+          <h1 id="tree-title" class="editorial-rail__title">El Arbolito de MKT</h1>
+        </div>
+
+        <div class="editorial-rail__status">
+          <span id="gift-count" class="editorial-rail__count num">8 regalos bajo el árbol</span>
+          <span class="editorial-rail__sep" aria-hidden="true">·</span>
+          <span id="live-clock" class="editorial-rail__clock num">10d 00h</span>
+        </div>
+        <p id="unlock-countdown" class="editorial-rail__sub">Se abren el 25 de diciembre.</p>
+
+        <!-- Interactive Gift Explorer: hover orbits 3D tree to gift, click unwraps/wiggles -->
+        <div class="gift-explorer" aria-label="Explorar regalos bajo el árbol">
+          <div class="gift-explorer__head">
+            <span id="label-explore-gifts" class="gift-explorer__label">Explorar regalos</span>
+            <div class="magic-actions">
+              <button type="button" id="btn-summon-elf" class="magic-trigger" title="Llamar a un duende navideño">
+                <span aria-hidden="true">🎅</span>
+                <span>Duende</span>
+              </button>
+              <button type="button" id="btn-magic-sparkle" class="magic-trigger" title="Lanzar destello mágico">
+                <span aria-hidden="true">✦</span>
+                <span id="label-magic-btn">Magia</span>
+              </button>
+            </div>
+          </div>
+          <div id="gift-pills" class="gift-pills"></div>
+        </div>
+
+        <!-- Quick Mood Swatches + Actions -->
+        <div class="editorial-rail__footer">
+          <div class="mood-bar" role="radiogroup" aria-label="Cambiar mundo 3D">
+            <button type="button" class="mood-dot" data-mood="sunset_snow" title="Atardecer nevado" aria-label="Atardecer nevado"></button>
+            <button type="button" class="mood-dot" data-mood="velada" title="Velada dorada" aria-label="Velada dorada"></button>
+            <button type="button" class="mood-dot" data-mood="nordic" title="Bosque nórdico" aria-label="Bosque nórdico"></button>
+            <button type="button" class="mood-dot" data-mood="aurora" title="Aurora boreal" aria-label="Aurora boreal"></button>
+            <span id="mood-caption" class="mood-bar__label">Atardecer nevado</span>
+          </div>
+
+          <button type="button" id="btn-leave-gift" class="btn btn--primary btn--rail">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="8" width="18" height="4" rx="1" />
+              <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+              <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+            </svg>
+            <span id="label-leave-gift">Dejar un regalo</span>
+          </button>
+
+          <div class="editorial-rail__links">
+            <button type="button" id="btn-customize-tree" class="text-link">
+              <span aria-hidden="true">✦</span>
+              <span id="label-customize-tree">Decorar árbol</span>
+            </button>
+            <span class="editorial-rail__sep" aria-hidden="true">·</span>
+            <button type="button" id="btn-share-tree" class="text-link">
+              <span id="label-share-tree">Compartir</span>
+            </button>
+            <span class="editorial-rail__sep" aria-hidden="true">·</span>
+            <button type="button" id="btn-install-app" class="text-link">
+              <span aria-hidden="true">📲</span>
+              <span>App Móvil</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Floating Toast Notification -->
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </main>
+
+    <!-- RIGHT DRAWER 1: Leave a Gift (2-step with Live 3D Preview) -->
+    <aside id="gift-drawer" class="drawer" aria-labelledby="gift-drawer-title" aria-hidden="true">
+      <div class="drawer__header">
+        <div>
+          <p id="gift-drawer-eyebrow" class="drawer__eyebrow">Paso 1 de 2</p>
+          <h2 id="gift-drawer-title" class="drawer__title">Envuelve tu regalo</h2>
+          <p id="gift-drawer-sub" class="drawer__sub">Elige cómo lucirá tu caja bajo el árbol.</p>
+        </div>
+        <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar panel">
+          ✕
+        </button>
+      </div>
+
+      <!-- Step 1: Customize 3D Box -->
+      <div id="gift-step-1" class="drawer__body">
+        <fieldset class="option-group">
+          <legend id="legend-size" class="option-group__label">Tamaño del regalo · Corazones</legend>
+          <div id="size-grid" class="card-grid card-grid--2" role="radiogroup">
+            <button type="button" class="option-card size-card" role="radio" data-gift-size="small" aria-checked="true">
+              <span class="option-card__title">Regalo Pequeño</span>
+              <span class="size-card__hearts">❤️ +10 Corazones</span>
+            </button>
+            <button type="button" class="option-card size-card" role="radio" data-gift-size="large" aria-checked="false">
+              <span class="option-card__title">Regalo Grande</span>
+              <span class="size-card__hearts">❤️ +20 Corazones</span>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-shape" class="option-group__label">Forma de la caja</legend>
+          <div id="shape-grid" class="card-grid card-grid--4" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-material" class="option-group__label">Acabado del papel</legend>
+          <div id="material-grid" class="card-grid card-grid--3" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-color" class="option-group__label">Color del papel</legend>
+          <div id="color-swatches" class="swatch-grid" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-ribbon" class="option-group__label">Cinta y lazo</legend>
+          <div id="ribbon-swatches" class="swatch-grid" role="radiogroup"></div>
+        </fieldset>
+      </div>
+
+      <!-- Step 2: Message Form -->
+      <form id="gift-step-2" class="drawer__body drawer__body--step2" novalidate hidden>
+        <div class="field">
+          <label for="gift-sender" id="label-sender" class="field__label">Tu nombre o área</label>
+          <span id="sender-hint" class="field__hint sr-only">Para que sepan quién lo dejó (ej. Ana · Diseño)</span>
+          <input
+            type="text"
+            id="gift-sender"
+            name="sender"
+            maxlength="40"
+            required
+            minlength="2"
+            autocomplete="given-name"
+            placeholder="Ej. Ana · Diseño"
+            aria-describedby="sender-hint"
+            data-error="sender-error"
+          />
+          <div id="sender-error" class="error-msg">
+            <span role="img" aria-label="Error">⚠</span> Por favor escribe tu nombre o firma.
+          </div>
+        </div>
+
+        <fieldset class="option-group">
+          <legend id="legend-category" class="option-group__label">Etiqueta del mensaje</legend>
+          <div id="category-grid" class="chip-grid" role="radiogroup"></div>
+        </fieldset>
+
+        <div class="field">
+          <div class="field__label-row">
+            <label for="gift-message" id="label-message" class="field__label">Tu mensaje secreto</label>
+            <span id="char-counter" class="char-counter num">0/400</span>
+          </div>
+          <span id="message-hint" class="field__hint sr-only">Se mantendrá guardado hasta la fecha de apertura.</span>
+          <textarea
+            id="gift-message"
+            name="message"
+            rows="3"
+            maxlength="400"
+            minlength="4"
+            required
+            placeholder="Escribe un agradecimiento, recuerdo o deseo especial para el equipo..."
+            aria-describedby="message-hint"
+            data-error="message-error"
+          ></textarea>
+          <div id="message-error" class="error-msg">
+            <span role="img" aria-label="Error">⚠</span> Escribe un mensaje de al menos 4 caracteres.
+          </div>
+        </div>
+
+        <!-- Rich Multimedia Attachments: Photo, GIF, Video, Music -->
+        <fieldset class="option-group media-composer">
+          <legend id="legend-media" class="option-group__label">Adjuntar recuerdos · opcional</legend>
+          <div class="media-tabs" role="tablist" aria-label="Tipo de adjunto">
+            <button type="button" class="media-tab" role="tab" data-media-tab="photo" aria-selected="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/></svg>
+              <span>Foto</span>
+            </button>
+            <button type="button" class="media-tab" role="tab" data-media-tab="gif" aria-selected="false">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/></svg>
+              <span>GIF</span>
+            </button>
+            <button type="button" class="media-tab" role="tab" data-media-tab="video" aria-selected="false">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2.5"/><path d="m17 10 4-2.5v9L17 14"/></svg>
+              <span>Video</span>
+            </button>
+            <button type="button" class="media-tab" role="tab" data-media-tab="music" aria-selected="false">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              <span>Música</span>
+            </button>
+          </div>
+
+          <div class="media-panel" id="media-panel-body">
+            <label class="media-upload-btn" id="media-upload-label">
+              <input type="file" id="media-file-input" accept="image/*" hidden />
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg>
+              <span id="media-upload-text">Subir foto desde tu dispositivo</span>
+            </label>
+
+            <div class="media-url-row">
+              <input
+                type="url"
+                id="media-url-input"
+                class="media-url-input"
+                placeholder="O pega un enlace (URL)..."
+              />
+              <button type="button" id="btn-add-media-url" class="media-url-add">Añadir</button>
+            </div>
+
+            <div id="media-presets" class="media-presets" hidden></div>
+          </div>
+
+          <div id="draft-media-list" class="draft-media-list" hidden></div>
+        </fieldset>
+      </form>
+
+      <div class="drawer__footer">
+        <div id="gift-footer-step1" class="drawer__footer-row">
+          <button type="button" id="btn-gift-next" class="btn btn--primary btn--full">
+            Siguiente: tu mensaje →
+          </button>
+        </div>
+        <div id="gift-footer-step2" class="drawer__footer-row" hidden>
+          <button type="button" id="btn-gift-back" class="btn btn--ghost">← Cambiar caja</button>
+          <button type="button" id="btn-gift-submit" class="btn btn--primary btn--grow">
+            Dejar bajo el árbol ✨
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT DRAWER 2: Customize Tree Appearance & Unlock Settings -->
+    <aside id="tree-drawer" class="drawer" aria-labelledby="tree-drawer-title" aria-hidden="true">
+      <div class="drawer__header">
+        <div>
+          <p class="drawer__eyebrow">Estudio 3D</p>
+          <h2 id="tree-drawer-title" class="drawer__title">Personaliza el Arbolito</h2>
+          <p id="tree-drawer-sub" class="drawer__sub">Los cambios se reflejan en vivo en el escenario 3D.</p>
+        </div>
+        <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar panel">
+          ✕
+        </button>
+      </div>
+
+      <div class="drawer__body">
+        <div class="field">
+          <label for="input-tree-name" id="label-tree-name" class="field__label">Nombre del arbolito</label>
+          <input type="text" id="input-tree-name" maxlength="42" value="El Arbolito de MKT" />
+        </div>
+
+        <fieldset class="option-group">
+          <legend id="legend-atmosphere" class="option-group__label">Atmósfera</legend>
+          <div id="atmosphere-grid" class="card-grid card-grid--2" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-glaze" class="option-group__label">Color de nieve / follaje</legend>
+          <div id="glaze-swatches" class="swatch-grid" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-topper" class="option-group__label">Estrella o corona</legend>
+          <div id="topper-grid" class="card-grid card-grid--5" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-lights" class="option-group__label">Luces navideñas</legend>
+          <div id="lights-grid" class="card-grid card-grid--2" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-baubles" class="option-group__label">Esferas y adornos</legend>
+          <div id="baubles-grid" class="card-grid card-grid--2" role="radiogroup"></div>
+        </fieldset>
+
+        <div class="field">
+          <label for="input-unlock-date" id="label-unlock-date" class="field__label">Fecha de apertura</label>
+          <input type="date" id="input-unlock-date" value="2026-12-25" />
+        </div>
+
+        <label class="switch-row">
+          <input type="checkbox" id="toggle-preview-unlock" />
+          <span id="label-preview-unlock">Permitir abrir regalos ahora (Demo)</span>
+        </label>
+      </div>
+
+      <div class="drawer__footer">
+        <div class="drawer__footer-row">
+          <button type="button" id="btn-tree-save" class="btn btn--primary btn--full">
+            Guardar estilo ✨
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT DRAWER 3: Simultaneous Participants, Tree Explorer & Gift Swap Messages -->
+    <aside id="community-drawer" class="drawer" aria-labelledby="community-drawer-title" aria-hidden="true">
+      <div class="drawer__header">
+        <div>
+          <p class="drawer__eyebrow">En simultáneo · Comunidad MKT</p>
+          <h2 id="community-drawer-title" class="drawer__title">Participando ahora</h2>
+          <p id="community-drawer-sub" class="drawer__sub">Visita cada árbol, mira cuántos regalos tiene y envía solicitudes.</p>
+        </div>
+        <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar panel">
+          ✕
+        </button>
+      </div>
+
+      <div class="community-tabs-wrap">
+        <div class="community-tabs" role="tablist" aria-label="Secciones de comunidad">
+          <button type="button" class="community-tab" role="tab" data-community-tab="live" aria-selected="true">
+            <span class="live-dot live-dot--sm" aria-hidden="true"></span>
+            <span id="tab-live-label">En vivo (6)</span>
+          </button>
+          <button type="button" class="community-tab" role="tab" data-community-tab="requests" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span id="tab-requests-label">Mensajes (1)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Simultaneous Participants List -->
+      <div id="community-panel-live" class="drawer__body community-body">
+        <div id="participants-list" class="participants-list"></div>
+      </div>
+
+      <!-- Tab 2: Request a Gift from Another Participant & Inbox -->
+      <div id="community-panel-requests" class="drawer__body community-body" hidden>
+        <form id="swap-request-form" class="swap-form" novalidate>
+          <p class="option-group__label">Pedir un regalo a otro participante</p>
+
+          <div class="swap-form__grid">
+            <label class="swap-select-wrap">
+              <span class="swap-mini-label">Participante</span>
+              <select id="swap-participant-select" class="glass-select"></select>
+            </label>
+
+            <label class="swap-select-wrap">
+              <span class="swap-mini-label">Regalo que le pides</span>
+              <select id="swap-gift-select" class="glass-select"></select>
+            </label>
+          </div>
+
+          <textarea
+            id="swap-message-input"
+            rows="2"
+            maxlength="220"
+            required
+            placeholder="Ej. ¡Hola! ¿Me regalarías o cambiarías el paquete que te dejó Valeria? ✨"
+          ></textarea>
+
+          <button type="submit" class="btn btn--primary btn--sm btn--full">
+            Enviar mensaje de solicitud 💌
+          </button>
+        </form>
+
+        <div class="requests-section">
+          <p class="option-group__label">Buzón de solicitudes</p>
+          <div id="requests-list" class="requests-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT DRAWER 4: Boutique de Corazones (Canje de Decoraciones para Otros Árboles) -->
+    <aside id="shop-drawer" class="drawer" aria-labelledby="shop-drawer-title" aria-hidden="true">
+      <div class="drawer__header">
+        <div>
+          <p class="drawer__eyebrow">Boutique Navideña · Moneda Virtual</p>
+          <h2 id="shop-drawer-title" class="drawer__title">Canjear Corazones</h2>
+          <p id="shop-drawer-sub" class="drawer__sub">Regala bambalinas, luces, estrellas y magia para los árboles de los demás.</p>
+        </div>
+        <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar tienda">
+          ✕
+        </button>
+      </div>
+
+      <div class="shop-summary">
+        <div class="shop-balance-pill">
+          <span aria-hidden="true">❤️</span>
+          <strong id="shop-balance-value" class="num">110</strong>
+          <span>Corazones disponibles</span>
+        </div>
+        <span class="shop-rates">Pequeño = 10 ❤️ · Grande = 20 ❤️</span>
+      </div>
+
+      <div class="drawer__body shop-body">
+        <label class="swap-select-wrap">
+          <span class="option-group__label" style="margin-bottom:4px">¿Para qué árbol quieres comprar decoración?</span>
+          <select id="shop-target-select" class="glass-select"></select>
+        </label>
+
+        <div id="shop-categories" class="shop-cats" role="tablist" aria-label="Categorías de decoración"></div>
+
+        <div id="shop-items-grid" class="shop-grid"></div>
+
+        <div class="requests-section">
+          <p class="option-group__label">Historial de Corazones</p>
+          <div id="shop-history-list" class="shop-history"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MODAL 0: Simple Registration & Login (Solo Nombre, Correo y Clave) -->
+    <dialog id="auth-dialog" class="modal modal--auth" closedby="any" aria-labelledby="auth-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar">✕</button>
+        <p class="drawer__eyebrow">Mi Árbol de Navidad · Acceso</p>
+        <h2 id="auth-title" class="modal__title">Crea o ingresa a tu árbol</h2>
+        <p id="auth-desc" class="modal__desc">
+          Solo necesitas tu nombre, correo y clave. Tus amigos verán tu árbol como <em>El Arbolito de Navidad de tu nombre</em>.
+        </p>
+
+        <div class="community-tabs auth-tabs" role="tablist" aria-label="Acceso a cuenta">
+          <button type="button" class="community-tab" role="tab" data-auth-tab="register" aria-selected="true">
+            Crear mi árbol
+          </button>
+          <button type="button" class="community-tab" role="tab" data-auth-tab="login" aria-selected="false">
+            Ya tengo cuenta
+          </button>
+        </div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="field" id="auth-name-field">
+            <label for="auth-name" class="field__label">Tu nombre</label>
+            <input type="text" id="auth-name" maxlength="32" autocomplete="name" placeholder="Ej. Isaac" />
+          </div>
+
+          <div class="field">
+            <label for="auth-email" class="field__label">Correo electrónico</label>
+            <input type="email" id="auth-email" maxlength="80" required autocomplete="email" placeholder="ej. isaac@correo.com" />
+          </div>
+
+          <div class="field">
+            <label for="auth-password" class="field__label">Clave</label>
+            <input type="password" id="auth-password" minlength="4" maxlength="64" required autocomplete="current-password" placeholder="Mínimo 4 caracteres" />
+          </div>
+
+          <p id="auth-error" class="auth-error" hidden></p>
+
+          <button type="submit" id="btn-auth-submit" class="btn btn--primary btn--full">
+            Entrar a Mi Árbol de Navidad ✨
+          </button>
+
+          <button type="button" id="btn-auth-logout" class="btn btn--ghost btn--full" hidden>
+            Cerrar sesión actual
+          </button>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- MODAL 1: Unwrap Gift Greeting Card -->
+    <dialog id="unwrap-dialog" class="modal modal--card" closedby="any" aria-labelledby="unwrap-sender">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar tarjeta">✕</button>
+        <div class="greeting-card">
+          <div class="greeting-card__badge" id="unwrap-category">✨ Agradecimiento</div>
+          <p class="greeting-card__eyebrow" id="unwrap-from-label">Un regalo de</p>
+          <h2 class="greeting-card__sender" id="unwrap-sender">Sofi · Diseño</h2>
+          <hr class="greeting-card__rule" />
+          <blockquote class="greeting-card__message" id="unwrap-message"></blockquote>
+          <div id="unwrap-media" class="unwrap-media" hidden></div>
+          <p class="greeting-card__meta" id="unwrap-meta"></p>
+
+          <div class="greeting-card__reactions">
+            <span id="unwrap-react-label" class="greeting-card__react-label">Reaccionar a este mensaje</span>
+            <div id="reaction-bar" class="reaction-bar"></div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- MODAL 2: Share Tree & Host Access Code -->
+    <dialog id="share-dialog" class="modal" closedby="any" aria-labelledby="share-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar">✕</button>
+        <h2 id="share-title" class="modal__title">Comparte El Arbolito de MKT</h2>
+        <p id="share-desc" class="modal__desc">
+          Envía este enlace a todo el equipo para que cada persona deje su caja personalizada y su mensaje secreto.
+        </p>
+
+        <div class="copy-box">
+          <code id="share-url-display" class="copy-box__code"></code>
+          <button type="button" id="btn-copy-link" class="btn btn--primary btn--sm">Copiar enlace</button>
+        </div>
+
+        <div class="code-card">
+          <div>
+            <span id="access-code-label" class="code-card__label">Código de anfitrión</span>
+            <strong id="access-code-value" class="code-card__value num">MKT2-2026</strong>
+          </div>
+          <button type="button" id="btn-copy-code" class="btn btn--ghost btn--sm">Copiar</button>
+        </div>
+
+        <p class="modal__footnote">
+          Nota: Actualmente los regalos se guardan en este navegador. En el siguiente paso podemos conectar Firebase o una base de datos en tiempo real para compartirlo con todo el equipo.
+        </p>
+      </div>
+    </dialog>
+
+    <!-- MODAL 3: Help / How it Works -->
+    <dialog id="help-dialog" class="modal" closedby="any" aria-labelledby="help-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar ayuda">✕</button>
+        <h2 id="help-title" class="modal__title">Cómo funciona El Arbolito de MKT</h2>
+        <p class="modal__desc">
+          Un ritual interactivo en 3D para que el equipo de Marketing cierre el año dejando mensajes secretos, logros y buenos deseos.
+        </p>
+
+        <div class="faq-list">
+          <details name="mkt-faq" open>
+            <summary>¿Cómo dejo un regalo bajo el árbol?</summary>
+            <p>Pulsa <strong>Dejar un regalo</strong>, elige la forma de la caja, el papel (mate, brillante, metálico, holográfico, lunares o rayas), el color y el lazo. Verás tu regalo flotando en 3D en vivo antes de escribir tu mensaje.</p>
+          </details>
+          <details name="mkt-faq">
+            <summary>¿Cuándo se pueden abrir los regalos?</summary>
+            <p>Por defecto se desbloquean el <strong>25 de diciembre</strong> (o en la fecha del brindis que elijas en <em>Decorar árbol</em>). Para probar la animación de apertura hoy mismo, activa el botón <strong>Modo Anfitrión</strong> arriba a la derecha y haz clic sobre cualquier caja 3D.</p>
+          </details>
+          <details name="mkt-faq">
+            <summary>¿Qué puedo personalizar en el arbolito?</summary>
+            <p>Abre <strong>Decorar árbol</strong> para cambiar el esmalte cerámico, la estrella superior, el modo de luces (cálidas, festivas o aurora boreal), las esferas y alternar entre atmósfera de <em>Noche mágica</em> y <em>Estudio nórdico</em>.</p>
+          </details>
+          <details name="mkt-faq">
+            <summary>¿Qué podemos integrar a continuación?</summary>
+            <p>La arquitectura ya está lista para conectar base de datos en tiempo real (Firebase / Supabase), enlaces únicos por equipo, filtros de moderación y reacciones sincronizadas.</p>
+          </details>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

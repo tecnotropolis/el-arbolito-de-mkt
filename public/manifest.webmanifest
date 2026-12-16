@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "Mi Árbol de Navidad · 3D",
+  "short_name": "Mi Árbol 3D",
+  "description": "Árbol de Navidad 3D interactivo con duendes animados, regalos multimedia, Corazones y sincronización en Google Drive.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#5d628d",
+  "theme_color": "#8b7fa8",
+  "lang": "es",
+  "categories": ["entertainment", "social", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

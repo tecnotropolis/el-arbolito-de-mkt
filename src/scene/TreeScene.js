@@ -1,0 +1,1576 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildTreeAssembly } from './treeBuilder.js';
+import { buildGiftMesh, computeGiftPlacement } from './giftBuilder.js';
+import { buildArticulatedElf, ELF_ROSTER } from './elfBuilder.js';
+import { createGlowTexture, createSnowflakeTexture } from './textures.js';
+
+let cachedContactShadowTex = null;
+function createSoftContactShadowTexture() {
+  if (cachedContactShadowTex) return cachedContactShadowTex;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, 'rgba(22, 16, 36, 0.48)');
+  grad.addColorStop(0.55, 'rgba(22, 16, 36, 0.18)');
+  grad.addColorStop(1, 'rgba(22, 16, 36, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  cachedContactShadowTex = new THREE.CanvasTexture(canvas);
+  return cachedContactShadowTex;
+}
+
+export class TreeScene {
+  constructor(canvas, { onGiftClick, onTreeInteract, onElfClick, onFirstDrag, backdropEl } = {}) {
+    this.canvas = canvas;
+    this.backdropEl = backdropEl || null;
+    this.onGiftClick = onGiftClick || (() => {});
+    this.onTreeInteract = onTreeInteract || (() => {});
+    this.onElfClick = onElfClick || (() => {});
+    this.onFirstDrag = onFirstDrag || (() => {});
+
+    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.isPaused = false;
+    this.hasDragged = false;
+    this.drawerOpen = false;
+    this.previewActive = false;
+    this.currentAtmosphere = 'sunset_snow';
+
+    this.treeAssembly = null;
+    this.giftsGroup = new THREE.Group();
+    this.elvesGroup = new THREE.Group();
+    this.giftMeshes = new Map();
+    this.giftAnimations = new Map();
+    this.hoveredGiftId = null;
+    this.externalHighlightId = null;
+    this.targetOrbitAngle = null;
+
+    this.previewGroup = new THREE.Group();
+    this.previewGiftMesh = null;
+
+    this.burstParticles = [];
+    this.snowWakeParticles = [];
+    this.treeRipples = [];
+    this.livingElves = [];
+    this.elfCounter = 0;
+    this.magicWaveAge = 0;
+    this.lastAzimuth = null;
+    this.spinEnergy = 0;
+    this.snowWakeCooldown = 0;
+    this.clock = new THREE.Clock();
+
+    this.pointer = new THREE.Vector2(-99, -99);
+    this.pointerDownPos = { x: 0, y: 0 };
+    this.raycaster = new THREE.Raycaster();
+
+    this.initRenderer();
+    this.initSceneAndLights();
+    this.initLivingElves();
+    this.initAtmosphereParticles();
+    this.initControls();
+    this.bindEvents();
+    this.animate();
+  }
+
+  initRenderer() {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    const gl = this.renderer.getContext();
+    const dbg = gl?.getExtension('WEBGL_debug_renderer_info');
+    const gpuStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    const isSoftGL = /SwiftShader|llvmpipe|Software/i.test(gpuStr);
+    this.isSoftGL = isSoftGL;
+    this.lastRenderAt = 0;
+    this.lastRenderMs = 0;
+    this.renderer.setPixelRatio(isSoftGL ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.shadowMap.enabled = false; // soft radial contact shadows keep 60fps & zero artifacts!
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+  }
+
+  initSceneAndLights() {
+    this.scene = new THREE.Scene();
+
+    // Studio PBR environment reflections so crystal pedestal, gold star charms & woven ribbons gleam
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = this.envTex;
+    this.scene.environmentIntensity = 0.82;
+    pmrem.dispose();
+
+    this.camera = new THREE.PerspectiveCamera(
+      38,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      60
+    );
+    this.camera.position.set(0.55, 2.75, 9.2);
+
+    this.hemiLight = new THREE.HemisphereLight(0xfae2f4, 0xcab6d6, 1.08);
+    this.scene.add(this.hemiLight);
+
+    this.keyLight = new THREE.DirectionalLight(0xffe8d2, 2.15);
+    this.keyLight.position.set(4.5, 7.2, 5.4);
+    this.scene.add(this.keyLight);
+
+    this.rimLight = new THREE.DirectionalLight(0xffb8cc, 1.25);
+    this.rimLight.position.set(-4.6, 4.2, -4.0);
+    this.scene.add(this.rimLight);
+
+    // Warm golden candlelight shining from inside the snow-flocked tree & crown
+    this.crownLight = new THREE.PointLight(0xffd788, 2.6, 8, 1.5);
+    this.crownLight.position.set(0, 3.8, 0.25);
+    this.scene.add(this.crownLight);
+
+    this.warmCoreLight = new THREE.PointLight(0xffbe64, 2.8, 6.2, 1.6);
+    this.warmCoreLight.position.set(0, 1.75, 0.5);
+    this.scene.add(this.warmCoreLight);
+
+    this.stageGroup = new THREE.Group();
+    this.scene.add(this.stageGroup);
+    this.stageGroup.add(this.giftsGroup);
+    this.stageGroup.add(this.elvesGroup);
+
+    // Live floating 3D gift preview (shown only while customizing a new gift in "Dejar un regalo")
+    this.previewGroup.visible = false;
+    this.scene.add(this.previewGroup);
+
+    const previewHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: createGlowTexture(),
+        color: 0xffe4a8,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    previewHalo.scale.set(1.8, 1.8, 1);
+    previewHalo.position.set(0, 0.22, -0.15);
+    this.previewGroup.add(previewHalo);
+  }
+
+  initAtmosphereParticles() {
+    // 1. Soft 3D Multi-Depth Bokeh Snowfall
+    const snowCount = 200;
+    const snowPos = new Float32Array(snowCount * 3);
+    this.snowSpeeds = new Float32Array(snowCount);
+    this.snowPhases = new Float32Array(snowCount);
+
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 14;
+      snowPos[i * 3 + 1] = Math.random() * 8 - 0.5;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 12;
+      this.snowSpeeds[i] = 0.22 + Math.random() * 0.42;
+      this.snowPhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const snowGeom = new THREE.BufferGeometry();
+    snowGeom.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+
+    this.snowMat = new THREE.PointsMaterial({
+      map: createSnowflakeTexture(),
+      color: 0xffffff,
+      size: 0.13,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.snowPoints = new THREE.Points(snowGeom, this.snowMat);
+    this.scene.add(this.snowPoints);
+
+    // 2. Floating Golden Fireflies / Stardust gently orbiting around the tree
+    const fireflyCount = 42;
+    const ffPos = new Float32Array(fireflyCount * 3);
+    this.fireflyMeta = [];
+
+    for (let i = 0; i < fireflyCount; i++) {
+      const r = 1.5 + Math.random() * 2.2;
+      const angle = Math.random() * Math.PI * 2;
+      const y = 0.25 + Math.random() * 3.8;
+      ffPos[i * 3] = Math.cos(angle) * r;
+      ffPos[i * 3 + 1] = y;
+      ffPos[i * 3 + 2] = Math.sin(angle) * r;
+      this.fireflyMeta.push({
+        angle,
+        radius: r,
+        baseY: y,
+        speed: 0.14 + Math.random() * 0.22,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    const ffGeom = new THREE.BufferGeometry();
+    ffGeom.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      map: createGlowTexture(),
+      color: 0xffe49e,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fireflyPoints = new THREE.Points(ffGeom, this.fireflyMat);
+    this.scene.add(this.fireflyPoints);
+  }
+
+  initControls() {
+    this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 5.6;
+    this.controls.maxDistance = 14.5;
+    this.controls.minPolarAngle = Math.PI * 0.16;
+    this.controls.maxPolarAngle = Math.PI * 0.48;
+    this.controls.target.set(-0.68, 1.88, 0);
+    this.controls.autoRotate = !this.reducedMotion;
+    this.controls.autoRotateSpeed = 0.45;
+
+    this.controls.addEventListener('start', () => {
+      if (!this.hasDragged) {
+        this.hasDragged = true;
+        this.onFirstDrag();
+      }
+      this.targetOrbitAngle = null;
+      this.controls.autoRotate = false;
+      clearTimeout(this.resumeRotateTimer);
+    });
+
+    this.controls.addEventListener('end', () => {
+      if (this.reducedMotion) return;
+      clearTimeout(this.resumeRotateTimer);
+      this.resumeRotateTimer = setTimeout(() => {
+        if (!this.previewActive) {
+          this.controls.autoRotate = true;
+        }
+      }, 4800);
+    });
+
+    this.desiredTarget = new THREE.Vector3(-0.68, 1.88, 0);
+    this.desiredDistance = 9.4;
+  }
+
+  bindEvents() {
+    this.onResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h, false);
+      this.updateCameraFraming(true);
+    };
+    window.addEventListener('resize', this.onResize);
+
+    this.onVisibility = () => {
+      this.isPaused = document.hidden;
+      if (!this.isPaused) this.clock.getDelta();
+    };
+    document.addEventListener('visibilitychange', this.onVisibility);
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.checkHover();
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    this.canvas.addEventListener('click', (e) => {
+      const dx = e.clientX - this.pointerDownPos.x;
+      const dy = e.clientY - this.pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 8) return;
+      if (this.previewActive) return;
+
+      const rect = this.canvas.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      const hitElfId = this.raycastElf();
+      if (hitElfId) {
+        this.interactWithElf(hitElfId);
+        return;
+      }
+
+      const hitId = this.raycastGift();
+      if (hitId) {
+        this.onGiftClick(hitId);
+        return;
+      }
+
+      const treeHit = this.raycastTree();
+      if (treeHit) {
+        if (treeHit.part === 'topper') {
+          this.triggerMagicWave();
+          this.spawnSparkleBurst(new THREE.Vector3(0, 4.1, 0), 64, 0xffe89e);
+          this.onTreeInteract('topper', 1.0);
+        } else {
+          const normY = THREE.MathUtils.clamp((treeHit.point.y - 0.6) / 3.3, 0, 1);
+          this.triggerBranchRipple(treeHit.point);
+          this.onTreeInteract('branch', normY);
+        }
+      }
+    });
+  }
+
+  raycastElf() {
+    if (this.elvesGroup.children.length === 0) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.elvesGroup.children, true);
+    for (const hit of hits) {
+      if (hit.object.userData?.elfId) {
+        return hit.object.userData.elfId;
+      }
+    }
+    return null;
+  }
+
+  raycastGift() {
+    if (this.giftsGroup.children.length === 0) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.giftsGroup.children, true);
+    for (const hit of hits) {
+      if (hit.object.userData?.giftId) {
+        return hit.object.userData.giftId;
+      }
+    }
+    return null;
+  }
+
+  raycastTree() {
+    if (!this.treeAssembly?.hitTargets?.length) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.treeAssembly.hitTargets, true);
+    for (const hit of hits) {
+      if (hit.object.userData?.treePart) {
+        return { part: hit.object.userData.treePart, point: hit.point };
+      }
+    }
+    return null;
+  }
+
+  checkHover() {
+    if (this.previewActive) {
+      this.hoveredGiftId = null;
+      this.canvas.style.cursor = 'grab';
+      return;
+    }
+    if (this.raycastElf()) {
+      this.hoveredGiftId = null;
+      this.canvas.style.cursor = 'pointer';
+      return;
+    }
+    const hitId = this.raycastGift();
+    this.hoveredGiftId = hitId;
+    if (hitId) {
+      this.canvas.style.cursor = 'pointer';
+      return;
+    }
+    const treeHit = this.raycastTree();
+    this.canvas.style.cursor = treeHit ? 'pointer' : 'grab';
+  }
+
+  setAtmosphere(atmosphere, snowEnabled = true) {
+    const worldId = ['sunset_snow', 'velada', 'nordic', 'aurora'].includes(atmosphere)
+      ? atmosphere
+      : 'sunset_snow';
+    this.currentAtmosphere = worldId;
+
+    if (worldId === 'sunset_snow') {
+      this.scene.environmentIntensity = 0.78;
+      this.hemiLight.color.setHex(0xffe4d6);
+      this.hemiLight.groundColor.setHex(0x6e749e);
+      this.hemiLight.intensity = 0.78;
+      this.keyLight.color.setHex(0xffdfc0);
+      this.keyLight.intensity = 1.48;
+      this.rimLight.color.setHex(0xffb2c6);
+      this.rimLight.intensity = 0.88;
+      this.crownLight.color.setHex(0xffd272);
+      this.crownLight.intensity = 2.4;
+      this.warmCoreLight.color.setHex(0xffb44c);
+      this.warmCoreLight.intensity = 2.25;
+      this.renderer.toneMappingExposure = 0.96;
+      this.fireflyPoints.visible = true;
+      this.fireflyMat.color.setHex(0xffe49c);
+      this.snowMat.opacity = 0.88;
+    } else if (worldId === 'velada') {
+      this.scene.environmentIntensity = 0.72;
+      this.hemiLight.color.setHex(0xffe2be);
+      this.hemiLight.groundColor.setHex(0x3a1c12);
+      this.hemiLight.intensity = 0.76;
+      this.keyLight.color.setHex(0xffe0ad);
+      this.keyLight.intensity = 1.65;
+      this.rimLight.color.setHex(0xffa662);
+      this.rimLight.intensity = 1.15;
+      this.crownLight.color.setHex(0xffd478);
+      this.crownLight.intensity = 2.8;
+      this.warmCoreLight.color.setHex(0xffb255);
+      this.warmCoreLight.intensity = 2.5;
+      this.renderer.toneMappingExposure = 1.02;
+      this.fireflyPoints.visible = true;
+      this.fireflyMat.color.setHex(0xffdf8e);
+      this.snowMat.opacity = 0.84;
+    } else if (worldId === 'nordic') {
+      this.scene.environmentIntensity = 0.85;
+      this.hemiLight.color.setHex(0xf4f9ff);
+      this.hemiLight.groundColor.setHex(0x889cb8);
+      this.hemiLight.intensity = 0.88;
+      this.keyLight.color.setHex(0xfff5e0);
+      this.keyLight.intensity = 1.58;
+      this.rimLight.color.setHex(0xf8d5a8);
+      this.rimLight.intensity = 0.75;
+      this.crownLight.color.setHex(0xffd888);
+      this.crownLight.intensity = 1.6;
+      this.warmCoreLight.color.setHex(0xffc978);
+      this.warmCoreLight.intensity = 1.75;
+      this.renderer.toneMappingExposure = 0.94;
+      this.fireflyPoints.visible = false;
+      this.snowMat.opacity = 0.72;
+    } else {
+      // Aurora Boreal
+      this.scene.environmentIntensity = 0.7;
+      this.hemiLight.color.setHex(0x9ac8f0);
+      this.hemiLight.groundColor.setHex(0x162b42);
+      this.hemiLight.intensity = 0.8;
+      this.keyLight.color.setHex(0xdcefff);
+      this.keyLight.intensity = 1.8;
+      this.rimLight.color.setHex(0x76f0d2);
+      this.rimLight.intensity = 1.35;
+      this.crownLight.color.setHex(0xffe096);
+      this.crownLight.intensity = 3.0;
+      this.warmCoreLight.color.setHex(0xffc268);
+      this.warmCoreLight.intensity = 3.1;
+      this.renderer.toneMappingExposure = 1.14;
+      this.fireflyPoints.visible = true;
+      this.fireflyMat.color.setHex(0xb8fce8);
+      this.snowMat.opacity = 0.9;
+    }
+
+    this.baseCrownIntensity = this.crownLight.intensity;
+    this.baseCoreIntensity = this.warmCoreLight.intensity;
+    this.snowPoints.visible = Boolean(snowEnabled);
+  }
+
+  updateTree(config) {
+    if (this.treeAssembly) {
+      this.stageGroup.remove(this.treeAssembly.group);
+    }
+    this.treeAssembly = buildTreeAssembly(config);
+    this.stageGroup.add(this.treeAssembly.group);
+    this.setAtmosphere(config.atmosphere, config.snowEnabled);
+  }
+
+  updateGifts(gifts, newlyAddedId = null) {
+    while (this.giftsGroup.children.length > 0) {
+      this.giftsGroup.remove(this.giftsGroup.children[0]);
+    }
+    this.giftMeshes.clear();
+
+    const contactShadowMat = new THREE.MeshBasicMaterial({
+      map: createSoftContactShadowTexture(),
+      transparent: true,
+      opacity: 0.64,
+      depthWrite: false,
+    });
+    const contactShadowGeom = new THREE.PlaneGeometry(0.76, 0.76);
+    contactShadowGeom.rotateX(-Math.PI / 2);
+
+    gifts.forEach((gift, index) => {
+      const mesh = buildGiftMesh(gift);
+      const pos = computeGiftPlacement(index, gifts.length);
+
+      // Soft radial contact shadow right beneath each grounded box on the crystal pedestal
+      const shadow = new THREE.Mesh(contactShadowGeom, contactShadowMat);
+      shadow.position.y = 0.004;
+      mesh.add(shadow);
+
+      mesh.position.set(pos.x, pos.y, pos.z);
+      mesh.rotation.y = pos.rotY;
+      mesh.userData.restPos = new THREE.Vector3(pos.x, pos.y, pos.z);
+      mesh.userData.restRotY = pos.rotY;
+      this.giftsGroup.add(mesh);
+      this.giftMeshes.set(gift.id, mesh);
+
+      if (newlyAddedId && gift.id === newlyAddedId) {
+        this.focusGift(gift.id);
+        this.spawnElfDelivery(gift.id, mesh, pos);
+      }
+    });
+  }
+
+  initLivingElves() {
+    const startAngles = [0.58, -1.55, 2.38];
+    const startRadii = [2.28, 2.24, 2.34];
+
+    ELF_ROSTER.forEach((spec, idx) => {
+      const elf = buildArticulatedElf(spec);
+      const a = startAngles[idx % startAngles.length];
+      const r = startRadii[idx % startRadii.length];
+
+      // Soft contact shadow directly under the elf's boots
+      const shadowGeom = new THREE.PlaneGeometry(0.56, 0.56);
+      shadowGeom.rotateX(-Math.PI / 2);
+      const shadow = new THREE.Mesh(
+        shadowGeom,
+        new THREE.MeshBasicMaterial({
+          map: createSoftContactShadowTexture(),
+          transparent: true,
+          opacity: 0.46,
+          depthWrite: false,
+        })
+      );
+      shadow.position.y = 0.008;
+      elf.root.add(shadow);
+
+      elf.root.position.set(Math.cos(a) * r, 0.036, Math.sin(a) * r);
+      elf.root.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+      this.elvesGroup.add(elf.root);
+
+      this.livingElves.push({
+        ...elf,
+        angle: a,
+        radius: r,
+        targetAngle: a + (idx % 2 === 0 ? 0.9 : -0.85),
+        targetRadius: r,
+        state: idx === 0 ? 'wave_camera' : 'walk',
+        stateTimer: idx === 0 ? 2.6 : 4.2 + idx * 1.4,
+        walkPhase: idx * 2.1,
+        facingY: elf.root.rotation.y,
+        chatPartnerId: null,
+        inspectGiftId: null,
+        quoteIndex: 0,
+        delivery: null,
+        lastFootPuff: 0,
+      });
+    });
+  }
+
+  /**
+   * Direct click interaction on any 3D elf: turns toward the viewer, leaps in a joyful twirl,
+   * waves with both hands, scatters stardust, and emits a playful character quote!
+   */
+  interactWithElf(elfId) {
+    const elf = this.livingElves.find((e) => e.spec.id === elfId);
+    if (!elf) return;
+    if (elf.delivery) return;
+
+    elf.state = 'celebrate';
+    elf.stateTimer = 2.4;
+    elf.chatPartnerId = null;
+    this.spawnSparkleBurst(elf.root.position.clone().add(new THREE.Vector3(0, 0.52, 0)), 34, 0xffe49a);
+
+    const quotes = elf.spec.quotes || [];
+    const quote = quotes[elf.quoteIndex % quotes.length] || `🎅 ${elf.spec.name}: ¡Felices fiestas! ✨`;
+    elf.quoteIndex += 1;
+    this.onElfClick(elf.spec, quote);
+  }
+
+  /**
+   * Dispatches one of the 3 articulated 3D elves to sprint joyfully around the snowy pavilion
+   * holding the user's actual 3D gift box with both arms, bend gently to set it down on the snow,
+   * celebrate with a happy leap & wave, and rejoin the snowy village!
+   */
+  spawnElfDelivery(giftId, giftMesh, destPos) {
+    if (this.livingElves.length === 0) return;
+    const elf =
+      this.livingElves.find((e) => !e.delivery) ||
+      this.livingElves[this.elfCounter % this.livingElves.length];
+    this.elfCounter += 1;
+
+    const destAngle = Math.atan2(destPos.z, destPos.x);
+    const destRadius = Math.hypot(destPos.x, destPos.z);
+    const startAngle = destAngle - 1.15;
+    const startRadius = Math.min(2.14, destRadius + 0.14);
+
+    elf.angle = startAngle;
+    elf.radius = startRadius;
+    elf.root.position.set(Math.cos(startAngle) * startRadius, 0.036, Math.sin(startAngle) * startRadius);
+    elf.lanternGroup.visible = false;
+    elf.state = 'deliver_carry';
+    elf.stateTimer = 2.05;
+    elf.chatPartnerId = null;
+
+    giftMesh.position.copy(elf.root.position);
+    giftMesh.position.y += 0.34;
+    giftMesh.scale.setScalar(0.82);
+    this.giftAnimations.set(giftId, { type: 'elf_carried', t: 0 });
+    this.spawnSparkleBurst(elf.root.position.clone().add(new THREE.Vector3(0, 0.45, 0)), 28, 0xffe8a6);
+
+    elf.delivery = {
+      giftId,
+      giftMesh,
+      destPos: new THREE.Vector3(destPos.x, destPos.y, destPos.z),
+      destRotY: destPos.rotY,
+      startAngle,
+      startRadius,
+      destAngle,
+      destRadius,
+      age: 0,
+      placed: false,
+    };
+  }
+
+  setDrawerState(isOpen, showPreviewGift = false) {
+    this.drawerOpen = isOpen;
+    this.previewActive = showPreviewGift;
+    this.previewGroup.visible = showPreviewGift;
+    document.body.classList.toggle('is-drawer-open', isOpen);
+    if (showPreviewGift) {
+      this.controls.autoRotate = false;
+    } else if (!this.reducedMotion) {
+      this.controls.autoRotate = true;
+    }
+    this.updateCameraFraming(false);
+  }
+
+  updatePreviewGift(draftGift) {
+    if (this.previewGiftMesh) {
+      this.previewGroup.remove(this.previewGiftMesh);
+    }
+    const mesh = buildGiftMesh({ ...draftGift, id: 'preview-gift' });
+    mesh.scale.setScalar(1.85);
+    mesh.position.set(0, -0.2, 0);
+    this.previewGiftMesh = mesh;
+    this.previewGroup.add(mesh);
+  }
+
+  updateCameraFraming(snap = false) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const aspect = w / Math.max(h, 1);
+    const isDesktop = w >= 900;
+
+    if (this.drawerOpen && isDesktop) {
+      this.desiredTarget.set(1.18, 1.88, 0);
+      this.desiredDistance = 9.5;
+    } else if (isDesktop) {
+      this.desiredTarget.set(-0.68, 1.88, 0);
+      this.desiredDistance = 9.4;
+    } else {
+      const minDistForWidth =
+        5.1 / (2 * Math.tan(THREE.MathUtils.degToRad(19)) * Math.max(aspect, 0.38));
+      this.desiredDistance = THREE.MathUtils.clamp(minDistForWidth, 11.4, 14.4);
+      this.desiredTarget.set(0, 0.72, 0);
+    }
+
+    if (snap) {
+      this.controls.target.copy(this.desiredTarget);
+      const offset = this.camera.position.clone().sub(this.controls.target);
+      if (offset.lengthSq() < 0.01) offset.set(0.6, 1.2, this.desiredDistance);
+      offset.setLength(this.desiredDistance);
+      this.camera.position.copy(this.controls.target).add(offset);
+      this.controls.update();
+    }
+  }
+
+  highlightGift(giftId) {
+    this.externalHighlightId = giftId || null;
+  }
+
+  focusGift(giftId) {
+    const mesh = this.giftMeshes.get(giftId);
+    if (!mesh) return;
+    const p = mesh.userData.restPos;
+    this.targetOrbitAngle = Math.atan2(p.x, p.z);
+    this.controls.autoRotate = false;
+    clearTimeout(this.resumeRotateTimer);
+    this.resumeRotateTimer = setTimeout(() => {
+      if (!this.previewActive && !this.reducedMotion) {
+        this.controls.autoRotate = true;
+      }
+    }, 6500);
+  }
+
+  triggerMagicWave() {
+    this.magicWaveAge = 0.001;
+    this.treeRipples.push({ originY: 0.65, age: 0, speed: 3.1, strength: 1.5 });
+    if (this.treeAssembly?.hangingOrnaments) {
+      this.treeAssembly.hangingOrnaments.forEach((o, i) => {
+        o.swayVel += (i % 2 === 0 ? 1 : -1) * 1.45;
+      });
+    }
+    [0.9, 1.8, 2.75, 3.85].forEach((y, idx) => {
+      setTimeout(() => {
+        this.spawnSparkleBurst(new THREE.Vector3(0, y, 0.2), idx === 3 ? 52 : 24);
+      }, idx * 140);
+    });
+  }
+
+  /**
+   * Clicking any branch on the 3D tree fires an expanding golden light cascade from that exact height,
+   * shakes fresh snow & golden sparkles loose, and swings nearby hanging ornaments!
+   */
+  triggerBranchRipple(hitPoint) {
+    this.treeRipples.push({ originY: hitPoint.y, age: 0, speed: 2.6, strength: 1.35 });
+    // Shower of powdery white snow + warm gold sparkles right at the touched branch
+    this.spawnSparkleBurst(hitPoint, 22, 0xffffff, 0.2);
+    this.spawnSparkleBurst(hitPoint, 18, 0xffe494, 0.24);
+
+    if (this.treeAssembly?.hangingOrnaments) {
+      this.treeAssembly.hangingOrnaments.forEach((o) => {
+        const dy = Math.abs(o.y - hitPoint.y);
+        if (dy < 0.95) {
+          const impulse = (1 - dy / 0.95) * 2.4;
+          o.swayVel += (Math.random() > 0.5 ? 1 : -1) * impulse;
+        }
+      });
+    }
+  }
+
+  /**
+   * Kicks up tangential powdery snow puffs & icy frost crystals right around the pavilion perimeter
+   * whenever the user spins/rotates the tree over the snow!
+   */
+  spawnSnowWake(signedAngVel) {
+    const speedMag = Math.min(3.5, Math.abs(signedAngVel));
+    const count = Math.min(26, Math.max(8, Math.round(speedMag * 9)));
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+    const dirSign = signedAngVel >= 0 ? -1 : 1; // physical inertia opposite to spin direction
+
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 2.24 + Math.random() * 0.42;
+      positions[i * 3] = Math.cos(a) * r;
+      positions[i * 3 + 1] = 0.06 + Math.random() * 0.08;
+      positions[i * 3 + 2] = Math.sin(a) * r;
+
+      // Tangential snow spray + gentle outward & upward puff
+      const tx = -Math.sin(a) * dirSign;
+      const tz = Math.cos(a) * dirSign;
+      const tangentSpeed = (0.45 + Math.random() * 0.65) * Math.min(2.2, speedMag);
+      const radialSpeed = 0.22 + Math.random() * 0.38;
+      velocities.push(
+        new THREE.Vector3(
+          tx * tangentSpeed + Math.cos(a) * radialSpeed,
+          0.42 + Math.random() * 0.55 * Math.min(1.8, speedMag),
+          tz * tangentSpeed + Math.sin(a) * radialSpeed
+        )
+      );
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      map: createSnowflakeTexture(),
+      color: 0xffffff,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+    });
+    const points = new THREE.Points(geom, mat);
+    this.stageGroup.add(points);
+    this.snowWakeParticles.push({ points, geom, mat, velocities, age: 0, maxAge: 1.05 });
+  }
+
+  /**
+   * Summons the frontmost articulated 3D elf to run up toward the viewer, leap joyfully,
+   * wave warmly with both arms, and shower golden sparkles across the snow!
+   */
+  summonElfVisit() {
+    if (this.livingElves.length === 0) return;
+    const camAngle = Math.atan2(this.camera.position.z, this.camera.position.x);
+    const elf = this.livingElves[this.elfCounter % this.livingElves.length];
+    this.elfCounter += 1;
+    if (elf.delivery) return;
+
+    elf.targetAngle = camAngle + (this.elfCounter % 2 === 0 ? 0.24 : -0.24);
+    elf.targetRadius = 2.08;
+    elf.state = 'run_to_greet';
+    elf.stateTimer = 2.8;
+    elf.chatPartnerId = null;
+    this.spawnSparkleBurst(elf.root.position.clone().add(new THREE.Vector3(0, 0.48, 0)), 26, 0xffe8a2);
+  }
+
+  wiggleGift(giftId) {
+    this.giftAnimations.set(giftId, { type: 'wiggle', t: 0 });
+    const mesh = this.giftMeshes.get(giftId);
+    if (mesh) {
+      const p = mesh.userData.restPos;
+      this.spawnSparkleBurst(new THREE.Vector3(p.x, p.y + 0.38, p.z), 18);
+    }
+  }
+
+  unwrapGift(giftId) {
+    this.giftAnimations.set(giftId, { type: 'unwrap', t: 0 });
+    const mesh = this.giftMeshes.get(giftId);
+    if (mesh) {
+      const p = mesh.userData.restPos;
+      this.spawnSparkleBurst(new THREE.Vector3(p.x, p.y + 0.42, p.z), 52);
+    }
+  }
+
+  resetGiftLid(giftId) {
+    const mesh = this.giftMeshes.get(giftId);
+    if (!mesh) return;
+    this.giftAnimations.delete(giftId);
+    const lid = mesh.userData.lidGroup;
+    if (lid) {
+      lid.position.set(0, 0, 0);
+      lid.rotation.set(0, 0, 0);
+    }
+  }
+
+  spawnSparkleBurst(origin, count = 32, colorHex = 0xffe494, size = 0.24) {
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = origin.x;
+      positions[i * 3 + 1] = origin.y;
+      positions[i * 3 + 2] = origin.z;
+      const theta = Math.random() * Math.PI * 2;
+      const speed = 0.55 + Math.random() * 1.45;
+      velocities.push(
+        new THREE.Vector3(
+          Math.cos(theta) * speed,
+          0.95 + Math.random() * 1.75,
+          Math.sin(theta) * speed
+        )
+      );
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      map: createGlowTexture(),
+      color: colorHex,
+      size,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const points = new THREE.Points(geom, mat);
+    this.scene.add(points);
+    this.burstParticles.push({ points, geom, mat, velocities, age: 0, maxAge: 1.35 });
+  }
+
+  animate() {
+    this.rafId = requestAnimationFrame(() => this.animate());
+    if (this.isPaused) return;
+    const now = performance.now();
+    if (this.lastRenderMs > 22 && now - this.lastRenderAt < Math.min(90, this.lastRenderMs * 1.6)) {
+      return;
+    }
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.elapsedTime;
+
+    this.controls.target.lerp(this.desiredTarget, 0.075);
+
+    // Smoothly orbit 360° toward a focused gift selected from the left interactive rail
+    if (this.targetOrbitAngle !== null) {
+      const offset = this.camera.position.clone().sub(this.controls.target);
+      const currAngle = Math.atan2(offset.x, offset.z);
+      let diff = this.targetOrbitAngle - currAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) < 0.02) {
+        this.targetOrbitAngle = null;
+      } else {
+        const step = diff * 0.09;
+        const cos = Math.cos(step);
+        const sin = Math.sin(step);
+        const nx = offset.x * cos + offset.z * sin;
+        const nz = -offset.x * sin + offset.z * cos;
+        offset.x = nx;
+        offset.z = nz;
+        this.camera.position.copy(this.controls.target).add(offset);
+      }
+    }
+
+    this.controls.update();
+
+    // Track rotational angular velocity so spinning the tree physically moves & kicks up snow around the base!
+    const az = this.controls.getAzimuthalAngle();
+    let signedAngVel = 0;
+    if (this.lastAzimuth !== null && dt > 0.0001) {
+      let dAz = az - this.lastAzimuth;
+      while (dAz > Math.PI) dAz -= Math.PI * 2;
+      while (dAz < -Math.PI) dAz += Math.PI * 2;
+      signedAngVel = dAz / dt;
+    }
+    this.lastAzimuth = az;
+
+    const absSpin = Math.abs(signedAngVel);
+    this.spinEnergy = THREE.MathUtils.lerp(this.spinEnergy, Math.min(1.6, absSpin * 0.55), 0.14);
+
+    if (!this.reducedMotion && absSpin > 0.18) {
+      this.snowWakeCooldown -= dt;
+      if (this.snowWakeCooldown <= 0) {
+        this.spawnSnowWake(signedAngVel);
+        this.snowWakeCooldown = absSpin > 1.2 ? 0.055 : 0.11;
+      }
+    }
+
+    // Subtle panoramic parallax synced with 360° camera azimuth!
+    if (this.backdropEl && !this.reducedMotion) {
+      const px = Math.sin(az) * 18;
+      this.backdropEl.style.setProperty('--px', `${px.toFixed(1)}px`);
+    }
+
+    let magicBoost = 0;
+    if (this.magicWaveAge > 0) {
+      this.magicWaveAge += dt;
+      magicBoost = Math.sin(Math.min(1, this.magicWaveAge / 1.4) * Math.PI) * 1.4;
+      if (this.magicWaveAge >= 1.4) this.magicWaveAge = 0;
+    }
+
+    // Advance active interactive branch light ripples
+    for (let i = this.treeRipples.length - 1; i >= 0; i--) {
+      this.treeRipples[i].age += dt;
+      if (this.treeRipples[i].age > 1.8) {
+        this.treeRipples.splice(i, 1);
+      }
+    }
+
+    if (!this.reducedMotion && this.baseCrownIntensity !== undefined) {
+      this.crownLight.intensity =
+        this.baseCrownIntensity * (0.92 + 0.1 * Math.sin(elapsed * 1.9)) + magicBoost;
+      this.warmCoreLight.intensity =
+        this.baseCoreIntensity * (0.9 + 0.12 * Math.sin(elapsed * 1.35 + 1.1)) + magicBoost * 0.8;
+    }
+
+    if (this.treeAssembly) {
+      const { fairyLights, hangingOrnaments, topperGroup, snowSkirt, magicSpiral } = this.treeAssembly;
+
+      // Dynamic Snowdrift Skirt Ripple: spinning the tree disturbs the surrounding snow ridge!
+      if (snowSkirt && this.spinEnergy > 0.015 && !this.reducedMotion) {
+        const pos = snowSkirt.mesh.geometry.attributes.position;
+        const amp = Math.min(0.085, this.spinEnergy * 0.052);
+        for (let i = 0; i < pos.count; i++) {
+          const r = snowSkirt.radii[i];
+          if (r > 2.1 && r < 3.7) {
+            const band = Math.exp(-Math.pow((r - 2.65) / 0.55, 2));
+            const wave = Math.sin(snowSkirt.angles[i] * 6 - az * 4 + elapsed * 4.5) * amp * band;
+            pos.setY(i, snowSkirt.baseY[i] + wave);
+          }
+        }
+        pos.needsUpdate = true;
+      }
+
+      if (fairyLights && !this.reducedMotion) {
+        for (let lIdx = 0; lIdx < fairyLights.length; lIdx++) {
+          const layer = fairyLights[lIdx];
+          const colAttr = layer.geom.getAttribute('color');
+          const arr = colAttr.array;
+          for (let i = 0; i < layer.baseColors.length; i++) {
+            const pulse = 0.65 + 0.35 * Math.sin(elapsed * layer.speeds[i] + layer.phases[i]);
+            let rippleBoost = 0;
+            for (let rIdx = 0; rIdx < this.treeRipples.length; rIdx++) {
+              const rip = this.treeRipples[rIdx];
+              const frontDist = Math.abs(Math.abs(layer.ys[i] - rip.originY) - rip.age * rip.speed);
+              if (frontDist < 0.55) {
+                const fade = Math.max(0, 1 - rip.age / 1.8);
+                rippleBoost += (1 - frontDist / 0.55) * rip.strength * fade;
+              }
+            }
+            const gain = Math.min(2.2, pulse + magicBoost * 0.45 + rippleBoost * 0.85);
+            const bc = layer.baseColors[i];
+            arr[i * 3] = Math.min(1, bc.r * gain);
+            arr[i * 3 + 1] = Math.min(1, bc.g * gain);
+            arr[i * 3 + 2] = Math.min(1, bc.b * gain);
+          }
+          colAttr.needsUpdate = true;
+        }
+      }
+
+      // Physically swaying 3D hanging ornaments (reacting to both spin inertia & branch clicks!)
+      if (hangingOrnaments && !this.reducedMotion) {
+        for (let i = 0; i < hangingOrnaments.length; i++) {
+          const o = hangingOrnaments[i];
+          if (absSpin > 0.15) {
+            o.swayVel += -signedAngVel * 0.045 * dt * 20;
+          }
+          // Damped harmonic pendulum spring
+          const spring = -14.0 * o.swayAngle;
+          o.swayVel = (o.swayVel + spring * dt) * Math.pow(0.22, dt);
+          o.swayAngle = THREE.MathUtils.clamp(o.swayAngle + o.swayVel * dt, -0.45, 0.45);
+          const idleSway = Math.sin(elapsed * 1.4 + o.phase) * 0.035;
+          o.pivot.rotation.z = o.swayAngle + idleSway;
+          o.pivot.rotation.x = Math.cos(elapsed * 1.15 + o.phase) * 0.025;
+        }
+      }
+
+      if (topperGroup) {
+        if (!this.reducedMotion) {
+          topperGroup.rotation.y = Math.sin(elapsed * 0.55) * 0.28 + az * 0.12;
+        }
+        const halo = topperGroup.getObjectByName('topperHalo');
+        if (halo) {
+          const p = 1.48 + 0.22 * Math.sin(elapsed * 1.8) + magicBoost * 0.5;
+          halo.scale.set(p, p, 1);
+        }
+      }
+      if (magicSpiral && !this.reducedMotion) {
+        const posAttr = magicSpiral.points.geometry.getAttribute('position');
+        const arr = posAttr.array;
+        const speed = magicBoost > 0 ? 0.24 : 0.065;
+        for (let i = 0; i < magicSpiral.meta.length; i++) {
+          const m = magicSpiral.meta[i];
+          const t = (m.t + elapsed * speed) % 1;
+          const y = THREE.MathUtils.lerp(0.35, 3.92, t);
+          const r =
+            magicSpiral.outerRadiusAtY(Math.max(magicSpiral.treeBaseY, y)) + 0.22 + m.radialJitter;
+          const angle = t * Math.PI * 2 * 3.4 + elapsed * 0.35 + m.offsetAngle;
+          arr[i * 3] = Math.cos(angle) * r;
+          arr[i * 3 + 1] = y;
+          arr[i * 3 + 2] = Math.sin(angle) * r;
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
+    // Update Spin-Snow Wake Particles kicked up around the pavilion perimeter
+    for (let i = this.snowWakeParticles.length - 1; i >= 0; i--) {
+      const w = this.snowWakeParticles[i];
+      w.age += dt;
+      if (w.age >= w.maxAge) {
+        this.stageGroup.remove(w.points);
+        w.geom.dispose();
+        w.mat.dispose();
+        this.snowWakeParticles.splice(i, 1);
+        continue;
+      }
+      const posAttr = w.geom.getAttribute('position');
+      const arr = posAttr.array;
+      for (let j = 0; j < w.velocities.length; j++) {
+        const v = w.velocities[j];
+        v.y -= 1.85 * dt;
+        v.x *= Math.pow(0.45, dt);
+        v.z *= Math.pow(0.45, dt);
+        arr[j * 3] += v.x * dt;
+        arr[j * 3 + 1] = Math.max(0.03, arr[j * 3 + 1] + v.y * dt);
+        arr[j * 3 + 2] += v.z * dt;
+      }
+      posAttr.needsUpdate = true;
+      w.mat.opacity = Math.max(0, 0.85 * (1 - w.age / w.maxAge));
+    }
+
+    // Snowfall drift
+    if (this.snowPoints.visible && !this.reducedMotion) {
+      const posAttr = this.snowPoints.geometry.getAttribute('position');
+      const arr = posAttr.array;
+      for (let i = 0; i < this.snowSpeeds.length; i++) {
+        arr[i * 3 + 1] -= this.snowSpeeds[i] * dt;
+        arr[i * 3] += Math.sin(elapsed * 0.7 + this.snowPhases[i]) * 0.12 * dt;
+        if (arr[i * 3 + 1] < -0.5) {
+          arr[i * 3 + 1] = 7.4;
+          arr[i * 3] = (Math.random() - 0.5) * 14;
+        }
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    // Golden fireflies gentle orbital rise
+    if (this.fireflyPoints.visible && !this.reducedMotion) {
+      const posAttr = this.fireflyPoints.geometry.getAttribute('position');
+      const arr = posAttr.array;
+      for (let i = 0; i < this.fireflyMeta.length; i++) {
+        const m = this.fireflyMeta[i];
+        m.angle += m.speed * dt;
+        const y = m.baseY + Math.sin(elapsed * 1.1 + m.phase) * 0.24;
+        arr[i * 3] = Math.cos(m.angle) * m.radius;
+        arr[i * 3 + 1] = y;
+        arr[i * 3 + 2] = Math.sin(m.angle) * m.radius;
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    // Floating live gift preview inside "Dejar un regalo"
+    if (this.previewActive && this.previewGiftMesh) {
+      const dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+      const right = new THREE.Vector3().crossVectors(dir, this.camera.up).normalize();
+      const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+
+      const isDesktop = window.innerWidth >= 900;
+      const dist = isDesktop ? 2.65 : 2.8;
+      const offsetX = isDesktop ? -0.38 : 0;
+      const offsetY = isDesktop ? -0.04 : 0.36;
+
+      this.previewGroup.position
+        .copy(this.camera.position)
+        .addScaledVector(dir, dist)
+        .addScaledVector(right, offsetX)
+        .addScaledVector(up, offsetY + Math.sin(elapsed * 2.1) * 0.045);
+
+      this.previewGiftMesh.rotation.y = elapsed * 0.72;
+      this.previewGiftMesh.rotation.x = 0.22 + Math.sin(elapsed * 1.4) * 0.06;
+    }
+
+    // Animate grounded pedestal gifts: hover lift + wiggle/drop/unwrap!
+    this.giftMeshes.forEach((mesh, id) => {
+      const restPos = mesh.userData.restPos;
+      const anim = this.giftAnimations.get(id);
+
+      if (anim) {
+        anim.t += dt;
+        if (anim.type === 'wiggle') {
+          const p = anim.t / 0.65;
+          if (p >= 1) {
+            mesh.position.copy(restPos);
+            mesh.rotation.z = 0;
+            mesh.rotation.x = 0;
+            this.giftAnimations.delete(id);
+          } else {
+            const decay = 1 - p;
+            mesh.rotation.z = Math.sin(p * Math.PI * 6) * 0.2 * decay;
+            mesh.position.y = restPos.y + Math.sin(p * Math.PI) * 0.14;
+          }
+        } else if (anim.type === 'drop') {
+          const p = Math.min(1, anim.t / 0.85);
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          const bounce = p > 0.6 ? Math.sin(((p - 0.6) / 0.4) * Math.PI) * 0.14 : 0;
+          mesh.position.y = THREE.MathUtils.lerp(restPos.y + 2.2, restPos.y, easeOut) + bounce;
+          mesh.scale.setScalar(THREE.MathUtils.lerp(0.25, 1.0, easeOut));
+          if (p >= 1) {
+            mesh.position.copy(restPos);
+            mesh.scale.setScalar(1);
+            this.giftAnimations.delete(id);
+          }
+        } else if (anim.type === 'unwrap') {
+          const p = Math.min(1, anim.t / 0.55);
+          const ease = 1 - Math.pow(1 - p, 3);
+          const lid = mesh.userData.lidGroup;
+          if (lid) {
+            lid.position.y = ease * 0.24;
+            lid.position.z = -ease * 0.08;
+            lid.rotation.x = -ease * 0.55;
+            lid.rotation.z = ease * 0.18;
+          }
+          mesh.position.y = restPos.y + Math.sin(p * Math.PI) * 0.08;
+        }
+      } else {
+        const isHovered = this.hoveredGiftId === id || this.externalHighlightId === id;
+        const targetY = isHovered ? restPos.y + 0.09 : restPos.y;
+        const targetScale = isHovered ? 1.09 : 1.0;
+        mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, targetY, 0.15);
+        mesh.scale.setScalar(THREE.MathUtils.lerp(mesh.scale.x, targetScale, 0.15));
+      }
+    });
+
+    // Update golden sparkle bursts
+    for (let i = this.burstParticles.length - 1; i >= 0; i--) {
+      const b = this.burstParticles[i];
+      b.age += dt;
+      if (b.age >= b.maxAge) {
+        this.scene.remove(b.points);
+        b.geom.dispose();
+        b.mat.dispose();
+        this.burstParticles.splice(i, 1);
+        continue;
+      }
+      const posAttr = b.geom.getAttribute('position');
+      const arr = posAttr.array;
+      for (let j = 0; j < b.velocities.length; j++) {
+        const v = b.velocities[j];
+        v.y -= 2.4 * dt;
+        arr[j * 3] += v.x * dt;
+        arr[j * 3 + 1] += v.y * dt;
+        arr[j * 3 + 2] += v.z * dt;
+      }
+      posAttr.needsUpdate = true;
+      b.mat.opacity = Math.max(0, 1 - b.age / b.maxAge);
+    }
+
+    // Animate all 3 living movie-style articulated 3D Nordic elves!
+    this.updateLivingElves(dt, elapsed);
+
+    const renderStart = performance.now();
+    this.renderer.render(this.scene, this.camera);
+    this.lastRenderAt = performance.now();
+    this.lastRenderMs = this.lastRenderAt - renderStart;
+  }
+
+  /**
+   * Movie-style articulated character animation & autonomous AI for all 3 resident 3D elves:
+   * - Smooth bipedal stride (alternating legs, counter-swinging arms, hip bob, swaying hat pom-pom)
+   * - Curious gift box inspection (walks up to a box, leans in, tilts head, taps bow with sparkles)
+   * - Two-elf conversations (when near another elf, both turn to face each other, gesture & nod!)
+   * - Warm waves & celebratory jumps when clicked, summoned, or after delivering a new 3D gift box!
+   */
+  updateLivingElves(dt, elapsed) {
+    if (!this.livingElves.length) return;
+
+    const lerpAngle = (current, target, alpha) => {
+      let diff = target - current;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * alpha;
+    };
+
+    for (let i = 0; i < this.livingElves.length; i++) {
+      const e = this.livingElves[i];
+      e.stateTimer -= dt;
+
+      // Smoothly reset limb defaults before state-specific motion
+      let lLegX = 0;
+      let rLegX = 0;
+      let lArmX = 0;
+      let rArmX = 0;
+      let lArmZ = 0.14;
+      let rArmZ = -0.14;
+      let torsoPitch = 0;
+      let torsoRoll = 0;
+      let headYaw = 0;
+      let headPitch = 0;
+      let headRoll = 0;
+      let hopY = 0;
+      let desiredFacing = e.facingY;
+
+      if (e.state === 'deliver_carry' && e.delivery) {
+        // Sprinting joyfully while holding the new 3D Chanel gift box with BOTH arms!
+        const d = e.delivery;
+        d.age += dt;
+        const p = Math.min(1, d.age / 1.95);
+        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const nextAngle = THREE.MathUtils.lerp(d.startAngle, d.destAngle - 0.24, ease);
+        const nextRadius = THREE.MathUtils.lerp(d.startRadius, d.destRadius + 0.06, ease);
+
+        const prevX = e.root.position.x;
+        const prevZ = e.root.position.z;
+        e.angle = nextAngle;
+        e.radius = nextRadius;
+        e.root.position.set(Math.cos(nextAngle) * nextRadius, 0.036, Math.sin(nextAngle) * nextRadius);
+        const vx = e.root.position.x - prevX;
+        const vz = e.root.position.z - prevZ;
+        if (Math.hypot(vx, vz) > 0.0005) desiredFacing = Math.atan2(vx, vz);
+
+        e.walkPhase += dt * 13.5;
+        const stride = Math.sin(e.walkPhase);
+        lLegX = stride * 0.78;
+        rLegX = -stride * 0.78;
+        // Both arms lifted forward carrying the gift box!
+        lArmX = -1.22 + Math.sin(e.walkPhase * 2) * 0.08;
+        rArmX = -1.22 + Math.sin(e.walkPhase * 2) * 0.08;
+        lArmZ = -0.22;
+        rArmZ = 0.22;
+        torsoPitch = 0.14;
+        torsoRoll = stride * 0.08;
+        hopY = Math.abs(stride) * 0.075;
+
+        // Position the actual 3D gift box smoothly in the elf's hands
+        if (d.giftMesh) {
+          const worldCarry = new THREE.Vector3();
+          e.carryAnchor.getWorldPosition(worldCarry);
+          d.giftMesh.position.lerp(worldCarry, 0.55);
+          d.giftMesh.rotation.y = e.facingY;
+          d.giftMesh.scale.setScalar(THREE.MathUtils.lerp(0.76, 0.92, ease));
+        }
+
+        if (elapsed - e.lastFootPuff > 0.26) {
+          e.lastFootPuff = elapsed;
+          this.spawnSparkleBurst(e.root.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 6, 0xfff0c8);
+        }
+
+        if (p >= 1) {
+          // Place the gift gently on the snow & celebrate!
+          if (!d.placed) {
+            d.placed = true;
+            if (d.giftMesh) {
+              d.giftMesh.position.copy(d.destPos);
+              d.giftMesh.rotation.set(0, d.destRotY, 0);
+              d.giftMesh.scale.setScalar(1);
+              this.giftAnimations.set(d.giftId, { type: 'wiggle', t: 0 });
+            }
+            this.spawnSparkleBurst(d.destPos.clone().add(new THREE.Vector3(0, 0.38, 0)), 52, 0xffe49e);
+          }
+          e.lanternGroup.visible = true;
+          e.delivery = null;
+          e.state = 'celebrate';
+          e.stateTimer = 2.4;
+        }
+      } else if (e.state === 'celebrate') {
+        // Joyful mid-air victory jump, arms waving high, turning to smile at the viewer!
+        desiredFacing = Math.atan2(
+          this.camera.position.x - e.root.position.x,
+          this.camera.position.z - e.root.position.z
+        );
+        const t = Math.max(0, 2.4 - e.stateTimer);
+        hopY = Math.abs(Math.sin(t * Math.PI * 2.5)) * 0.2;
+        lArmX = -2.45 + Math.sin(t * 14) * 0.28;
+        rArmX = -2.45 - Math.sin(t * 14) * 0.28;
+        lArmZ = 0.42;
+        rArmZ = -0.42;
+        lLegX = Math.sin(t * Math.PI * 2.5) * 0.35;
+        rLegX = -Math.sin(t * Math.PI * 2.5) * 0.35;
+        headRoll = Math.sin(t * 8) * 0.16;
+        headPitch = -0.1;
+
+        if (e.stateTimer <= 0) {
+          e.state = 'walk';
+          e.targetAngle = e.angle + (Math.random() > 0.5 ? 1.15 : -1.15);
+          e.targetRadius = 1.94 + Math.random() * 0.2;
+          e.stateTimer = 4.5;
+        }
+      } else if (e.state === 'run_to_greet') {
+        // Running briskly around the snow to greet the user face-to-face
+        let diff = e.targetAngle - e.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const step = Math.sign(diff) * Math.min(Math.abs(diff), dt * 1.35);
+        const prevX = e.root.position.x;
+        const prevZ = e.root.position.z;
+        e.angle += step;
+        e.radius = THREE.MathUtils.lerp(e.radius, e.targetRadius, dt * 3);
+        e.root.position.set(Math.cos(e.angle) * e.radius, 0.036, Math.sin(e.angle) * e.radius);
+        const vx = e.root.position.x - prevX;
+        const vz = e.root.position.z - prevZ;
+        if (Math.hypot(vx, vz) > 0.0005) desiredFacing = Math.atan2(vx, vz);
+
+        e.walkPhase += dt * 14;
+        const s = Math.sin(e.walkPhase);
+        lLegX = s * 0.78;
+        rLegX = -s * 0.78;
+        lArmX = -s * 0.65;
+        rArmX = s * 0.65;
+        torsoPitch = 0.14;
+        hopY = Math.abs(s) * 0.07;
+
+        if (Math.abs(diff) < 0.06 || e.stateTimer <= 0) {
+          e.state = 'celebrate';
+          e.stateTimer = 2.3;
+          this.spawnSparkleBurst(e.root.position.clone().add(new THREE.Vector3(0, 0.52, 0)), 32, 0xffe49a);
+        }
+      } else if (e.state === 'wave_camera') {
+        // Warm friendly wave directly to the viewer!
+        desiredFacing = Math.atan2(
+          this.camera.position.x - e.root.position.x,
+          this.camera.position.z - e.root.position.z
+        );
+        rArmX = -2.35;
+        rArmZ = -0.35 + Math.sin(elapsed * 9.5 + i) * 0.28;
+        lArmX = -0.25;
+        headRoll = Math.sin(elapsed * 3.5 + i) * 0.12;
+        headPitch = -0.08;
+        hopY = Math.max(0, Math.sin(elapsed * 4.5 + i)) * 0.035;
+
+        if (e.stateTimer <= 0) {
+          e.state = 'walk';
+          e.targetAngle = e.angle + (i % 2 === 0 ? 1.1 : -1.25);
+          e.targetRadius = 1.92 + Math.random() * 0.22;
+          e.stateTimer = 4.2 + Math.random() * 2.5;
+        }
+      } else if (e.state === 'inspect_gift') {
+        // Leaning curiously over a Chanel gift box, tilting head & tapping the bow!
+        const gift = this.giftMeshes.get(e.inspectGiftId);
+        if (gift) {
+          desiredFacing = Math.atan2(
+            gift.position.x - e.root.position.x,
+            gift.position.z - e.root.position.z
+          );
+        }
+        torsoPitch = 0.22 + Math.sin(elapsed * 2.6 + i) * 0.05;
+        headRoll = Math.sin(elapsed * 2.2 + i) * 0.2;
+        headPitch = 0.14;
+        rArmX = -0.85 + Math.sin(elapsed * 5.2 + i) * 0.24;
+        lArmX = -0.32;
+
+        if (e.stateTimer <= 0) {
+          e.state = 'walk';
+          e.inspectGiftId = null;
+          e.targetAngle = e.angle + (Math.random() > 0.5 ? 1.2 : -1.2);
+          e.targetRadius = 1.92 + Math.random() * 0.22;
+          e.stateTimer = 4.5 + Math.random() * 2.5;
+        }
+      } else if (e.state === 'chat') {
+        // Two elves chatting animatedly face-to-face with gestures & head nods!
+        const partner = this.livingElves.find((o) => o.spec.id === e.chatPartnerId);
+        if (partner) {
+          desiredFacing = Math.atan2(
+            partner.root.position.x - e.root.position.x,
+            partner.root.position.z - e.root.position.z
+          );
+        }
+        const talk = Math.sin(elapsed * 7.5 + i * 1.7);
+        lArmX = -0.75 + talk * 0.38;
+        rArmX = -0.75 - talk * 0.38;
+        lArmZ = 0.26;
+        rArmZ = -0.26;
+        headPitch = Math.sin(elapsed * 6.0 + i) * 0.14;
+        headYaw = Math.sin(elapsed * 2.8 + i) * 0.12;
+        hopY = Math.max(0, Math.sin(elapsed * 5.5 + i)) * 0.032;
+
+        if (e.stateTimer <= 0 || !partner || partner.state !== 'chat') {
+          e.state = 'walk';
+          e.chatPartnerId = null;
+          e.targetAngle = e.angle + (i % 2 === 0 ? 1.35 : -1.35);
+          e.targetRadius = 1.94 + Math.random() * 0.2;
+          e.stateTimer = 4.6 + Math.random() * 2.0;
+        }
+      } else {
+        // Default: Natural bipedal stroll around the snowy perimeter
+        let diff = e.targetAngle - e.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        const walkSpeed = 0.38 + (i % 2) * 0.08;
+        const step = Math.sign(diff || 1) * Math.min(Math.abs(diff), dt * walkSpeed);
+        const prevX = e.root.position.x;
+        const prevZ = e.root.position.z;
+        e.angle += step;
+        e.radius = THREE.MathUtils.lerp(e.radius, e.targetRadius, dt * 1.8);
+        e.root.position.set(Math.cos(e.angle) * e.radius, 0.036, Math.sin(e.angle) * e.radius);
+
+        const vx = e.root.position.x - prevX;
+        const vz = e.root.position.z - prevZ;
+        if (Math.hypot(vx, vz) > 0.0003) {
+          desiredFacing = Math.atan2(vx, vz);
+        }
+
+        e.walkPhase += dt * (7.2 + (i % 2) * 1.1);
+        const stride = Math.sin(e.walkPhase);
+        lLegX = stride * 0.56;
+        rLegX = -stride * 0.56;
+        lArmX = -0.28 - stride * 0.32; // holding lantern gently in left hand!
+        rArmX = stride * 0.45;
+        torsoPitch = 0.07;
+        torsoRoll = stride * 0.065;
+        headYaw = Math.sin(elapsed * 1.1 + i * 2) * 0.22;
+        hopY = Math.abs(stride) * 0.042;
+
+        // Spontaneous interaction 1: Chat with another elf if passing nearby!
+        let startedChat = false;
+        for (let j = i + 1; j < this.livingElves.length; j++) {
+          const other = this.livingElves[j];
+          if (other.state === 'walk' && e.root.position.distanceTo(other.root.position) < 0.78) {
+            e.state = 'chat';
+            other.state = 'chat';
+            e.chatPartnerId = other.spec.id;
+            other.chatPartnerId = e.spec.id;
+            e.stateTimer = 3.2;
+            other.stateTimer = 3.2;
+            const mid = e.root.position.clone().lerp(other.root.position, 0.5);
+            mid.y += 0.55;
+            this.spawnSparkleBurst(mid, 14, 0xffe8a8);
+            startedChat = true;
+            break;
+          }
+        }
+
+        // Arrived at waypoint -> pick a movie-like action (inspect nearest gift or wave at viewer!)
+        if (!startedChat && (Math.abs(diff) < 0.06 || e.stateTimer <= 0)) {
+          let nearestGiftId = null;
+          let nearestDist = 1.25;
+          this.giftMeshes.forEach((gm, gId) => {
+            const dist = e.root.position.distanceTo(gm.position);
+            if (dist < nearestDist) {
+              nearestDist = dist;
+              nearestGiftId = gId;
+            }
+          });
+
+          if (nearestGiftId && Math.random() < 0.6) {
+            e.state = 'inspect_gift';
+            e.inspectGiftId = nearestGiftId;
+            e.stateTimer = 2.8 + Math.random() * 1.4;
+          } else {
+            e.state = 'wave_camera';
+            e.stateTimer = 2.6 + Math.random() * 1.0;
+          }
+        }
+      }
+
+      // Real-time 2D Collision Avoidance: elves smoothly curve around EVERY gift box,
+      // stay clear of the lower snowy tree boughs, and never overlap each other!
+      const carryingGiftId = e.delivery?.giftId || null;
+      let ex = e.root.position.x;
+      let ez = e.root.position.z;
+
+      // 1. Repel cleanly from every 3D gift box (accounting for small/large box footprint + elf radius)
+      this.giftMeshes.forEach((gm, gId) => {
+        if (gId === carryingGiftId) return;
+        const gx = gm.position.x;
+        const gz = gm.position.z;
+        const dx = ex - gx;
+        const dz = ez - gz;
+        const dist = Math.hypot(dx, dz);
+        const minClearance = 0.56;
+        if (dist < minClearance) {
+          const safeDist = Math.max(dist, 0.001);
+          const nx = dx / safeDist;
+          const nz = dz / safeDist;
+          const push = minClearance - dist;
+          ex += nx * push;
+          ez += nz * push;
+        }
+      });
+
+      // 2. Soft elf-to-elf personal space so chatting/passing elves never clip into each other
+      for (let j = 0; j < this.livingElves.length; j++) {
+        if (j === i) continue;
+        const other = this.livingElves[j];
+        const dx = ex - other.root.position.x;
+        const dz = ez - other.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        const minElfSep = 0.44;
+        if (dist < minElfSep) {
+          const safeDist = Math.max(dist, 0.001);
+          const push = (minElfSep - dist) * 0.52;
+          ex += (dx / safeDist) * push;
+          ez += (dz / safeDist) * push;
+        }
+      }
+
+      // 3. Keep strictly outside lower snowy fir branches (r >= 1.58) & inside snowy clearing (r <= 2.54)
+      const rNow = Math.hypot(ex, ez) || 2.26;
+      const clampedR = THREE.MathUtils.clamp(rNow, 1.58, 2.54);
+      if (Math.abs(clampedR - rNow) > 0.001) {
+        ex = (ex / rNow) * clampedR;
+        ez = (ez / rNow) * clampedR;
+      }
+
+      // Update elf position & sync polar angle/radius smoothly so they continue gracefully around the box!
+      const moveDx = ex - e.root.position.x;
+      const moveDz = ez - e.root.position.z;
+      e.root.position.x = ex;
+      e.root.position.z = ez;
+      e.angle = Math.atan2(ez, ex);
+      e.radius = clampedR;
+      if (e.targetRadius < 2.2) e.targetRadius = 2.24 + (i % 3) * 0.07;
+      if ((e.state === 'walk' || e.state === 'run_to_greet') && Math.hypot(moveDx, moveDz) > 0.015) {
+        desiredFacing = lerpAngle(desiredFacing, Math.atan2(moveDx, moveDz), 0.35);
+      }
+
+      // Playful reaction when user spins the 3D tree quickly: hat & arms react to the snow breeze!
+      const breeze = Math.min(1, this.spinEnergy * 0.65);
+
+      // Apply smooth articulated pose transforms
+      e.facingY = lerpAngle(e.facingY, desiredFacing, Math.min(1, dt * 8.5));
+      e.root.rotation.y = e.facingY;
+      e.rig.position.y = hopY;
+
+      e.leftLeg.rotation.x = THREE.MathUtils.lerp(e.leftLeg.rotation.x, lLegX, Math.min(1, dt * 14));
+      e.rightLeg.rotation.x = THREE.MathUtils.lerp(e.rightLeg.rotation.x, rLegX, Math.min(1, dt * 14));
+      e.leftArm.rotation.x = THREE.MathUtils.lerp(e.leftArm.rotation.x, lArmX, Math.min(1, dt * 12));
+      e.rightArm.rotation.x = THREE.MathUtils.lerp(e.rightArm.rotation.x, rArmX, Math.min(1, dt * 12));
+      e.leftArm.rotation.z = THREE.MathUtils.lerp(e.leftArm.rotation.z, lArmZ + breeze * 0.25, Math.min(1, dt * 10));
+      e.rightArm.rotation.z = THREE.MathUtils.lerp(e.rightArm.rotation.z, rArmZ - breeze * 0.25, Math.min(1, dt * 10));
+
+      e.torso.rotation.x = THREE.MathUtils.lerp(e.torso.rotation.x, torsoPitch, Math.min(1, dt * 10));
+      e.torso.rotation.z = THREE.MathUtils.lerp(e.torso.rotation.z, torsoRoll, Math.min(1, dt * 10));
+      e.head.rotation.y = THREE.MathUtils.lerp(e.head.rotation.y, headYaw, Math.min(1, dt * 8));
+      e.head.rotation.x = THREE.MathUtils.lerp(e.head.rotation.x, headPitch, Math.min(1, dt * 8));
+      e.head.rotation.z = THREE.MathUtils.lerp(e.head.rotation.z, headRoll, Math.min(1, dt * 8));
+
+      // Secondary-motion floppy knit hat pom-pom bobbing with stride & winter breeze!
+      e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - hopY * 1.4;
+      e.hatTipPivot.rotation.z = Math.cos(elapsed * 3.8 + i) * (0.1 + breeze * 0.35);
+    }
+  }
+}
