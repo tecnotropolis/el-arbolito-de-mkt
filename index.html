@@ -619,18 +619,34 @@
 
       <!-- Tab 1: Searchable Registered Participants List -->
       <div id="community-panel-live" class="drawer__body community-body">
-        <div class="participant-search-wrap">
+        <div class="participant-search-wrap" role="search">
           <svg class="participant-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
           <input
-            type="search"
+            type="text"
+            inputmode="search"
             id="participant-search"
+            name="arbol_buscador_participantes_nofill"
             class="participant-search-input"
             placeholder="Buscar participante por nombre..."
-            autocomplete="off"
+            autocomplete="new-password"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-form-type="other"
+            readonly
           />
+          <button
+            type="button"
+            id="btn-clear-participant-search"
+            class="participant-search-clear"
+            aria-label="Limpiar búsqueda"
+            hidden
+          >✕</button>
         </div>
         <div id="participants-list" class="participants-list"></div>
       </div>

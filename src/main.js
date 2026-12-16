@@ -699,6 +699,13 @@ function openDrawer(type) {
     el.treeDrawer.setAttribute('aria-hidden', 'false');
     treeScene.setDrawerState(true, false);
   } else if (type === 'community') {
+    participantSearchQuery = '';
+    if (el.participantSearch) {
+      el.participantSearch.value = '';
+      el.participantSearch.setAttribute('readonly', '');
+    }
+    const clearSearchBtn = document.getElementById('btn-clear-participant-search');
+    if (clearSearchBtn) clearSearchBtn.hidden = true;
     renderCommunityUI();
     el.communityDrawer.classList.add('is-open');
     el.communityDrawer.setAttribute('aria-hidden', 'false');
@@ -2104,7 +2111,17 @@ function renderCommunityUI() {
     } else if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state-card';
-      empty.innerHTML = `<strong>Sin resultados para "${participantSearchQuery.replace(/[<>&"]/g, '')}"</strong>Intenta buscar con otro nombre.`;
+      empty.innerHTML = `<strong>Sin resultados para "${participantSearchQuery.replace(/[<>&"]/g, '')}"</strong>Intenta buscar con otro nombre.<div style="margin-top:10px"><button type="button" class="btn btn--ghost" id="btn-reset-empty-search">✕ Ver todos los participantes (${activeParticipants.length})</button></div>`;
+      empty.querySelector('#btn-reset-empty-search')?.addEventListener('click', () => {
+        participantSearchQuery = '';
+        if (el.participantSearch) {
+          el.participantSearch.value = '';
+          el.participantSearch.setAttribute('readonly', '');
+        }
+        const clr = document.getElementById('btn-clear-participant-search');
+        if (clr) clr.hidden = true;
+        renderCommunityUI();
+      });
       el.participantsList.appendChild(empty);
     } else {
       filtered.forEach((p) => {
@@ -2243,9 +2260,62 @@ function renderCommunityUI() {
   }
 }
 
+const btnClearParticipantSearch = document.getElementById('btn-clear-participant-search');
+let participantSearchUserUnlocked = false;
+
+const unlockParticipantSearch = () => {
+  if (!el.participantSearch) return;
+  participantSearchUserUnlocked = true;
+  el.participantSearch.removeAttribute('readonly');
+};
+
+el.participantSearch?.addEventListener('pointerdown', unlockParticipantSearch);
+el.participantSearch?.addEventListener('touchstart', unlockParticipantSearch, { passive: true });
+el.participantSearch?.addEventListener('keydown', unlockParticipantSearch);
+el.participantSearch?.addEventListener('blur', () => {
+  if (el.participantSearch && !el.participantSearch.value.trim()) {
+    participantSearchUserUnlocked = false;
+    el.participantSearch.setAttribute('readonly', '');
+  }
+});
+
 el.participantSearch?.addEventListener('input', (e) => {
-  participantSearchQuery = e.target.value || '';
+  // Reject silent browser password-manager autofill (e.g. saved login email)
+  const isUserFocused = participantSearchUserUnlocked && document.activeElement === el.participantSearch;
+  const val = e.target.value || '';
+  if (!isUserFocused) {
+    e.target.value = '';
+    participantSearchQuery = '';
+    if (btnClearParticipantSearch) btnClearParticipantSearch.hidden = true;
+    renderCommunityUI();
+    return;
+  }
+  participantSearchQuery = val;
+  if (btnClearParticipantSearch) btnClearParticipantSearch.hidden = !val.trim();
   renderCommunityUI();
+});
+
+btnClearParticipantSearch?.addEventListener('click', () => {
+  participantSearchQuery = '';
+  participantSearchUserUnlocked = false;
+  if (el.participantSearch) {
+    el.participantSearch.value = '';
+    el.participantSearch.setAttribute('readonly', '');
+  }
+  btnClearParticipantSearch.hidden = true;
+  renderCommunityUI();
+});
+
+// Sweep any silent browser autofill injected shortly after page load
+[250, 900, 2200].forEach((delay) => {
+  setTimeout(() => {
+    if (!participantSearchUserUnlocked && el.participantSearch && el.participantSearch.value) {
+      el.participantSearch.value = '';
+      participantSearchQuery = '';
+      if (btnClearParticipantSearch) btnClearParticipantSearch.hidden = true;
+      renderCommunityUI();
+    }
+  }, delay);
 });
 
 el.chatAttachGift?.addEventListener('change', () => {
