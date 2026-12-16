@@ -4318,5 +4318,42 @@ dialog.modal.modal--battle {
   color: #ffe2dc;
 }
 
+.shop-battle-launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(164, 34, 46, 0.34), rgba(214, 120, 38, 0.28));
+  border: 1px solid rgba(255, 214, 134, 0.62);
+  margin-bottom: 4px;
+}
 
+.shop-battle-launcher__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 
+.shop-battle-launcher__text strong {
+  font-size: 0.9rem;
+  color: #fff6e0;
+}
+
+.shop-battle-launcher__text span {
+  font-size: 0.75rem;
+  color: rgba(255, 244, 224, 0.86);
+  line-height: 1.35;
+}
+
+.shop-battle-launcher__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shop-battle-launcher__btns .btn {
+  flex: 1 1 130px;
+  font-size: 0.78rem;
+  padding: 8px 10px;
+}

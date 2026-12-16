@@ -137,9 +137,10 @@ export function createChristmasBattleController({
     const n = list.length;
     if (n === 0) return [];
     const padX = Math.max(54, w * 0.11);
-    const padY = Math.max(46, h * 0.14);
+    const padTop = Math.max(42, h * 0.14);
+    const padBottom = Math.max(66, h * 0.24);
     const usableW = Math.max(120, w - padX * 2);
-    const usableH = Math.max(120, h - padY * 2);
+    const usableH = Math.max(100, h - padTop - padBottom);
 
     const cols = n <= 2 ? n : n <= 6 ? 3 : n <= 12 ? 4 : 5;
     const rows = Math.ceil(n / cols);
@@ -150,18 +151,18 @@ export function createChristmasBattleController({
       // Deterministic organic jitter per participant ID so territories feel like a living winter world map!
       let hash = 0;
       for (let i = 0; i < p.id.length; i++) hash = (hash * 31 + p.id.charCodeAt(i)) % 997;
-      const jx = ((hash % 19) - 9) * (usableW * 0.012);
-      const jy = (((Math.floor(hash / 19)) % 17) - 8) * (usableH * 0.014);
+      const jx = ((hash % 19) - 9) * (usableW * 0.01);
+      const jy = (((Math.floor(hash / 19)) % 17) - 8) * (usableH * 0.012);
 
       const cellW = cols > 1 ? usableW / (cols - 1) : 0;
       const cellH = rows > 1 ? usableH / (rows - 1) : 0;
       const x = cols === 1 ? w / 2 : padX + col * cellW + jx;
-      const y = rows === 1 ? h / 2 : padY + row * cellH + jy;
+      const y = rows === 1 ? padTop + usableH / 2 : padTop + row * cellH + jy;
       return {
         id: p.id,
         x: Math.max(46, Math.min(w - 46, x)),
-        y: Math.max(42, Math.min(h - 42, y)),
-        r: n > 12 ? 24 : 30,
+        y: Math.max(40, Math.min(h - padBottom, y)),
+        r: n > 12 ? 23 : 27,
         participant: p,
       };
     });

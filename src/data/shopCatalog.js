@@ -102,7 +102,7 @@ export const SHOP_ITEMS = [
     icon: '🫧',
     name: 'Bambalinas de Cristal',
     desc: 'Esferas perla, champán y rosa con reflejo vivo',
-    price: 15,
+    price: 5,
     effect: { type: 'baubles', value: 'glass' },
   },
   {
@@ -111,7 +111,7 @@ export const SHOP_ITEMS = [
     icon: '🎀',
     name: 'Bambalinas Oro & Rubí',
     desc: 'Edición clásica de lujo en latón dorado y rubí',
-    price: 25,
+    price: 10,
     effect: { type: 'baubles', value: 'vintage' },
   },
   {
@@ -120,7 +120,7 @@ export const SHOP_ITEMS = [
     icon: '🏺',
     name: 'Bambalinas Cerámica Nórdica',
     desc: 'Acabado artesanal marfil, azul noche y oro',
-    price: 20,
+    price: 8,
     effect: { type: 'baubles', value: 'ceramic' },
   },
 
@@ -131,7 +131,7 @@ export const SHOP_ITEMS = [
     icon: '🕯️',
     name: 'Luces Brillo Vela',
     desc: 'Guirnalda cálida dorada con resplandor envolvente',
-    price: 15,
+    price: 5,
     effect: { type: 'lights', value: 'warm' },
   },
   {
@@ -140,7 +140,7 @@ export const SHOP_ITEMS = [
     icon: '✨',
     name: 'Luces Festivas Multicolor',
     desc: 'Destellos en tonos joya alrededor de cada rama',
-    price: 20,
+    price: 8,
     effect: { type: 'lights', value: 'colorful' },
   },
   {
@@ -149,7 +149,7 @@ export const SHOP_ITEMS = [
     icon: '🌌',
     name: 'Luces Aurora Boreal',
     desc: 'Brillo ártico esmeralda, turquesa y dorado',
-    price: 30,
+    price: 12,
     effect: { type: 'lights', value: 'aurora' },
   },
 
@@ -160,7 +160,7 @@ export const SHOP_ITEMS = [
     icon: '⭐',
     name: 'Estrella Dorada 3D',
     desc: 'Estrella escultórica de 8 puntas radiante 360°',
-    price: 20,
+    price: 8,
     effect: { type: 'topper', value: 'star' },
   },
   {
@@ -169,7 +169,7 @@ export const SHOP_ITEMS = [
     icon: '💎',
     name: 'Diamante de Hielo',
     desc: 'Corona cristalina tallada que refleja la nieve',
-    price: 30,
+    price: 15,
     effect: { type: 'topper', value: 'diamond' },
   },
   {
@@ -178,7 +178,7 @@ export const SHOP_ITEMS = [
     icon: '💛',
     name: 'Corazón de Oro',
     desc: 'Símbolo de cariño y amistad en la cima del árbol',
-    price: 25,
+    price: 10,
     effect: { type: 'topper', value: 'heart' },
   },
   {
@@ -187,7 +187,7 @@ export const SHOP_ITEMS = [
     icon: '🌙',
     name: 'Luna Creciente Nórdica',
     desc: 'Media luna dorada de ensueño invernal',
-    price: 25,
+    price: 10,
     effect: { type: 'topper', value: 'moon' },
   },
   {
@@ -196,7 +196,7 @@ export const SHOP_ITEMS = [
     icon: '✿',
     name: 'Flor Invernal Dorada',
     desc: 'Detalle botánico delicado para coronar el pino',
-    price: 20,
+    price: 8,
     effect: { type: 'topper', value: 'flower' },
   },
 
@@ -207,7 +207,7 @@ export const SHOP_ITEMS = [
     icon: '🌸',
     name: 'Nieve Rosa Escarchada',
     desc: 'Tiñe las ramas nevadas con un rubor pastel mágico',
-    price: 20,
+    price: 10,
     effect: { type: 'glaze', value: 'rose' },
   },
   {
@@ -216,7 +216,7 @@ export const SHOP_ITEMS = [
     icon: '👑',
     name: 'Nieve Oro Champán',
     desc: 'Escarcha dorada couture sobre todo el follaje',
-    price: 25,
+    price: 12,
     effect: { type: 'glaze', value: 'antique_gold' },
   },
   {
@@ -225,7 +225,7 @@ export const SHOP_ITEMS = [
     icon: '❄️',
     name: 'Escarcha Azul Invernal',
     desc: 'Tono zafiro helado ideal para noches estrelladas',
-    price: 20,
+    price: 10,
     effect: { type: 'glaze', value: 'ink' },
   },
   {
@@ -234,7 +234,7 @@ export const SHOP_ITEMS = [
     icon: '🌠',
     name: 'Escenario Aurora Boreal',
     desc: 'Regala un paisaje nocturno bajo la aurora boreal',
-    price: 30,
+    price: 15,
     effect: { type: 'atmosphere', value: 'aurora' },
   },
   {
@@ -243,7 +243,7 @@ export const SHOP_ITEMS = [
     icon: '🔥',
     name: 'Escenario Velada Dorada',
     desc: 'Atmósfera cálida de cabaña nevada al atardecer',
-    price: 25,
+    price: 12,
     effect: { type: 'atmosphere', value: 'velada' },
   },
   {
@@ -252,7 +252,7 @@ export const SHOP_ITEMS = [
     icon: '🎅',
     name: 'Show de Duendes y Destellos',
     desc: 'Envía una lluvia mágica de luces y saludo de duendes',
-    price: 10,
+    price: 5,
     effect: { type: 'magic_show', value: true },
   },
 ];

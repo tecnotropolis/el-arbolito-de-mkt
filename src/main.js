@@ -2503,6 +2503,34 @@ function renderShopUI() {
 
   if (el.shopItemsGrid) {
     el.shopItemsGrid.innerHTML = '';
+
+    // Direct 1-click launcher to the Christmas Battle Territory Map right inside the Boutique!
+    if (activeShopCategory === 'battle' || activeShopCategory === 'all') {
+      const battleBanner = document.createElement('div');
+      battleBanner.className = 'shop-battle-launcher';
+      battleBanner.innerHTML = `
+        <div class="shop-battle-launcher__text">
+          <strong>⚔️🗺️ Mapa de Batalla de Territorios</strong>
+          <span>Despliega tu ejército, ataca otros árboles y cosecha +100 ❤️ cada 6h en el Jardín de Popó.</span>
+        </div>
+        <div class="shop-battle-launcher__btns">
+          <button type="button" class="btn btn--primary" id="btn-shop-open-battle-map">🗺️ Abrir Mapa de Batalla</button>
+          <button type="button" class="btn btn--ghost" id="btn-shop-open-poop-garden">💩 Jardín (+100 ❤️)</button>
+        </div>
+      `;
+      battleBanner.querySelector('#btn-shop-open-battle-map')?.addEventListener('click', () => {
+        sound.playSoftClick();
+        closeDrawers(true);
+        battleController?.open?.('map');
+      });
+      battleBanner.querySelector('#btn-shop-open-poop-garden')?.addEventListener('click', () => {
+        sound.playSoftClick();
+        closeDrawers(true);
+        battleController?.open?.('garden');
+      });
+      el.shopItemsGrid.appendChild(battleBanner);
+    }
+
     const items =
       activeShopCategory === 'all'
         ? SHOP_ITEMS

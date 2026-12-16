@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-17';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-18';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
