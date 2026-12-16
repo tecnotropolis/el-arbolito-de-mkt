@@ -2052,6 +2052,13 @@ el.authForm?.addEventListener('submit', async (e) => {
   state.tree.name = `El Arbolito de Navidad de ${currentUser.name}`;
   if (el.inputTreeName) el.inputTreeName.value = state.tree.name;
   TreeStore.save(state);
+  CommunityStore.syncUser({
+    id: currentUser.id,
+    name: currentUser.name,
+    email: currentUser.email,
+    treeName: state.tree.name,
+    createdAt: currentUser.createdAt,
+  });
 
   el.authForm.reset();
   closeDialogSmoothly(el.authDialog);

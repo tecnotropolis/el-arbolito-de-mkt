@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-1';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -40,6 +40,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never intercept real-time API or SSE event streams
+  if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(request)

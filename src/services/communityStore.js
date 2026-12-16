@@ -178,12 +178,50 @@ export const CommunityStore = {
     }
   },
 
-  save(data) {
+  clientId: `cli-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`,
+  _syncTimer: null,
+  _sse: null,
+  _reconnectTimer: null,
+
+  save(data, { skipRemote = false } = {}) {
     try {
       localStorage.setItem(COMMUNITY_KEY, JSON.stringify(data));
       this.broadcast({ type: 'community_sync', ts: Date.now() });
     } catch {
       // Ignore quota errors
+    }
+    if (!skipRemote) {
+      this.pushRemote({ community: data });
+    }
+  },
+
+  pushRemote(payload) {
+    try {
+      if (this._syncTimer) clearTimeout(this._syncTimer);
+      this._syncTimer = setTimeout(() => {
+        fetch('./api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId: this.clientId, ...payload }),
+        }).catch(() => {
+          // Offline-safe: localStorage remains source of truth until reconnected
+        });
+      }, 120);
+    } catch {
+      // Ignore offline errors
+    }
+  },
+
+  syncUser(user) {
+    if (!user?.email) return;
+    try {
+      fetch('./api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: this.clientId, user }),
+      }).catch(() => {});
+    } catch {
+      // Ignore
     }
   },
 
@@ -205,6 +243,62 @@ export const CommunityStore = {
     } catch {
       // Graceful fallback when BroadcastChannel is unavailable
     }
+
+    // Hydrate from real-time server on startup
+    fetch('./api/state', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((snap) => {
+        if (snap?.community?.participants?.length) {
+          const merged = {
+            participants: snap.community.participants,
+            requests: Array.isArray(snap.community.requests) ? snap.community.requests : [],
+          };
+          this.save(merged, { skipRemote: true });
+          onSync(merged);
+        }
+      })
+      .catch(() => {});
+
+    // Real-time Server-Sent Events stream with auto-reconnect
+    const connectSSE = () => {
+      if (typeof EventSource === 'undefined') return;
+      try {
+        if (this._sse) this._sse.close();
+        const es = new EventSource('./api/events');
+        this._sse = es;
+
+        es.addEventListener('state_update', (ev) => {
+          try {
+            const payload = JSON.parse(ev.data);
+            if (payload.senderId === this.clientId) return;
+            if (payload?.community?.participants?.length) {
+              const merged = {
+                participants: payload.community.participants,
+                requests: Array.isArray(payload.community.requests) ? payload.community.requests : [],
+              };
+              this.save(merged, { skipRemote: true });
+              onSync(merged);
+            }
+          } catch {
+            // Ignore malformed SSE frame
+          }
+        });
+
+        es.onerror = () => {
+          try {
+            es.close();
+          } catch {
+            // ignore
+          }
+          if (this._reconnectTimer) clearTimeout(this._reconnectTimer);
+          this._reconnectTimer = setTimeout(connectSSE, 3500);
+        };
+      } catch {
+        // Offline or static-only mode fallback
+      }
+    };
+
+    connectSSE();
   },
 
   broadcast(payload) {
