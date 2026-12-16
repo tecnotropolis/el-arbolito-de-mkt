@@ -29,6 +29,62 @@ export async function hashPassword(email, password) {
   return `fnv-${(h >>> 0).toString(16)}`;
 }
 
+const DEVICE_ID_KEY = 'el_arbolito_device_id_v1';
+
+function readCookie(name) {
+  try {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : '';
+  } catch {
+    return '';
+  }
+}
+
+function writeCookie(name, value) {
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // ignore
+  }
+}
+
+export function getDeviceIdentity() {
+  let deviceId = '';
+  try {
+    deviceId = localStorage.getItem(DEVICE_ID_KEY) || readCookie(DEVICE_ID_KEY) || '';
+    if (!deviceId || deviceId.length < 12) {
+      const rand =
+        typeof crypto?.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+      deviceId = rand;
+    }
+    localStorage.setItem(DEVICE_ID_KEY, deviceId);
+    writeCookie(DEVICE_ID_KEY, deviceId);
+  } catch {
+    deviceId = readCookie(DEVICE_ID_KEY) || `dev-${Date.now().toString(36)}`;
+  }
+
+  let fpRaw = 'unknown';
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const plat = navigator.userAgentData?.platform || navigator.platform || '';
+    const lang = navigator.language || '';
+    const cores = navigator.hardwareConcurrency || 0;
+    const scr = `${window.screen?.width || 0}x${window.screen?.height || 0}x${window.screen?.colorDepth || 0}`;
+    fpRaw = `${plat}|${lang}|${cores}|${scr}|${tz}`;
+  } catch {
+    // ignore
+  }
+  let h = 2166136261;
+  for (let i = 0; i < fpRaw.length; i++) {
+    h ^= fpRaw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const deviceFingerprint = `fp-${(h >>> 0).toString(16)}-${fpRaw.length}`;
+  return { deviceId, deviceFingerprint };
+}
+
 export const AuthStore = {
   getLastActivity() {
     try {
@@ -95,6 +151,7 @@ export const AuthStore = {
     }
 
     const passHash = await hashPassword(cleanEmail, cleanPass);
+    const { deviceId, deviceFingerprint } = getDeviceIdentity();
 
     try {
       const res = await fetch('./api/register', {
@@ -105,6 +162,8 @@ export const AuthStore = {
           email: cleanEmail,
           passHash,
           acceptedTerms: true,
+          deviceId,
+          deviceFingerprint,
           adminCode: String(adminCode || '').trim(),
         }),
       });
@@ -113,7 +172,7 @@ export const AuthStore = {
         return { ok: false, error: data?.error || 'No se pudo completar el registro.' };
       }
       this.saveSession(data.user);
-      return { ok: true, user: data.user, snapshot: data.snapshot };
+      return { ok: true, pendingApproval: Boolean(data.pendingApproval), user: data.user, snapshot: data.snapshot };
     } catch {
       return { ok: false, error: 'No pudimos conectar con el servidor en vivo. Revisa tu conexión e intenta de nuevo.' };
     }

@@ -264,10 +264,61 @@ function isUserAdmin(participant) {
   return Boolean(participant && !participant.banned && isEmailAdmin(participant.email));
 }
 
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'yopmail.com', 'yopmail.fr', 'yopmail.net', 'mailinator.com', 'guerrillamail.com',
+  'guerrillamail.org', 'guerrillamail.net', 'sharklasers.com', '10minutemail.com',
+  '10minutemail.net', 'tempmail.com', 'temp-mail.org', 'temp-mail.io', 'trashmail.com',
+  'getnada.com', 'dispostable.com', 'maildrop.cc', 'mohmal.com', 'throwawaymail.com',
+  'fakeinbox.com', 'emailondeck.com', 'mintemail.com', 'burnermail.io', 'mailnesia.com',
+  'tempr.email', 'inboxbear.com', 'guerrillamailblock.com', 'spam4.me', 'mailcatch.com',
+]);
+
+function canonicalizeEmail(rawEmail) {
+  const clean = String(rawEmail || '').trim().toLowerCase();
+  const atIdx = clean.indexOf('@');
+  if (atIdx < 1) return clean;
+  let local = clean.slice(0, atIdx);
+  let domain = clean.slice(atIdx + 1);
+  // Strip +alias tags on any provider (e.g. juan+2@gmail.com -> juan@gmail.com)
+  const plusIdx = local.indexOf('+');
+  if (plusIdx > 0) local = local.slice(0, plusIdx);
+  // Gmail ignores dots in local part and treats googlemail.com as gmail.com
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    local = local.replace(/\./g, '');
+    domain = 'gmail.com';
+  }
+  return `${local}@${domain}`;
+}
+
+function isDisposableEmail(rawEmail) {
+  const clean = String(rawEmail || '').trim().toLowerCase();
+  const atIdx = clean.indexOf('@');
+  if (atIdx < 1) return false;
+  const domain = clean.slice(atIdx + 1);
+  return DISPOSABLE_EMAIL_DOMAINS.has(domain);
+}
+
+function isParticipantApproved(participant) {
+  if (!participant || participant.banned) return false;
+  if (isEmailAdmin(participant.email)) return true;
+  return participant.approvalStatus !== 'pending';
+}
+
+function hasSharedFingerprintWithAnother(participant) {
+  if (!participant?.deviceFingerprint || participant.deviceFingerprint.length < 8) return false;
+  return dbState.participants.some(
+    (other) =>
+      other.id !== participant.id &&
+      !other.banned &&
+      other.deviceFingerprint &&
+      other.deviceFingerprint === participant.deviceFingerprint
+  );
+}
+
 /**
  * STRICT SERVER-SIDE PRIVACY, ANONYMITY & STEALTH ADMIN SANITIZER:
  * - Exclusive Stealth Admin (genrenciamercadeo.vipphone@gmail.com / gerenciamercadeo.vipphone@gmail.com):
- *   full visibility to inspect ALL gifts (content + sender) for community safety/moderation,
+ *   full visibility to inspect ALL gifts (content + sender), approve pending accounts, and moderate,
  *   while NEVER exposing their admin status to any other participant!
  * - Own tree (viewerId === participant.id): owner ALWAYS sees content AND who sent it.
  * - Visitor BEFORE Dec 25 10:00 AM VET: 100% locked (NO content, NO sender).
@@ -331,23 +382,28 @@ function buildSanitizedSnapshot(viewerId) {
   const viewer = viewerId ? dbState.participants.find((p) => p.id === viewerId) : null;
   const isLoggedIn = Boolean(viewer && !viewer.banned);
   const isAdmin = isUserAdmin(viewer);
+  const isApprovedViewer = Boolean(isLoggedIn && (isAdmin || isParticipantApproved(viewer)));
+  const isPendingViewer = Boolean(isLoggedIn && !isApprovedViewer);
 
-  // Regular members & guests only see active (non-banned) participants; Admin sees everyone including banned
+  // Regular members & guests only see active APPROVED participants; Admin sees everyone (pending, approved, banned)
   const visibleList = isAdmin
     ? dbState.participants
-    : dbState.participants.filter((p) => !p.banned);
+    : dbState.participants.filter((p) => !p.banned && isParticipantApproved(p));
 
   const participants = visibleList.map((p) => {
-    const isOwnTree = Boolean(isLoggedIn && p.id === viewer.id);
+    const isOwnTree = Boolean(isApprovedViewer && p.id === viewer.id);
     const pIsAdmin = isUserAdmin(p);
     const sentCount = Number(p.giftsSentCount) || 0;
+    const approvalStatus = pIsAdmin ? 'approved' : p.approvalStatus || 'approved';
     return {
       id: p.id,
       name: p.name,
       // 100% STEALTH: non-admins ALWAYS see 'member' for everyone so nobody knows who is Admin!
       role: isAdmin ? (pIsAdmin ? 'admin' : 'member') : 'member',
+      approvalStatus,
       banned: Boolean(p.banned),
       banReason: isAdmin ? p.banReason || '' : undefined,
+      deviceAlert: isAdmin ? hasSharedFingerprintWithAnother(p) : undefined,
       email: isAdmin || isOwnTree ? p.email : undefined,
       treeName: p.treeName,
       treeConfig: { ...BARE_TREE_CONFIG, ...(p.treeConfig || {}) },
@@ -356,11 +412,11 @@ function buildSanitizedSnapshot(viewerId) {
         sanitizeGiftForViewer(g, idx, {
           isOwnTree,
           isAdmin,
-          // Guests without login can NEVER open gift contents — ONLY admire the 3D tree & wrapped gift boxes!
-          isPublicRevealOpen: isLoggedIn && isPublicRevealOpen,
+          // Guests & pending users can NEVER open gift contents — ONLY admire the 3D tree & wrapped gift boxes!
+          isPublicRevealOpen: isApprovedViewer && isPublicRevealOpen,
         })
       ),
-      online: !p.banned,
+      online: !p.banned && approvalStatus === 'approved',
       createdAt: p.createdAt,
       ...(isOwnTree || isAdmin
         ? {
@@ -375,13 +431,17 @@ function buildSanitizedSnapshot(viewerId) {
     };
   });
 
-  // Guests without login CANNOT read Group Chat or Krampus Log!
-  const sanitizedChat = isLoggedIn
+  // Guests AND pending-approval users CANNOT read Group Chat or Krampus Log!
+  const sanitizedChat = isApprovedViewer
     ? dbState.chat.slice(0, 120).map((m) => ({
         ...m,
         authorRole: 'member',
       }))
     : [];
+
+  const pendingCount = isAdmin
+    ? dbState.participants.filter((p) => !p.banned && !isEmailAdmin(p.email) && p.approvalStatus === 'pending').length
+    : 0;
 
   return {
     ok: true,
@@ -390,14 +450,16 @@ function buildSanitizedSnapshot(viewerId) {
     updatedAt: dbState.updatedAt,
     serverNow: new Date().toISOString(),
     revealAt: PUBLIC_REVEAL_ISO,
-    isPublicRevealOpen,
+    isPublicRevealOpen: isApprovedViewer && isPublicRevealOpen,
     maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
-    viewerRole: isAdmin ? 'admin' : isLoggedIn ? 'member' : 'guest',
+    viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
+    viewerRole: isAdmin ? 'admin' : isApprovedViewer ? 'member' : isPendingViewer ? 'pending' : 'guest',
+    pendingCount,
     participants,
     chat: sanitizedChat,
-    krampusLog: isLoggedIn ? (dbState.krampusLog || []).slice(0, 60) : [],
+    krampusLog: isApprovedViewer ? (dbState.krampusLog || []).slice(0, 60) : [],
   };
 }
 
@@ -538,7 +600,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 4. Register new participant (+50 ❤️ welcome bonus, bare tree, requires accepting Condiciones!)
+  // 4. Register new participant (1 profile per device, anti-alias & disposable email guard, pending admin approval!)
   if (pathname === '/api/register' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -546,11 +608,18 @@ async function handleApi(req, res, url) {
       const cleanEmail = String(body.email || '').trim().toLowerCase().slice(0, 120);
       const passHash = String(body.passHash || '').trim();
       const acceptedTerms = Boolean(body.acceptedTerms);
-      const adminCode = String(body.adminCode || '').trim();
+      const deviceId = String(body.deviceId || '').trim().slice(0, 80);
+      const deviceFingerprint = String(body.deviceFingerprint || '').trim().slice(0, 140);
 
       if (cleanName.length < 2) return sendJson(res, 400, { ok: false, error: 'Escribe tu nombre (mínimo 2 letras).' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         return sendJson(res, 400, { ok: false, error: 'Ingresa un correo electrónico válido.' });
+      }
+      if (isDisposableEmail(cleanEmail)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'No se permiten correos temporales o desechables. Usa tu correo real.',
+        });
       }
       if (passHash.length < 6) return sendJson(res, 400, { ok: false, error: 'Clave inválida.' });
       if (!acceptedTerms) {
@@ -560,50 +629,85 @@ async function handleApi(req, res, url) {
         });
       }
 
-      if (dbState.participants.some((p) => p.email === cleanEmail)) {
-        return sendJson(res, 409, { ok: false, error: 'Ese correo ya está registrado. Prueba en "Ya tengo cuenta".' });
+      const canonEmail = canonicalizeEmail(cleanEmail);
+      const existingEmail = dbState.participants.find(
+        (p) => p.email === cleanEmail || canonicalizeEmail(p.email) === canonEmail
+      );
+      if (existingEmail) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'Ese correo (o un alias del mismo correo) ya tiene un perfil registrado. Prueba en "Ya tengo cuenta".',
+        });
       }
 
       const isAdmin = isEmailAdmin(cleanEmail);
+      if (!isAdmin && deviceId.length >= 8) {
+        const existingDevice = dbState.participants.find(
+          (p) => p.deviceId && p.deviceId === deviceId
+        );
+        if (existingDevice) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: '🔒 Este teléfono o navegador ya tiene un perfil registrado. Solo se permite 1 cuenta por participante.',
+          });
+        }
+      }
+
       const nowIso = new Date().toISOString();
+      const approvalStatus = isAdmin ? 'approved' : 'pending';
       const participant = {
         id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: cleanName,
         email: cleanEmail,
+        canonicalEmail: canonEmail,
         passHash,
+        deviceId,
+        deviceFingerprint,
         role: isAdmin ? 'admin' : 'member',
+        approvalStatus,
+        welcomeBonusAwarded: isAdmin,
         banned: false,
         banReason: '',
         acceptedTermsAt: nowIso,
         treeName: `El Arbolito de Navidad de ${cleanName}`,
         treeConfig: { ...BARE_TREE_CONFIG },
         gifts: [],
-        hearts: WELCOME_HEARTS,
-        heartsHistory: [
-          {
-            id: `h-welcome-${Date.now()}`,
-            delta: WELCOME_HEARTS,
-            label: 'Bono de bienvenida por registrarte 🎄',
-            createdAt: nowIso,
-          },
-        ],
+        hearts: isAdmin ? WELCOME_HEARTS : 0,
+        heartsHistory: isAdmin
+          ? [
+              {
+                id: `h-welcome-${Date.now()}`,
+                delta: WELCOME_HEARTS,
+                label: 'Bono de bienvenida por registrarte 🎄',
+                createdAt: nowIso,
+              },
+            ]
+          : [],
         usedKrampus: false,
+        usedSuperKrampus: false,
+        giftsSentCount: 0,
         createdAt: nowIso,
       };
 
       dbState.participants.push(participant);
-      notifyAllClients('participant_joined', { participantId: participant.id, name: participant.name });
+      notifyAllClients(isAdmin ? 'participant_joined' : 'participant_pending', {
+        participantId: participant.id,
+        name: participant.name,
+      });
 
       sendJson(res, 200, {
         ok: true,
+        pendingApproval: approvalStatus === 'pending',
         user: {
           id: participant.id,
           name: participant.name,
           email: participant.email,
           role: participant.role,
+          approvalStatus,
           treeName: participant.treeName,
           hearts: participant.hearts,
           usedKrampus: false,
+          usedSuperKrampus: false,
           createdAt: participant.createdAt,
         },
         snapshot: buildSanitizedSnapshot(participant.id),
@@ -619,9 +723,12 @@ async function handleApi(req, res, url) {
     try {
       const body = await readJsonBody(req);
       const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const canonEmail = canonicalizeEmail(cleanEmail);
       const passHash = String(body.passHash || '').trim();
 
-      const participant = dbState.participants.find((p) => p.email === cleanEmail);
+      const participant = dbState.participants.find(
+        (p) => p.email === cleanEmail || canonicalizeEmail(p.email) === canonEmail
+      );
       if (!participant) {
         return sendJson(res, 404, {
           ok: false,
@@ -638,7 +745,8 @@ async function handleApi(req, res, url) {
         });
       }
 
-      const expectedRole = isEmailAdmin(cleanEmail) ? 'admin' : 'member';
+      const expectedRole = isEmailAdmin(participant.email) ? 'admin' : 'member';
+      const approvalStatus = expectedRole === 'admin' ? 'approved' : participant.approvalStatus || 'approved';
       if (participant.role !== expectedRole) {
         participant.role = expectedRole;
         persistDbAtomic();
@@ -646,14 +754,17 @@ async function handleApi(req, res, url) {
 
       sendJson(res, 200, {
         ok: true,
+        pendingApproval: approvalStatus === 'pending',
         user: {
           id: participant.id,
           name: participant.name,
           email: participant.email,
           role: expectedRole,
+          approvalStatus,
           treeName: participant.treeName,
           hearts: participant.hearts,
           usedKrampus: Boolean(participant.usedKrampus),
+          usedSuperKrampus: Boolean(participant.usedSuperKrampus),
           createdAt: participant.createdAt,
         },
         snapshot: buildSanitizedSnapshot(participant.id),
@@ -667,6 +778,48 @@ async function handleApi(req, res, url) {
   // 6. Public code unlock disabled — Admin role is exclusively bound to owner email
   if (pathname === '/api/admin/unlock' && req.method === 'POST') {
     sendJson(res, 403, { ok: false, error: 'Acceso no autorizado.' });
+    return;
+  }
+
+  // 6B. Admin: Approve or Reject a pending participant in 1 click (Option 2 anti-duplicate control!)
+  if (pathname === '/api/admin/approve' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const admin = dbState.participants.find((p) => p.id === body.adminId);
+      if (!isUserAdmin(admin)) {
+        return sendJson(res, 403, { ok: false, error: 'Requiere rol de Administrador.' });
+      }
+      const targetIdx = dbState.participants.findIndex((p) => p.id === body.targetId);
+      if (targetIdx < 0) return sendJson(res, 404, { ok: false, error: 'Solicitud no encontrada.' });
+      const target = dbState.participants[targetIdx];
+      const decision = body.decision === 'rejected' ? 'rejected' : 'approved';
+      const nowIso = new Date().toISOString();
+
+      if (decision === 'approved') {
+        target.approvalStatus = 'approved';
+        target.approvedAt = nowIso;
+        if (!target.welcomeBonusAwarded && (Number(target.hearts) || 0) === 0) {
+          target.hearts = WELCOME_HEARTS;
+          target.welcomeBonusAwarded = true;
+          target.heartsHistory = target.heartsHistory || [];
+          target.heartsHistory.unshift({
+            id: `h-welcome-${Date.now()}`,
+            delta: WELCOME_HEARTS,
+            label: 'Bono de bienvenida al ser aprobado 🎄',
+            createdAt: nowIso,
+          });
+        }
+        notifyAllClients('participant_approved', { targetId: target.id, targetName: target.name });
+        return sendJson(res, 200, { ok: true, decision: 'approved', snapshot: buildSanitizedSnapshot(admin.id) });
+      }
+
+      // Rejected: remove pending duplicate/unauthorized profile cleanly
+      dbState.participants.splice(targetIdx, 1);
+      notifyAllClients('participant_rejected', { targetId: target.id, targetName: target.name });
+      return sendJson(res, 200, { ok: true, decision: 'rejected', snapshot: buildSanitizedSnapshot(admin.id) });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al procesar solicitud' });
+    }
     return;
   }
 
@@ -742,13 +895,16 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 10. Update own tree decorations (requires active non-banned registered owner)
+  // 10. Update own tree decorations (requires approved active owner)
   if (pathname === '/api/tree' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
       const owner = dbState.participants.find((p) => p.id === body.ownerId);
       if (!owner) return sendJson(res, 401, { ok: false, error: 'Debes registrarte para decorar tu árbol.' });
       if (owner.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por el administrador.' });
+      if (!isParticipantApproved(owner)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás decorar tu árbol.' });
+      }
 
       const cfg = body.treeConfig || {};
       owner.treeConfig = {
@@ -787,6 +943,12 @@ async function handleApi(req, res, url) {
       if (senderUser.banned) {
         return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por incumplir las normas de convivencia.' });
       }
+      if (!isParticipantApproved(senderUser)) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás enviar tus 5 regalos.',
+        });
+      }
 
       const sentSoFar = Number(senderUser.giftsSentCount) || 0;
       if (sentSoFar >= MAX_GIFTS_SENT_PER_USER) {
@@ -796,9 +958,15 @@ async function handleApi(req, res, url) {
         });
       }
 
-      const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned);
+      const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned && isParticipantApproved(p));
       if (!target) {
         return sendJson(res, 404, { ok: false, error: 'Participante destino no encontrado.' });
+      }
+      if (target.id === senderUser.id) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: '🎁 No puedes enviarte regalos a tu propio árbol. ¡Elige el árbol de otro compañero del equipo!',
+        });
       }
 
       const raw = body.gift || {};
@@ -845,7 +1013,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 12. React to a gift (requires authenticated participant)
+  // 12. React to a gift (requires approved authenticated participant)
   if (pathname === '/api/gift/react' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -856,6 +1024,9 @@ async function handleApi(req, res, url) {
       }
       if (actor.banned) {
         return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por incumplir las normas de convivencia.' });
+      }
+      if (!isParticipantApproved(actor)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta está pendiente de aprobación.' });
       }
       const target = dbState.participants.find((p) => p.id === body.targetId);
       const gift = target?.gifts.find((g) => g.id === body.giftId);
@@ -878,8 +1049,11 @@ async function handleApi(req, res, url) {
       const buyer = dbState.participants.find((p) => p.id === body.buyerId);
       if (!buyer) return sendJson(res, 401, { ok: false, error: 'Regístrate para canjear Corazones.' });
       if (buyer.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(buyer)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta está pendiente de aprobación para usar la Boutique.' });
+      }
 
-      const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned);
+      const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned && isParticipantApproved(p));
       if (!target) return sendJson(res, 404, { ok: false, error: 'Elige un árbol destino válido.' });
 
       const item = body.item || {};
@@ -1149,22 +1323,28 @@ async function handleApi(req, res, url) {
       const author = dbState.participants.find((p) => p.id === body.authorId);
       if (!author) return sendJson(res, 401, { ok: false, error: 'Regístrate para escribir en el Chat Grupal.' });
       if (author.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por el administrador.' });
+      if (!isParticipantApproved(author)) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás escribir en el Chat Grupal.',
+        });
+      }
 
       // Strictly TEXT-ONLY: reject any media attachments or audio payloads
       const rawText = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 320);
       if (rawText.length < 2) return sendJson(res, 400, { ok: false, error: 'Escribe un mensaje de texto para el grupo.' });
 
-      // Extract valid @mentions matching registered active participants
+      // Extract valid @mentions matching registered active approved participants
       const mentions = [];
       for (const p of dbState.participants) {
-        if (!p.banned && rawText.toLowerCase().includes(`@${p.name.toLowerCase()}`)) {
+        if (!p.banned && isParticipantApproved(p) && rawText.toLowerCase().includes(`@${p.name.toLowerCase()}`)) {
           mentions.push(p.name);
         }
       }
 
       let giftRequest = null;
       if (body.giftRequest && body.giftRequest.targetOwnerId && body.giftRequest.giftId) {
-        const owner = dbState.participants.find((p) => p.id === body.giftRequest.targetOwnerId && !p.banned);
+        const owner = dbState.participants.find((p) => p.id === body.giftRequest.targetOwnerId && !p.banned && isParticipantApproved(p));
         const giftIdx = owner ? owner.gifts.findIndex((g) => g.id === body.giftRequest.giftId) : -1;
         if (owner && giftIdx >= 0 && owner.id !== author.id) {
           const g = owner.gifts[giftIdx];
@@ -1202,7 +1382,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 15. Respond to a Group Chat Gift Request (ONLY tree owner or Admin)
+  // 15. Respond to a Group Chat Gift Request (ONLY approved tree owner or Admin)
   if (pathname === '/api/chat/respond' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -1211,6 +1391,9 @@ async function handleApi(req, res, url) {
         return sendJson(res, 404, { ok: false, error: 'Solicitud no encontrada o ya respondida.' });
       }
       const actor = dbState.participants.find((p) => p.id === body.actorId);
+      if (!actor || !isParticipantApproved(actor)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para responder solicitudes.' });
+      }
       if (chatMsg.giftRequest.targetOwnerId !== body.actorId && !isUserAdmin(actor)) {
         return sendJson(res, 403, { ok: false, error: 'Solo el dueño del árbol puede responder esta solicitud.' });
       }

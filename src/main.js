@@ -239,6 +239,19 @@ function isCurrentUserAdmin() {
   return Boolean(currentUser?.role === 'admin' || community.viewerRole === 'admin');
 }
 
+function isCurrentUserPending() {
+  if (!currentUser || isCurrentUserAdmin()) return false;
+  if (community.viewerApprovalStatus === 'pending') return true;
+  return currentUser.approvalStatus === 'pending' && community.viewerApprovalStatus !== 'approved';
+}
+
+function isCurrentUserApproved() {
+  return Boolean(currentUser && !isCurrentUserPending());
+}
+
+const PENDING_LOCK_MSG =
+  '⏳ Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; en cuanto te aprueben se activará todo automáticamente ✨';
+
 function getRevealTimestamp() {
   return Date.parse(community.revealAt || PUBLIC_REVEAL_ISO);
 }
@@ -258,7 +271,7 @@ function getOwnParticipantRecord() {
 }
 
 function getOtherParticipants() {
-  const active = community.participants.filter((p) => !p.banned);
+  const active = community.participants.filter((p) => !p.banned && p.approvalStatus !== 'pending');
   if (!currentUser?.id) return active;
   return active.filter((p) => p.id !== currentUser.id);
 }
@@ -267,6 +280,13 @@ function syncOwnStateFromCommunity() {
   if (el.btnAdminPanel) {
     el.btnAdminPanel.hidden = !isCurrentUserAdmin();
   }
+  const adminPendingBadge = document.getElementById('admin-pending-badge');
+  if (adminPendingBadge) {
+    const pCount = isCurrentUserAdmin() ? Number(community.pendingCount) || 0 : 0;
+    adminPendingBadge.textContent = String(pCount);
+    adminPendingBadge.hidden = pCount === 0;
+  }
+
   if (community.viewerBanned && currentUser) {
     AuthStore.logout();
     currentUser = null;
@@ -274,6 +294,37 @@ function syncOwnStateFromCommunity() {
     showToast('🛡️ Tu cuenta fue suspendida por el administrador por incumplir las normas de convivencia.', 6500);
     return;
   }
+
+  // Handle real-time approval or rejection transition for pending accounts!
+  if (currentUser && !isCurrentUserAdmin()) {
+    const wasPending = currentUser.approvalStatus === 'pending';
+    if (community.viewerApprovalStatus === 'approved' && wasPending) {
+      currentUser.approvalStatus = 'approved';
+      AuthStore.saveSession(currentUser);
+      sound.playElfDelivery();
+      treeScene.triggerMagicWave();
+      showToast(
+        '🎉 ¡Tu cuenta fue aprobada! Recibiste ❤️ +50 Corazones de bienvenida. Ya puedes decorar tu árbol, usar el Chat Grupal y enviar tus 5 regalos ✨',
+        7500
+      );
+    } else if (community.viewerApprovalStatus === 'pending') {
+      currentUser.approvalStatus = 'pending';
+      AuthStore.saveSession(currentUser);
+    } else if (wasPending && community.viewerApprovalStatus === 'guest') {
+      // Account was rejected & removed by admin
+      AuthStore.logout();
+      currentUser = null;
+      visitingParticipantId = null;
+      showToast('Tu solicitud de registro no fue aprobada.', 6000);
+      return;
+    }
+  }
+
+  const pendingBanner = document.getElementById('pending-approval-banner');
+  if (pendingBanner) {
+    pendingBanner.hidden = !isCurrentUserPending();
+  }
+
   const me = getOwnParticipantRecord();
   if (!me) return;
   if (me.role && currentUser && currentUser.role !== me.role) {
@@ -1170,24 +1221,30 @@ function updateCopyAndSummary() {
 // Keep live countdown fresh every 30s
 setInterval(updateLiveClock, 30000);
 
-// Event Listeners (strict read-only guest mode: without login users can ONLY view trees & gift boxes!)
+// Event Listeners (strict read-only guest & pending-approval mode: only view trees & gift boxes!)
 const GUEST_LOCK_MSG =
   'Inicia sesión o regístrate para participar. Sin iniciar sesión solo puedes ver los árboles de Navidad y las cajas de regalo.';
 
-el.btnMagicSparkle?.addEventListener('click', () => {
+function ensureApprovedOrNotify(guestMsg = GUEST_LOCK_MSG) {
   if (!currentUser) {
-    openAuthModal(GUEST_LOCK_MSG);
-    return;
+    openAuthModal(guestMsg);
+    return false;
   }
+  if (isCurrentUserPending()) {
+    showToast(PENDING_LOCK_MSG, 5200);
+    return false;
+  }
+  return true;
+}
+
+el.btnMagicSparkle?.addEventListener('click', () => {
+  if (!ensureApprovedOrNotify(GUEST_LOCK_MSG)) return;
   treeScene.triggerMagicWave();
   sound.playPlaceGift();
 });
 
 document.getElementById('btn-summon-elf')?.addEventListener('click', () => {
-  if (!currentUser) {
-    openAuthModal(GUEST_LOCK_MSG);
-    return;
-  }
+  if (!ensureApprovedOrNotify(GUEST_LOCK_MSG)) return;
   treeScene.summonElfVisit();
   sound.playElfDelivery();
   showToast('🎅 ¡Un duende salió a saludar entre la nieve! ✨', 3400);
@@ -1197,10 +1254,7 @@ el.moodDots.forEach((dot) => {
   dot.addEventListener('click', () => {
     const mood = dot.dataset.mood;
     if (!mood) return;
-    if (!currentUser) {
-      openAuthModal(GUEST_LOCK_MSG);
-      return;
-    }
+    if (!ensureApprovedOrNotify(GUEST_LOCK_MSG)) return;
     state.tree.atmosphere = mood;
     applyThemeAndTree({ persistRemote: true });
   });
@@ -1208,13 +1262,22 @@ el.moodDots.forEach((dot) => {
 
 el.btnLeaveGift.addEventListener('click', () => {
   sound.playSoftClick();
-  if (!currentUser) {
-    openAuthModal('Inicia sesión o regístrate para enviar tus 5 regalos navideños. Sin sesión solo puedes ver los árboles y cajas de regalo.');
+  if (
+    !ensureApprovedOrNotify(
+      'Inicia sesión o regístrate para enviar tus 5 regalos navideños. Sin sesión solo puedes ver los árboles y cajas de regalo.'
+    )
+  ) {
     return;
   }
-  const targetParticipant = getActiveParticipant() || getOwnParticipantRecord();
-  if (!targetParticipant) {
-    openAuthModal('Crea tu árbol o elige un participante en "Participantes" antes de dejar un regalo.');
+  const activeTarget = getActiveParticipant();
+  if (!activeTarget || activeTarget.id === currentUser.id) {
+    const others = getOtherParticipants();
+    if (others.length === 0) {
+      showToast('🎁 Aún no hay otros compañeros aprobados para enviarles un regalo. ¡Pronto se unirán más!', 4600);
+      return;
+    }
+    showToast('🎁 Elige primero el árbol de un compañero en "Participantes" para dejarle tu regalo.', 4800);
+    openDrawer('community');
     return;
   }
   if (currentUser?.name && !el.giftSenderInput.value) {
@@ -1225,8 +1288,7 @@ el.btnLeaveGift.addEventListener('click', () => {
 
 el.btnCustomizeTree.addEventListener('click', () => {
   sound.playSoftClick();
-  if (!currentUser) {
-    openAuthModal('Inicia sesión o regístrate para decorar tu árbol y recibir 50 ❤️ de bienvenida.');
+  if (!ensureApprovedOrNotify('Inicia sesión o regístrate para decorar tu árbol y recibir 50 ❤️ de bienvenida.')) {
     return;
   }
   openDrawer('tree');
@@ -1234,10 +1296,7 @@ el.btnCustomizeTree.addEventListener('click', () => {
 
 el.btnShareTree.addEventListener('click', () => {
   sound.playSoftClick();
-  if (!currentUser) {
-    openAuthModal(GUEST_LOCK_MSG);
-    return;
-  }
+  if (!ensureApprovedOrNotify(GUEST_LOCK_MSG)) return;
   const shareUrl = `${window.location.origin}/?tree=${encodeURIComponent(currentUser.id)}`;
   el.shareUrlDisplay.textContent = shareUrl;
   el.shareDialog.showModal();
@@ -1271,8 +1330,11 @@ document.addEventListener('keydown', (e) => {
 
 // Top bar toggles
 el.btnAtmosphere.addEventListener('click', () => {
-  if (!currentUser) {
-    openAuthModal('Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Regístrate o ingresa para personalizar y participar.');
+  if (
+    !ensureApprovedOrNotify(
+      'Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Regístrate o ingresa para personalizar y participar.'
+    )
+  ) {
     return;
   }
   const order = ['sunset_snow', 'velada', 'nordic', 'aurora'];
@@ -1814,10 +1876,11 @@ async function respondToChatGiftRequest(chatId, decision) {
 }
 
 function renderCommunityUI() {
-  const activeParticipants = community.participants.filter((p) => !p.banned);
+  const activeParticipants = community.participants.filter((p) => !p.banned && p.approvalStatus !== 'pending');
   const totalCount = activeParticipants.length;
   const chatList = Array.isArray(community.chat) ? community.chat : [];
-  const pendingForMe = currentUser?.id
+  const canUseChat = isCurrentUserApproved();
+  const pendingForMe = canUseChat && currentUser?.id
     ? chatList.filter(
         (m) => m.giftRequest && m.giftRequest.status === 'pending' && m.giftRequest.targetOwnerId === currentUser.id
       ).length
@@ -1830,15 +1893,35 @@ function renderCommunityUI() {
   }
   if (el.tabLiveLabel) el.tabLiveLabel.textContent = `Participantes (${totalCount})`;
   if (el.tabRequestsLabel) {
-    el.tabRequestsLabel.textContent = currentUser ? `Chat Grupal (${chatList.length})` : '🔒 Chat Grupal';
+    el.tabRequestsLabel.textContent = canUseChat ? `Chat Grupal (${chatList.length})` : '🔒 Chat Grupal';
   }
 
-  // Strictly lock Group Chat panel when user has NOT logged in!
+  // Strictly lock Group Chat panel when user has NOT logged in OR is pending approval!
   const chatGuestLock = document.getElementById('chat-guest-lock');
   const chatFeedSection = el.requestsList?.closest('.requests-section');
-  if (chatGuestLock) chatGuestLock.hidden = Boolean(currentUser);
-  if (el.swapForm) el.swapForm.hidden = !currentUser;
-  if (chatFeedSection) chatFeedSection.hidden = !currentUser;
+  if (chatGuestLock) {
+    chatGuestLock.hidden = canUseChat;
+    const titleEl = chatGuestLock.querySelector('h3');
+    const descEl = chatGuestLock.querySelector('p');
+    const loginBtn = document.getElementById('btn-chat-guest-login');
+    if (isCurrentUserPending()) {
+      if (titleEl) titleEl.textContent = '⏳ Cuenta pendiente de aprobación';
+      if (descEl) {
+        descEl.textContent =
+          'Tu registro fue recibido. Mientras te aprueban puedes ver los árboles y cajas de regalo; en cuanto seas aprobado el Chat Grupal se abrirá automáticamente.';
+      }
+      if (loginBtn) loginBtn.hidden = true;
+    } else {
+      if (titleEl) titleEl.textContent = '🔒 Chat Grupal solo para participantes';
+      if (descEl) {
+        descEl.textContent =
+          'Sin iniciar sesión solo puedes ver los árboles de Navidad y las cajas de regalo. Ingresa o regístrate para leer y escribir en el chat del equipo.';
+      }
+      if (loginBtn) loginBtn.hidden = false;
+    }
+  }
+  if (el.swapForm) el.swapForm.hidden = !canUseChat;
+  if (chatFeedSection) chatFeedSection.hidden = !canUseChat;
 
   // Render searchable Participants list (ZERO demo/fake accounts!)
   if (el.participantsList) {
@@ -2491,8 +2574,7 @@ document.getElementById('btn-chat-guest-login')?.addEventListener('click', () =>
 
 el.btnHeartsShop?.addEventListener('click', () => {
   sound.playSoftClick();
-  if (!currentUser) {
-    openAuthModal('Inicia sesión o regístrate para ver tus Corazones y usar la Boutique.');
+  if (!ensureApprovedOrNotify('Inicia sesión o regístrate para ver tus Corazones y usar la Boutique.')) {
     return;
   }
   if (activeDrawer === 'shop') {
@@ -2503,9 +2585,31 @@ el.btnHeartsShop?.addEventListener('click', () => {
 });
 
 // ============================================================================
-// 🛡️ Panel de Administrador (Ver todos los regalos, moderar chat, banear)
+// 🛡️ Panel de Administrador (Aprobar solicitudes, ver regalos, moderar, banear)
 // ============================================================================
 let inspectedAdminParticipantId = null;
+
+async function adminReviewPending(participant, decision) {
+  if (!isCurrentUserAdmin() || !currentUser?.id) return;
+  try {
+    const res = await CommunityStore.approveParticipant(currentUser.id, participant.id, decision);
+    if (!res?.ok) {
+      showToast(res?.error || 'No se pudo procesar la solicitud.', 4000);
+      return;
+    }
+    if (res.snapshot) applyLiveSnapshot(res.snapshot);
+    renderAdminPanel();
+    sound.playSoftClick();
+    showToast(
+      decision === 'approved'
+        ? `✅ ¡${participant.name} fue aprobado y recibió sus 50 ❤️ de bienvenida!`
+        : `🗑️ Solicitud de ${participant.name} rechazada y eliminada.`,
+      4200
+    );
+  } catch {
+    showToast('Error de conexión al revisar solicitud.', 3600);
+  }
+}
 
 async function adminToggleBan(participant) {
   if (!isCurrentUserAdmin() || !currentUser?.id) return;
@@ -2560,21 +2664,65 @@ async function adminDeleteChatMessage(chatId) {
 function renderAdminPanel() {
   if (!isCurrentUserAdmin()) return;
   const all = community.participants || [];
-  if (el.adminParticipantsCount) el.adminParticipantsCount.textContent = String(all.length);
+  const pendingList = all.filter((p) => !p.banned && p.approvalStatus === 'pending');
+  const approvedList = all.filter((p) => p.banned || p.approvalStatus !== 'pending');
+
+  const pendingSection = document.getElementById('admin-pending-section');
+  const pendingCountEl = document.getElementById('admin-pending-count');
+  const pendingListEl = document.getElementById('admin-pending-list');
+  if (pendingSection && pendingListEl) {
+    pendingSection.hidden = pendingList.length === 0;
+    if (pendingCountEl) pendingCountEl.textContent = String(pendingList.length);
+    pendingListEl.innerHTML = '';
+    pendingList.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'admin-row';
+      row.innerHTML = `
+        <div class="admin-row__head">
+          <strong></strong>
+          <span class="request-status">${p.deviceAlert ? '⚠️ Mismo equipo' : '⏳ Pendiente'}</span>
+        </div>
+        <div class="admin-row__meta"></div>
+        <div class="admin-row__actions"></div>
+      `;
+      row.querySelector('strong').textContent = p.name;
+      row.querySelector('.admin-row__meta').textContent =
+        `${p.email || ''}${p.deviceAlert ? ' · ⚠️ Coincide huella con otro perfil' : ' · Esperando aprobación'}`;
+
+      const actions = row.querySelector('.admin-row__actions');
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'participant-btn participant-btn--primary';
+      approveBtn.textContent = '✅ Aprobar (+50 ❤️)';
+      approveBtn.addEventListener('click', () => adminReviewPending(p, 'approved'));
+      actions.appendChild(approveBtn);
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.type = 'button';
+      rejectBtn.className = 'participant-btn admin-btn-danger';
+      rejectBtn.textContent = '🗑️ Rechazar';
+      rejectBtn.addEventListener('click', () => adminReviewPending(p, 'rejected'));
+      actions.appendChild(rejectBtn);
+
+      pendingListEl.appendChild(row);
+    });
+  }
+
+  if (el.adminParticipantsCount) el.adminParticipantsCount.textContent = String(approvedList.length);
 
   if (el.adminParticipantsList) {
     el.adminParticipantsList.innerHTML = '';
-    if (all.length === 0) {
-      el.adminParticipantsList.innerHTML = '<p class="drawer__sub">Aún no hay participantes registrados.</p>';
+    if (approvedList.length === 0) {
+      el.adminParticipantsList.innerHTML = '<p class="drawer__sub">Aún no hay participantes aprobados.</p>';
     } else {
-      all.forEach((p) => {
+      approvedList.forEach((p) => {
         const isMe = p.id === currentUser?.id;
         const row = document.createElement('div');
         row.className = `admin-row${p.banned ? ' admin-row--banned' : ''}`;
         row.innerHTML = `
           <div class="admin-row__head">
             <strong></strong>
-            <span class="request-status">${p.banned ? '🚫 Baneado' : p.role === 'admin' ? '🛡️ Admin' : 'Activo'}</span>
+            <span class="request-status">${p.banned ? '🚫 Baneado' : p.role === 'admin' ? '🛡️ Admin' : p.deviceAlert ? '⚠️ Revisar equipo' : 'Activo'}</span>
           </div>
           <div class="admin-row__meta"></div>
           <div class="admin-row__actions"></div>
@@ -2776,10 +2924,12 @@ el.authForm?.addEventListener('submit', async (e) => {
     renderCommunityUI();
     renderShopUI();
     showToast(
-      activeAuthTab === 'register'
-        ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!`
-        : `🎄 ¡Hola de nuevo, ${currentUser.name}!`,
-      5200
+      res.pendingApproval || currentUser.approvalStatus === 'pending'
+        ? `⏳ ¡Solicitud recibida, ${currentUser.name}! Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; al aprobarse se activarán tus 50 ❤️ automáticamente ✨`
+        : activeAuthTab === 'register'
+          ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!`
+          : `🎄 ¡Hola de nuevo, ${currentUser.name}!`,
+      6800
     );
   } finally {
     if (el.btnAuthSubmit) el.btnAuthSubmit.disabled = false;
@@ -2799,6 +2949,10 @@ function performLogout({ reason = 'manual' } = {}) {
   state.gifts = [];
   TreeStore.save(state);
   if (el.btnAdminPanel) el.btnAdminPanel.hidden = true;
+  const adminPendingBadge = document.getElementById('admin-pending-badge');
+  if (adminPendingBadge) adminPendingBadge.hidden = true;
+  const pendingBanner = document.getElementById('pending-approval-banner');
+  if (pendingBanner) pendingBanner.hidden = true;
   const btnTopbarLogout = document.getElementById('btn-topbar-logout');
   if (btnTopbarLogout) btnTopbarLogout.hidden = true;
   closeDrawers(true);
@@ -2881,7 +3035,9 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
     isPublicRevealOpen: Boolean(fresh.isPublicRevealOpen),
     onlineClients: Number(fresh.onlineClients) || 1,
     viewerBanned: Boolean(fresh.viewerBanned),
+    viewerApprovalStatus: fresh.viewerApprovalStatus || (currentUser?.approvalStatus || 'guest'),
     viewerRole: fresh.viewerRole || (currentUser?.role || 'guest'),
+    pendingCount: Number(fresh.pendingCount) || 0,
   };
   CommunityStore.save(community);
   syncOwnStateFromCommunity();
@@ -2892,7 +3048,9 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
     handledDeepLink = true;
     const requestedTree = new URLSearchParams(window.location.search).get('tree');
     if (requestedTree && requestedTree !== currentUser?.id) {
-      const target = community.participants.find((p) => p.id === requestedTree && !p.banned);
+      const target = community.participants.find(
+        (p) => p.id === requestedTree && !p.banned && p.approvalStatus !== 'pending'
+      );
       if (target) visitingParticipantId = target.id;
     }
   }
@@ -3018,6 +3176,15 @@ CommunityStore.initLiveSync(
         ? meta.giftId
         : null;
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
+
+    // Real-time private notification ONLY for Admin when someone awaits approval
+    if (isCurrentUserAdmin() && meta?.reason === 'participant_pending') {
+      sound.playSparkle();
+      showToast(
+        `🛡️ Nueva solicitud pendiente: ${meta.name || 'Participante'}. Ábrela en tu panel Admin para aprobar en 1 clic.`,
+        6400
+      );
+    }
 
     // Real-time recipient notifications!
     if (currentUser?.id && meta?.targetId === currentUser.id && meta?.buyerId !== currentUser.id) {

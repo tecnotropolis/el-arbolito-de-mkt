@@ -57,11 +57,14 @@ export const CommunityStore = {
         participants: Array.isArray(snap.participants) ? snap.participants : [],
         chat: Array.isArray(snap.chat) ? snap.chat : [],
         krampusLog: Array.isArray(snap.krampusLog) ? snap.krampusLog : [],
+        appVersion: snap.appVersion || '',
         revealAt: snap.revealAt || PUBLIC_REVEAL_ISO,
         isPublicRevealOpen: Boolean(snap.isPublicRevealOpen),
         onlineClients: Number(snap.onlineClients) || 1,
         viewerBanned: Boolean(snap.viewerBanned),
+        viewerApprovalStatus: snap.viewerApprovalStatus || 'guest',
         viewerRole: snap.viewerRole || 'guest',
+        pendingCount: Number(snap.pendingCount) || 0,
       };
       this.save(normalized);
       return normalized;
@@ -75,6 +78,15 @@ export const CommunityStore = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, adminCode }),
+    });
+    return res.json();
+  },
+
+  async approveParticipant(adminId, targetId, decision = 'approved') {
+    const res = await fetch('./api/admin/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, targetId, decision }),
     });
     return res.json();
   },

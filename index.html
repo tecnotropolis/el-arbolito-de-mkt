@@ -122,6 +122,7 @@
           >
             <span aria-hidden="true">🛡️</span>
             <span>Admin</span>
+            <span id="admin-pending-badge" class="live-badge" hidden>0</span>
           </button>
 
           <button
@@ -216,6 +217,14 @@
         <button type="button" id="btn-return-my-tree" class="visiting-banner__btn">
           ← Mi árbol
         </button>
+      </div>
+
+      <!-- Floating Banner when Newly Registered Account Awaits Admin Approval -->
+      <div id="pending-approval-banner" class="visiting-banner" role="status" aria-live="polite" hidden>
+        <span class="visiting-banner__lock" aria-hidden="true">⏳</span>
+        <span id="pending-approval-text" class="visiting-banner__text">
+          Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; al aprobarse se activará todo automáticamente.
+        </span>
       </div>
 
       <!-- Weightless Interactive Left Editorial Rail -->
@@ -805,6 +814,11 @@
           <button type="button" id="btn-admin-broadcast-refresh" class="btn btn--primary btn--full">
             🔄 Actualizar app a todos los conectados ahora
           </button>
+        </div>
+
+        <div id="admin-pending-section" class="admin-section" hidden>
+          <p class="option-group__label">⏳ Solicitudes pendientes de aprobación (<span id="admin-pending-count">0</span>)</p>
+          <div id="admin-pending-list" class="admin-list"></div>
         </div>
 
         <div class="admin-section">
