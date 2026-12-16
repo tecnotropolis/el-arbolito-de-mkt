@@ -61,10 +61,94 @@
 
       <!-- Top Navigation Bar -->
       <header class="topbar">
-        <a href="#top" id="brand-link" class="wordmark" aria-label="Mi Árbol de Navidad">
-          <span class="wordmark__emblem" aria-hidden="true">✦</span>
-          <span class="wordmark__text">Mi Árbol de Navidad</span>
-        </a>
+        <div class="topbar__brand-row">
+          <a href="#top" id="brand-link" class="wordmark" aria-label="Mi Árbol de Navidad">
+            <span class="wordmark__emblem" aria-hidden="true">✦</span>
+            <span class="wordmark__text">Mi Árbol de Navidad</span>
+          </a>
+
+          <div class="topbar__utils">
+            <button
+              type="button"
+              id="btn-atmosphere"
+              class="icon-btn"
+              aria-label="Cambiar atmósfera cálida"
+              title="Cambiar atmósfera"
+            >
+              <svg id="icon-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+              <svg id="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="btn-snow"
+              class="icon-btn"
+              aria-pressed="true"
+              aria-label="Alternar nieve mágica"
+              title="Alternar nieve mágica"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="btn-sound"
+              class="icon-btn"
+              aria-pressed="false"
+              aria-label="Activar sonido mágico"
+              title="Activar sonido mágico"
+            >
+              <svg id="icon-sound-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <line x1="22" x2="16" y1="9" y2="15" />
+                <line x1="16" x2="22" y1="9" y2="15" />
+              </svg>
+              <svg id="icon-sound-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            </button>
+
+            <label class="lang-select-wrap" aria-label="Idioma">
+              <select id="lang-select" class="lang-select">
+                <option value="es">ES</option>
+                <option value="en">EN</option>
+                <option value="pt">PT</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              id="btn-refresh-app"
+              class="icon-btn"
+              aria-label="Actualizar aplicación y ver nuevas integraciones"
+              title="Actualizar app · Cargar nuevas mejoras"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="btn-help"
+              class="icon-btn"
+              aria-label="Cómo funciona"
+              title="Cómo funciona"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+          </div>
+        </div>
 
         <div class="topbar__controls">
           <button
@@ -123,86 +207,6 @@
             <span aria-hidden="true">🛡️</span>
             <span>Admin</span>
             <span id="admin-pending-badge" class="live-badge" hidden>0</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-atmosphere"
-            class="icon-btn"
-            aria-label="Cambiar atmósfera cálida"
-            title="Cambiar atmósfera"
-          >
-            <svg id="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
-            <svg id="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            id="btn-snow"
-            class="icon-btn"
-            aria-pressed="true"
-            aria-label="Alternar nieve mágica"
-            title="Alternar nieve mágica"
-          >
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            id="btn-sound"
-            class="icon-btn"
-            aria-pressed="false"
-            aria-label="Activar sonido mágico"
-            title="Activar sonido mágico"
-          >
-            <svg id="icon-sound-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
-              <line x1="22" x2="16" y1="9" y2="15" />
-              <line x1="16" x2="22" y1="9" y2="15" />
-            </svg>
-            <svg id="icon-sound-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          </button>
-
-          <label class="lang-select-wrap" aria-label="Idioma">
-            <select id="lang-select" class="lang-select">
-              <option value="es">ES</option>
-              <option value="en">EN</option>
-              <option value="pt">PT</option>
-            </select>
-          </label>
-
-          <button
-            type="button"
-            id="btn-refresh-app"
-            class="icon-btn"
-            aria-label="Actualizar aplicación y ver nuevas integraciones"
-            title="Actualizar app · Cargar nuevas mejoras"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            id="btn-help"
-            class="icon-btn"
-            aria-label="Cómo funciona"
-            title="Cómo funciona"
-          >
-            <span aria-hidden="true">?</span>
           </button>
         </div>
       </header>

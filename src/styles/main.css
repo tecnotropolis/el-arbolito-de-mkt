@@ -3098,8 +3098,31 @@ input[type='password']:focus {
   color: #ffb8b2 !important;
 }
 
+/* Desktop alignment for split topbar groups */
+@media (min-width: 900px) {
+  .topbar__brand-row {
+    display: contents;
+  }
+  .topbar__controls {
+    order: 2;
+    margin-left: auto;
+  }
+  .topbar__utils {
+    order: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 8px;
+  }
+  .wordmark {
+    order: 1;
+  }
+}
+
 /* ==========================================================================
-   Uniform, High-Performance Mobile Layout (< 900px) for Android & iPhone
+   Sleek, Refined Mobile Layout (< 900px) for iPhone & Android
+   - Max 2 compact topbar rows (~68px total) so the tree star shines 100% clear
+   - Compact bottom dock (~182px) with delicate proportions and generous 3D view
    ========================================================================== */
 @media (max-width: 899px) {
   /* Lighter blur cuts mobile GPU cost by ~50% while staying elegant */
@@ -3115,125 +3138,251 @@ input[type='password']:focus {
   }
 
   .topbar {
-    padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+    padding: max(6px, env(safe-area-inset-top)) 10px 6px;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 5px;
   }
 
-  .wordmark {
-    justify-content: center;
-    font-size: 0.96rem;
-  }
-
-  .topbar__controls {
+  /* Row 1: Delicate wordmark left + compact circular icons right (never wraps!) */
+  .topbar__brand-row {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
     align-items: center;
+    justify-content: space-between;
     gap: 6px;
     width: 100%;
   }
 
-  .topbar__controls .pill-toggle {
-    height: 32px;
-    padding: 0 10px;
-    font-size: 0.74rem;
-    flex: 0 1 auto;
+  .wordmark {
+    justify-content: flex-start;
+    font-size: 0.84rem;
+    gap: 5px;
+    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
   }
 
-  .topbar__controls .icon-btn,
-  .topbar__controls .lang-select {
-    height: 32px;
-    min-width: 32px;
+  .wordmark__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar__utils {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .topbar__utils .icon-btn,
+  .topbar__utils .lang-select {
+    height: 26px;
+    min-width: 26px;
+    width: 26px;
+    padding: 0;
+    font-size: 0.66rem;
+    border-radius: 999px;
+  }
+
+  .topbar__utils .lang-select-wrap {
+    display: none;
+  }
+
+  /* Row 2: Single sleek horizontal pill strip (fits all 5 pills cleanly on 390px iPhone!) */
+  .topbar__controls {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 1px;
+  }
+
+  .topbar__controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar__controls .pill-toggle {
+    height: 25px;
+    padding: 0 7px;
+    font-size: 0.62rem;
+    gap: 3px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  .topbar__controls .hearts-word {
+    display: none;
+  }
+
+  .topbar__controls #account-pill-label {
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    vertical-align: bottom;
   }
 
   .visiting-banner {
-    top: calc(108px + env(safe-area-inset-top));
+    top: calc(74px + env(safe-area-inset-top));
     left: 10px;
     right: 10px;
     transform: none;
     max-width: none;
-    font-size: 0.74rem;
-    padding: 8px 10px;
+    font-size: 0.68rem;
+    padding: 6px 10px;
+    gap: 6px;
   }
 
-  /* Uniform compact bottom dock leaving center 3D tree & elves completely clear */
+  /* Refined compact bottom dock leaving generous 3D stage for tree + star + elves */
   .editorial-rail {
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(8px, env(safe-area-inset-bottom));
     top: auto;
     width: auto;
     max-width: none;
     transform: none;
-    padding: 12px 14px;
-    gap: 8px;
-    border-radius: 20px;
+    padding: 9px 11px;
+    gap: 5px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
   }
 
   .editorial-rail__head {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
     align-items: baseline;
-    gap: 2px 10px;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 0;
+    border-bottom: none;
   }
 
   .editorial-rail__eyebrow {
-    grid-column: 1 / -1;
-    font-size: 0.68rem;
+    display: none;
   }
 
   .editorial-rail__title {
-    font-size: 1.32rem;
-    line-height: 1.12;
+    font-size: 0.96rem;
+    line-height: 1.15;
+    font-weight: 500;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .editorial-rail__meta,
-  .editorial-rail__countdown {
-    font-size: 0.74rem;
+  .editorial-rail__status {
+    font-size: 0.68rem;
+    gap: 5px;
+    margin: 0;
+  }
+
+  .editorial-rail__sub {
+    display: none;
   }
 
   .gift-explorer {
-    padding-top: 6px;
+    padding-top: 2px;
+    border-top: none;
+    gap: 4px;
+  }
+
+  .gift-explorer__head {
     gap: 6px;
+  }
+
+  .gift-explorer__label {
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+  }
+
+  .magic-actions {
+    gap: 5px;
+  }
+
+  .magic-trigger {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 0.65rem;
+    gap: 4px;
   }
 
   .gift-pills {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 2px;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+    gap: 5px;
     -webkit-overflow-scrolling: touch;
   }
 
+  .gift-pills:empty {
+    display: none;
+  }
+
+  .gift-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gift-pill {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 0.65rem;
+  }
+
   .editorial-rail__footer {
-    gap: 8px;
+    gap: 6px;
   }
 
   .mood-bar {
     display: flex;
     justify-content: center;
-    padding: 4px 0;
+    align-items: center;
+    gap: 7px;
+    padding: 1px 0;
+  }
+
+  .mood-dot {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mood-bar__label {
+    font-size: 0.68rem;
+    margin-left: 2px;
   }
 
   .btn--rail {
-    height: 42px;
-    font-size: 0.86rem;
+    height: 36px;
+    font-size: 0.78rem;
+    padding: 0 14px;
     width: 100%;
     justify-content: center;
+    border-radius: 999px;
   }
 
-  /* Evenly distributed 4-column secondary links grid on phones */
+  .btn--rail svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Evenly distributed 4-column delicate secondary dock on phones */
   .editorial-rail__links {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
     justify-items: stretch;
-    gap: 5px;
+    gap: 4px;
     width: 100%;
-    padding: 5px;
-    border-radius: 14px;
+    padding: 3px;
+    border-radius: 12px;
   }
 
   .editorial-rail__sep {
@@ -3242,21 +3391,21 @@ input[type='password']:focus {
 
   .editorial-rail__links .text-link {
     width: 100%;
-    min-height: 40px;
+    min-height: 35px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 1px;
     text-align: center;
-    font-size: 0.66rem;
-    line-height: 1.15;
-    padding: 5px 3px;
-    border-radius: 10px;
+    font-size: 0.61rem;
+    line-height: 1.1;
+    padding: 4px 2px;
+    border-radius: 9px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    background: color-mix(in srgb, var(--surface) 45%, transparent);
-    border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    background: color-mix(in srgb, var(--surface) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   }
 
   .drawer {

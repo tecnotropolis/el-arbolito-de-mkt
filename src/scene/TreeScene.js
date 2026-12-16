@@ -739,9 +739,9 @@ export class TreeScene {
       this.desiredDistance = 9.4;
     } else {
       const minDistForWidth =
-        5.1 / (2 * Math.tan(THREE.MathUtils.degToRad(19)) * Math.max(aspect, 0.38));
-      this.desiredDistance = THREE.MathUtils.clamp(minDistForWidth, 11.4, 14.4);
-      this.desiredTarget.set(0, 0.72, 0);
+        6.1 / (2 * Math.tan(THREE.MathUtils.degToRad(19)) * Math.max(aspect, 0.42));
+      this.desiredDistance = THREE.MathUtils.clamp(minDistForWidth, 12.8, 16.2);
+      this.desiredTarget.set(0, 1.25, 0);
     }
 
     if (snap) {
