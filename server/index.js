@@ -21,14 +21,17 @@ const PUBLIC_REVEAL_MS = Date.parse(PUBLIC_REVEAL_ISO);
 const WELCOME_HEARTS = 50;
 const KRAMPUS_PRICE = 200;
 
-// Admin configuration: owner email auto-elevated + optional ADMIN_ACCESS_CODE env override
+// Stealth Admin configuration: ONLY exclusive owner account (never exposed to other users)
 const ADMIN_EMAILS = new Set(
-  (process.env.ADMIN_EMAILS || 'gerenciamercadeo.vipphone@gmail.com')
+  (
+    process.env.ADMIN_EMAILS ||
+    'genrenciamercadeo.vipphone@gmail.com,gerenciamercadeo.vipphone@gmail.com'
+  )
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
 );
-const ADMIN_ACCESS_CODE = (process.env.ADMIN_ACCESS_CODE || 'MKT-ADMIN-2026').trim();
+const ADMIN_NAMES = new Set(['marlitosea']);
 
 const BARE_TREE_CONFIG = {
   glaze: 'snow_white',
@@ -103,7 +106,10 @@ async function loadInitialDb() {
         schemaVersion: 3,
         version: Number(parsed.version) || 1,
         updatedAt: parsed.updatedAt || new Date().toISOString(),
-        participants: parsed.participants,
+        participants: parsed.participants.map((p) => ({
+          ...p,
+          role: isEmailAdmin(p.email) ? 'admin' : 'member',
+        })),
         chat: Array.isArray(parsed.chat) ? parsed.chat : [],
       };
       console.log(`[server] Loaded clean production DB v3 (${dbState.participants.length} participants)`);
@@ -228,13 +234,19 @@ function getGiftHeartValue(gift) {
   return gift?.shape === 'tall' || gift?.shape === 'hatbox' ? 20 : 10;
 }
 
+function isEmailAdmin(email) {
+  return ADMIN_EMAILS.has(String(email || '').trim().toLowerCase());
+}
+
 function isUserAdmin(participant) {
-  return Boolean(participant && participant.role === 'admin' && !participant.banned);
+  return Boolean(participant && !participant.banned && isEmailAdmin(participant.email));
 }
 
 /**
- * STRICT SERVER-SIDE PRIVACY, ANONYMITY & ADMIN SANITIZER:
- * - Admin: full visibility to inspect ALL gifts (content + sender) for community safety/moderation!
+ * STRICT SERVER-SIDE PRIVACY, ANONYMITY & STEALTH ADMIN SANITIZER:
+ * - Exclusive Stealth Admin (genrenciamercadeo.vipphone@gmail.com / gerenciamercadeo.vipphone@gmail.com):
+ *   full visibility to inspect ALL gifts (content + sender) for community safety/moderation,
+ *   while NEVER exposing their admin status to any other participant!
  * - Own tree (viewerId === participant.id): owner ALWAYS sees content AND who sent it.
  * - Visitor BEFORE Dec 25 10:00 AM VET: 100% locked (NO content, NO sender).
  * - Visitor ON/AFTER Dec 25 10:00 AM VET: content unlocked, SENDER PERMANENTLY HIDDEN!
@@ -301,10 +313,12 @@ function buildSanitizedSnapshot(viewerId) {
 
   const participants = visibleList.map((p) => {
     const isOwnTree = Boolean(viewerId && p.id === viewerId);
+    const pIsAdmin = isUserAdmin(p);
     return {
       id: p.id,
       name: p.name,
-      role: p.role || 'member',
+      // 100% STEALTH: non-admins ALWAYS see 'member' for everyone so nobody knows who is Admin!
+      role: isAdmin ? (pIsAdmin ? 'admin' : 'member') : 'member',
       banned: Boolean(p.banned),
       banReason: isAdmin ? p.banReason || '' : undefined,
       email: isAdmin || isOwnTree ? p.email : undefined,
@@ -326,6 +340,12 @@ function buildSanitizedSnapshot(viewerId) {
     };
   });
 
+  // Strip authorRole from chat messages so Marlitosea looks like a normal participant to everyone
+  const sanitizedChat = dbState.chat.slice(0, 120).map((m) => ({
+    ...m,
+    authorRole: 'member',
+  }));
+
   return {
     ok: true,
     version: dbState.version,
@@ -335,9 +355,9 @@ function buildSanitizedSnapshot(viewerId) {
     isPublicRevealOpen,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
-    viewerRole: viewer?.role || 'guest',
+    viewerRole: isAdmin ? 'admin' : viewer ? 'member' : 'guest',
     participants,
-    chat: dbState.chat.slice(0, 120),
+    chat: sanitizedChat,
   };
 }
 
@@ -463,7 +483,7 @@ async function handleApi(req, res, url) {
         return sendJson(res, 409, { ok: false, error: 'Ese correo ya está registrado. Prueba en "Ya tengo cuenta".' });
       }
 
-      const isAdmin = ADMIN_EMAILS.has(cleanEmail) || (adminCode && adminCode === ADMIN_ACCESS_CODE);
+      const isAdmin = isEmailAdmin(cleanEmail);
       const nowIso = new Date().toISOString();
       const participant = {
         id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -519,7 +539,6 @@ async function handleApi(req, res, url) {
       const body = await readJsonBody(req);
       const cleanEmail = String(body.email || '').trim().toLowerCase();
       const passHash = String(body.passHash || '').trim();
-      const adminCode = String(body.adminCode || '').trim();
 
       const participant = dbState.participants.find((p) => p.email === cleanEmail);
       if (!participant) {
@@ -534,15 +553,14 @@ async function handleApi(req, res, url) {
       if (participant.banned) {
         return sendJson(res, 403, {
           ok: false,
-          error: `Tu cuenta fue suspendida por el administrador por incumplir las normas de convivencia.${participant.banReason ? ` Motivo: ${participant.banReason}` : ''}`,
+          error: `Tu cuenta fue suspendida por incumplir las normas de convivencia.${participant.banReason ? ` Motivo: ${participant.banReason}` : ''}`,
         });
       }
 
-      if (ADMIN_EMAILS.has(cleanEmail) || (adminCode && adminCode === ADMIN_ACCESS_CODE)) {
-        if (participant.role !== 'admin') {
-          participant.role = 'admin';
-          persistDbAtomic();
-        }
+      const expectedRole = isEmailAdmin(cleanEmail) ? 'admin' : 'member';
+      if (participant.role !== expectedRole) {
+        participant.role = expectedRole;
+        persistDbAtomic();
       }
 
       sendJson(res, 200, {
@@ -551,7 +569,7 @@ async function handleApi(req, res, url) {
           id: participant.id,
           name: participant.name,
           email: participant.email,
-          role: participant.role || 'member',
+          role: expectedRole,
           treeName: participant.treeName,
           hearts: participant.hearts,
           usedKrampus: Boolean(participant.usedKrampus),
@@ -565,34 +583,9 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 6. Elevate logged-in user to Admin with secret Admin Access Code
+  // 6. Public code unlock disabled — Admin role is exclusively bound to owner email
   if (pathname === '/api/admin/unlock' && req.method === 'POST') {
-    try {
-      const body = await readJsonBody(req);
-      const actor = dbState.participants.find((p) => p.id === body.userId);
-      if (!actor || actor.banned) return sendJson(res, 401, { ok: false, error: 'Inicia sesión primero.' });
-      if (String(body.adminCode || '').trim() !== ADMIN_ACCESS_CODE) {
-        return sendJson(res, 403, { ok: false, error: 'Código de administrador incorrecto.' });
-      }
-      actor.role = 'admin';
-      notifyAllClients('admin_elevated', { userId: actor.id });
-      sendJson(res, 200, {
-        ok: true,
-        user: {
-          id: actor.id,
-          name: actor.name,
-          email: actor.email,
-          role: 'admin',
-          treeName: actor.treeName,
-          hearts: actor.hearts,
-          usedKrampus: Boolean(actor.usedKrampus),
-          createdAt: actor.createdAt,
-        },
-        snapshot: buildSanitizedSnapshot(actor.id),
-      });
-    } catch (err) {
-      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error de administrador' });
-    }
+    sendJson(res, 403, { ok: false, error: 'Acceso no autorizado.' });
     return;
   }
 

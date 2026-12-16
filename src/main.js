@@ -1779,7 +1779,6 @@ function renderCommunityUI() {
               <div class="participant-name-row">
                 <span class="participant-name"></span>
                 ${isSelf ? '<span class="participant-you-tag">Tú</span>' : ''}
-                ${p.role === 'admin' ? '<span class="participant-you-tag">🛡️ Admin</span>' : ''}
               </div>
               <div class="participant-activity"></div>
             </div>
@@ -1827,7 +1826,7 @@ function renderCommunityUI() {
         const badgeText = isKrampus
           ? '😈 Krampus'
           : msg.type === 'moderation'
-            ? '🛡️ Admin'
+            ? 'Aviso'
             : req
               ? req.status === 'accepted'
                 ? 'Cedido ✨'
@@ -1850,8 +1849,7 @@ function renderCommunityUI() {
           ${req ? '<div class="request-card__gift"></div>' : ''}
           <p class="request-card__msg"></p>
         `;
-        card.querySelector('.request-card__who').textContent =
-          msg.authorRole === 'admin' ? `🛡️ ${msg.authorName}` : msg.authorName;
+        card.querySelector('.request-card__who').textContent = msg.authorName;
         if (req) {
           card.querySelector('.request-card__gift').textContent =
             `🎁 Pide a ${req.targetOwnerName}: ${req.giftAnonymousLabel}`;
@@ -2509,9 +2507,9 @@ el.authForm?.addEventListener('submit', async (e) => {
     renderShopUI();
     showToast(
       activeAuthTab === 'register'
-        ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!${currentUser.role === 'admin' ? ' 🛡️ (Rol Administrador activo)' : ''}`
-        : `🎄 ¡Hola de nuevo, ${currentUser.name}!${currentUser.role === 'admin' ? ' 🛡️ (Rol Administrador activo)' : ''}`,
-      5800
+        ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!`
+        : `🎄 ¡Hola de nuevo, ${currentUser.name}!`,
+      5200
     );
   } finally {
     if (el.btnAuthSubmit) el.btnAuthSubmit.disabled = false;
