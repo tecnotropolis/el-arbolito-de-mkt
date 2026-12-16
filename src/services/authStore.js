@@ -202,9 +202,74 @@ export const AuthStore = {
         return { ok: false, error: data?.error || 'Correo o clave incorrectos.' };
       }
       this.saveSession(data.user);
-      return { ok: true, user: data.user, snapshot: data.snapshot };
+      return {
+        ok: true,
+        pendingApproval: Boolean(data.pendingApproval),
+        mustChangePassword: Boolean(data.mustChangePassword),
+        user: data.user,
+        snapshot: data.snapshot,
+      };
     } catch {
       return { ok: false, error: 'No pudimos conectar con el servidor en vivo. Intenta de nuevo.' };
+    }
+  },
+
+  async requestPasswordReset(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Ingresa tu correo electrónico registrado.' };
+    }
+    try {
+      const res = await fetch('./api/password/request-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      return await res.json();
+    } catch {
+      return { ok: false, error: 'Error de conexión al solicitar recuperación.' };
+    }
+  },
+
+  async confirmPasswordReset({ email, code, newPassword }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanCode = String(code || '').replace(/\s+/g, '').trim();
+    const cleanPass = String(newPassword || '');
+    if (cleanCode.length !== 6) {
+      return { ok: false, error: 'Ingresa el código de 6 dígitos.' };
+    }
+    if (cleanPass.length < 4) {
+      return { ok: false, error: 'La nueva clave debe tener al menos 4 caracteres.' };
+    }
+    const newPassHash = await hashPassword(cleanEmail, cleanPass);
+    try {
+      const res = await fetch('./api/password/confirm-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, code: cleanCode, newPassHash }),
+      });
+      return await res.json();
+    } catch {
+      return { ok: false, error: 'Error de conexión al restablecer clave.' };
+    }
+  },
+
+  async changePassword({ userId, email, currentPassword, newPassword }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (String(newPassword || '').length < 4) {
+      return { ok: false, error: 'La nueva clave debe tener al menos 4 caracteres.' };
+    }
+    const currentPassHash = await hashPassword(cleanEmail, String(currentPassword || ''));
+    const newPassHash = await hashPassword(cleanEmail, String(newPassword || ''));
+    try {
+      const res = await fetch('./api/password/change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, currentPassHash, newPassHash }),
+      });
+      return await res.json();
+    } catch {
+      return { ok: false, error: 'Error de conexión al cambiar clave.' };
     }
   },
 

@@ -82,7 +82,7 @@ export const GIFT_CATEGORIES = [
   { id: 'memory', icon: '💌', name: { es: 'Recuerdo del año', en: 'Year Memory', pt: 'Memória do ano' } },
 ];
 
-export const PUBLIC_REVEAL_ISO = '2026-12-25T10:00:00-04:00';
+export const PUBLIC_REVEAL_ISO = '2026-12-24T13:00:00-04:00';
 
 export const DEFAULT_TREE_CONFIG = {
   id: 'mi-arbol-2026',

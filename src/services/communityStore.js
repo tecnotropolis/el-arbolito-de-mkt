@@ -65,6 +65,8 @@ export const CommunityStore = {
         viewerApprovalStatus: snap.viewerApprovalStatus || 'guest',
         viewerRole: snap.viewerRole || 'guest',
         pendingCount: Number(snap.pendingCount) || 0,
+        pendingResetCount: Number(snap.pendingResetCount) || 0,
+        passwordResetRequests: Array.isArray(snap.passwordResetRequests) ? snap.passwordResetRequests : [],
       };
       this.save(normalized);
       return normalized;
@@ -87,6 +89,15 @@ export const CommunityStore = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ adminId, targetId, decision }),
+    });
+    return res.json();
+  },
+
+  async resetParticipantPassword(adminId, targetId, customTempPassword = '') {
+    const res = await fetch('./api/admin/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, targetId, customTempPassword }),
     });
     return res.json();
   },

@@ -243,7 +243,7 @@
           <span class="editorial-rail__sep" aria-hidden="true">·</span>
           <span id="live-clock" class="editorial-rail__clock num">10d 00h</span>
         </div>
-        <p id="unlock-countdown" class="editorial-rail__sub">Se abren el 25 de diciembre.</p>
+        <p id="unlock-countdown" class="editorial-rail__sub">Todos los regalos se abren el 24 de diciembre · 1:00 PM (VET).</p>
 
         <!-- Interactive Gift Explorer: hover orbits 3D tree to gift, click unwraps/wiggles -->
         <div class="gift-explorer" aria-label="Explorar regalos bajo el árbol">
@@ -518,7 +518,7 @@
         </fieldset>
 
         <p class="field__hint" style="margin-top:8px">
-          🎄 Apertura comunitaria de regalos ajenos: <strong>25 de diciembre · 10:00 AM (Hora de Venezuela)</strong>, manteniendo siempre el anonimato del remitente.
+          🎄 Todos los regalos están sellados hasta el <strong>24 de diciembre · 1:00 PM (Hora de Venezuela)</strong>. Desde esa hora podrás abrir los tuyos y ver contenido ajeno manteniendo anónimo al remitente.
         </p>
       </div>
 
@@ -709,6 +709,12 @@
             <input type="password" id="auth-password" minlength="4" maxlength="64" required autocomplete="current-password" placeholder="Mínimo 4 caracteres" />
           </div>
 
+          <div id="auth-forgot-wrap" style="text-align:right;margin-top:-6px" hidden>
+            <button type="button" id="btn-open-forgot-password" class="inline-link-btn" style="font-size:0.78rem">
+              🔑 ¿Olvidaste tu clave? Recupérala aquí
+            </button>
+          </div>
+
           <div id="auth-terms-wrap" class="auth-terms-wrap">
             <label class="chat-attach-toggle">
               <input type="checkbox" id="auth-accept-terms" required />
@@ -722,10 +728,71 @@
             Crear mi árbol y recibir 50 ❤️ ✨
           </button>
 
+          <button type="button" id="btn-open-change-pass" class="btn btn--ghost btn--full" hidden>
+            🔑 Cambiar mi clave
+          </button>
+
           <button type="button" id="btn-auth-logout" class="btn btn--ghost btn--full" hidden>
             Cerrar sesión actual
           </button>
         </form>
+
+        <!-- Password Recovery Flow (Email code OR Admin-assisted reset) -->
+        <div id="auth-reset-panel" class="auth-form" hidden>
+          <p class="drawer__sub" style="margin-bottom:4px">
+            Ingresa tu correo registrado para solicitar un código de 6 dígitos a tu correo electrónico (o pedirle al organizador el reseteo directo de tu clave).
+          </p>
+          <div class="field">
+            <label for="reset-email" class="field__label">Correo electrónico registrado</label>
+            <input type="email" id="reset-email" maxlength="80" autocomplete="email" placeholder="tu.correo@ejemplo.com" />
+          </div>
+          <button type="button" id="btn-reset-send-code" class="btn btn--primary btn--full">
+            📧 Enviar código de recuperación
+          </button>
+
+          <p id="reset-status-msg" class="drawer__sub" style="margin-top:6px" hidden></p>
+
+          <div id="reset-step2-wrap" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)">
+            <div class="field">
+              <label for="reset-code" class="field__label">Código de 6 dígitos</label>
+              <input type="text" id="reset-code" maxlength="6" inputmode="numeric" placeholder="Ej. 482910" />
+            </div>
+            <div class="field">
+              <label for="reset-new-password" class="field__label">Nueva clave</label>
+              <input type="password" id="reset-new-password" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+            </div>
+            <button type="button" id="btn-reset-confirm" class="btn btn--primary btn--full">
+              ✅ Guardar nueva clave
+            </button>
+          </div>
+
+          <p id="reset-error" class="auth-error" hidden></p>
+          <button type="button" id="btn-reset-back-login" class="btn btn--ghost btn--full">
+            ← Volver a Iniciar sesión
+          </button>
+        </div>
+
+        <!-- Change Own Password Flow (when logged in, e.g. after Admin temp reset) -->
+        <div id="auth-change-pass-panel" class="auth-form" hidden>
+          <p class="drawer__sub" style="margin-bottom:4px">
+            Actualiza tu clave personal. Si el organizador te dio una clave temporal, escríbela en "Clave actual".
+          </p>
+          <div class="field">
+            <label for="change-current-pass" class="field__label">Clave actual (o temporal)</label>
+            <input type="password" id="change-current-pass" minlength="4" maxlength="64" placeholder="Tu clave actual" />
+          </div>
+          <div class="field">
+            <label for="change-new-pass" class="field__label">Nueva clave personal</label>
+            <input type="password" id="change-new-pass" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+          </div>
+          <p id="change-pass-error" class="auth-error" hidden></p>
+          <button type="button" id="btn-change-pass-submit" class="btn btn--primary btn--full">
+            ✅ Actualizar mi clave
+          </button>
+          <button type="button" id="btn-change-pass-back" class="btn btn--ghost btn--full">
+            ← Volver
+          </button>
+        </div>
       </div>
     </dialog>
 
@@ -765,7 +832,7 @@
         </div>
 
         <p class="modal__footnote">
-          Sincronizado en tiempo real para Web, Android e iPhone. El 25 de diciembre a las 10:00 AM (Hora de Venezuela) se abrirá el contenido de los regalos ajenos manteniendo el remitente siempre anónimo.
+          Sincronizado en tiempo real para Web, Android e iPhone. Todos los regalos permanecen cerrados hasta el 24 de diciembre a la 1:00 PM (Hora de Venezuela), manteniendo siempre el remitente anónimo para visitantes.
         </p>
       </div>
     </dialog>
@@ -791,7 +858,7 @@
             <strong>3. Chat Grupal solo de texto:</strong> El chat interno es exclusivamente para escritura y menciones con <code>@Participante</code>; no permite envío de archivos ni audios.
           </li>
           <li>
-            <strong>4. Privacidad y apertura navideña:</strong> Solo el dueño de cada árbol conoce quién le envió un regalo. A partir del <strong>25 de diciembre a las 10:00 AM (Hora de Venezuela)</strong> se abrirá el contenido de los regalos ajenos, manteniendo siempre el anonimato del remitente para los visitantes.
+            <strong>4. Privacidad y apertura navideña:</strong> Ningún participante puede abrir regalos hasta el <strong>24 de diciembre a la 1:00 PM (Hora de Venezuela)</strong>. A partir de esa hora podrás abrir tus regalos y ver quién te los envió, y ver el contenido de los regalos ajenos manteniendo siempre el anonimato del remitente para los visitantes.
           </li>
           <li>
             <strong>5. Moderación y facultad de baneo:</strong> El <strong>Administrador de la comunidad</strong> cuenta con plenas facultades para supervisar la experiencia, revisar el contenido de los regalos en caso de reporte o control, eliminar contenido inapropiado y <strong>banear o suspender de inmediato</strong> a cualquier participante que no sea amable o incumpla estas condiciones.
@@ -811,7 +878,7 @@
         <p class="drawer__eyebrow">🛡️ Administración Total · Comunidad Mercadeo</p>
         <h2 id="admin-title" class="modal__title">Panel de Administrador</h2>
         <p class="modal__desc">
-          Tienes acceso total para supervisar todos los regalos (con remitente y contenido), moderar el Chat Grupal y banear o reactivar participantes.
+          Tienes acceso total para aprobar registros, resetear contraseñas, supervisar todos los regalos (con remitente y contenido), moderar el Chat Grupal y banear o reactivar participantes.
         </p>
 
         <div class="admin-section" style="margin-bottom:14px">
@@ -824,6 +891,13 @@
           <p class="option-group__label">⏳ Solicitudes pendientes de aprobación (<span id="admin-pending-count">0</span>)</p>
           <div id="admin-pending-list" class="admin-list"></div>
         </div>
+
+        <div id="admin-resets-section" class="admin-section" hidden>
+          <p class="option-group__label">🔑 Solicitudes de recuperación de clave (<span id="admin-resets-count">0</span>)</p>
+          <div id="admin-resets-list" class="admin-list"></div>
+        </div>
+
+        <div id="admin-temp-pass-box" class="gift-quota-banner" hidden style="margin-bottom:12px"></div>
 
         <div class="admin-section">
           <p class="option-group__label">Participantes registrados (<span id="admin-participants-count">0</span>)</p>
@@ -881,17 +955,17 @@
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar ayuda">✕</button>
         <h2 id="help-title" class="modal__title">Cómo funciona Mi Árbol de Navidad</h2>
         <p class="modal__desc">
-          Experiencia 3D en tiempo real para el equipo de Mercadeo: decora tu árbol, intercambia hasta 5 regalos anónimos y celebra el 25 de diciembre.
+          Experiencia 3D en tiempo real para el equipo de Mercadeo: decora tu árbol, intercambia hasta 5 regalos anónimos y celebra el 24 de diciembre a la 1:00 PM.
         </p>
 
         <div class="faq-list">
           <details name="mkt-faq" open>
             <summary>¿Cómo empiezo y cuántos regalos puedo enviar?</summary>
-            <p>Tu árbol comienza nevado y sin adornos. Al registrarte con tu nombre, correo, clave y aceptar las Condiciones recibes <strong>50 ❤️ de bienvenida</strong>. Cada participante puede enviar hasta <strong>5 regalos en total</strong>: los regalos pequeños otorgan <strong>+10 ❤️</strong> a quien los recibe y los grandes <strong>+20 ❤️</strong>.</p>
+            <p>Tu árbol comienza nevado y sin adornos. Al registrarte con tu nombre, correo, clave y aceptar las Condiciones (1 perfil por persona/dispositivo), una vez aprobada tu cuenta recibes <strong>50 ❤️ de bienvenida</strong>. Cada participante puede enviar hasta <strong>5 regalos en total</strong>: los regalos pequeños otorgan <strong>+10 ❤️</strong> a quien los recibe y los grandes <strong>+20 ❤️</strong>.</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Quién puede ver el contenido y remitente de los regalos?</summary>
-            <p><strong>Solo tú</strong>, como dueño de tu árbol, puedes saber quién te envió un regalo. El <strong>25 de diciembre desde las 10:00 AM (Hora de Venezuela)</strong> los visitantes podrán ver el contenido de los regalos ajenos, pero <strong>el remitente siempre seguirá siendo anónimo</strong>.</p>
+            <summary>¿Cuándo se abren los regalos y quién ve el remitente?</summary>
+            <p><strong>Ningún participante puede abrir regalos antes del 24 de diciembre a la 1:00 PM (Hora de Venezuela).</strong> A partir de esa hora podrás abrir los regalos de tu árbol y ver quién te los envió, y los visitantes podrán ver el contenido de los regalos ajenos, pero <strong>el remitente siempre seguirá siendo anónimo</strong>.</p>
           </details>
           <details name="mkt-faq">
             <summary>¿Cómo funciona el Chat Grupal y los regalos de la Boutique?</summary>

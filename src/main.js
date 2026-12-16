@@ -282,7 +282,9 @@ function syncOwnStateFromCommunity() {
   }
   const adminPendingBadge = document.getElementById('admin-pending-badge');
   if (adminPendingBadge) {
-    const pCount = isCurrentUserAdmin() ? Number(community.pendingCount) || 0 : 0;
+    const pCount = isCurrentUserAdmin()
+      ? (Number(community.pendingCount) || 0) + (Number(community.pendingResetCount) || 0)
+      : 0;
     adminPendingBadge.textContent = String(pCount);
     adminPendingBadge.hidden = pCount === 0;
   }
@@ -429,27 +431,32 @@ const treeScene = new TreeScene(el.canvas, {
       openAuthModal('Inicia sesión o regístrate para interactuar. Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo.');
       return;
     }
+    if (isCurrentUserPending()) {
+      sound.playRattle();
+      treeScene.wiggleGift(giftId);
+      showToast(PENDING_LOCK_MSG, 5200);
+      return;
+    }
     const visitor = getActiveParticipant();
     const gifts = visitor ? visitor.gifts : state.gifts;
     const gift = gifts.find((g) => g.id === giftId);
     if (!gift) return;
 
+    // NOBODY (not even the tree owner!) can open gifts on the 3D tree before Dec 24 at 1:00 PM VET!
+    if (!isPublicRevealOpen() || gift.isLocked) {
+      sound.playRattle();
+      treeScene.wiggleGift(gift.id);
+      showToast(
+        visitor
+          ? `🔒 Regalo anónimo de ${visitor.name}. Todos los regalos se abren el 24 de diciembre a la 1:00 PM (Hora de Venezuela), sin revelar remitente. Puedes pedirlo en el Chat Grupal.`
+          : '🔒 ¡Aún no se pueden abrir! Ningún participante puede abrir sus regalos hasta el 24 de diciembre a la 1:00 PM (Hora de Venezuela) 🎄',
+        5600
+      );
+      return;
+    }
+
     if (visitor) {
-      // Admin has full visibility to inspect any gift (content + sender) for community safety!
-      if (isCurrentUserAdmin()) {
-        openGiftCard(gift, { forceAnonymousSender: false });
-        return;
-      }
-      if (!isPublicRevealOpen() || gift.isLocked) {
-        sound.playRattle();
-        treeScene.wiggleGift(gift.id);
-        showToast(
-          `🔒 Regalo anónimo de ${visitor.name}. Se podrá ver su contenido el 25 dic a las 10:00 AM (Hora de Venezuela), sin revelar remitente. Puedes pedirlo en el Chat Grupal.`,
-          5600
-        );
-        return;
-      }
-      openGiftCard(gift, { forceAnonymousSender: true });
+      openGiftCard(gift, { forceAnonymousSender: !isCurrentUserAdmin() });
       return;
     }
 
@@ -982,7 +989,7 @@ function updateMoodBar() {
 function updateLiveClock() {
   if (!el.liveClock) return;
   if (isPublicRevealOpen()) {
-    el.liveClock.textContent = '✦ 25 dic · Abierto';
+    el.liveClock.textContent = '✦ 24 dic · Abierto';
     return;
   }
   const diff = Math.max(0, getRevealTimestamp() - Date.now());
@@ -997,6 +1004,7 @@ function renderGiftPills() {
   el.giftPills.innerHTML = '';
   const visitor = getActiveParticipant();
   const gifts = visitor ? visitor.gifts : state.gifts;
+  const unlockedNow = isPublicRevealOpen();
 
   gifts.forEach((gift, idx) => {
     const colorHex = GIFT_COLORS.find((c) => c.id === gift.color)?.hex || '#e6c786';
@@ -1004,29 +1012,30 @@ function renderGiftPills() {
     btn.type = 'button';
     btn.className = 'gift-pill';
 
-    // STRICT ANONYMITY: Only the authenticated tree owner ever sees sender names!
-    const isOwnerViewingOwn = !visitor && Boolean(currentUser);
-    const labelText = isOwnerViewingOwn
+    const isGiftLocked = !unlockedNow || Boolean(gift.isLocked);
+    // STRICT ANONYMITY + DEC 24 1:00 PM LOCK:
+    // Nobody sees sender names before Dec 24 1:00 PM; after that ONLY the tree owner sees real senders!
+    const isOwnerUnlocked = !visitor && Boolean(currentUser) && !isGiftLocked;
+    const labelText = isOwnerUnlocked
       ? (gift.sender || `Regalo #${idx + 1}`).split('·')[0].trim()
       : `Regalo #${gift.anonymousIndex || idx + 1}`;
-    const hasMedia = Array.isArray(gift.attachments) && gift.attachments.length > 0;
-    const isLockedForVisitor = Boolean(visitor) && (!isPublicRevealOpen() || gift.isLocked);
+    const hasMedia = !isGiftLocked && Array.isArray(gift.attachments) && gift.attachments.length > 0;
 
-    btn.title = visitor
-      ? isLockedForVisitor
-        ? `🔒 Regalo #${idx + 1} (privado hasta el 25 dic · 10:00 AM VET)`
-        : `🎁 Regalo #${idx + 1} (ver contenido · remitente anónimo)`
-      : hasMedia
-        ? `${gift.sender || labelText} · Incluye multimedia`
-        : gift.sender || labelText;
+    btn.title = isGiftLocked
+      ? `🔒 Regalo #${idx + 1} (cerrado hasta el 24 dic · 1:00 PM VET)`
+      : visitor
+        ? `🎁 Regalo #${idx + 1} (ver contenido · remitente anónimo)`
+        : hasMedia
+          ? `${gift.sender || labelText} · Incluye multimedia`
+          : gift.sender || labelText;
 
-    const badge = visitor
-      ? isLockedForVisitor
-        ? '<span class="gift-pill__media-dot" aria-hidden="true">🔒</span>'
-        : '<span class="gift-pill__media-dot" aria-hidden="true">🎁</span>'
-      : hasMedia
-        ? '<span class="gift-pill__media-dot" aria-hidden="true">♪</span>'
-        : '';
+    const badge = isGiftLocked
+      ? '<span class="gift-pill__media-dot" aria-hidden="true">🔒</span>'
+      : visitor
+        ? '<span class="gift-pill__media-dot" aria-hidden="true">🎁</span>'
+        : hasMedia
+          ? '<span class="gift-pill__media-dot" aria-hidden="true">♪</span>'
+          : '';
 
     btn.innerHTML = `<span class="gift-pill__dot" style="background:${colorHex}"></span><span></span>${badge}`;
     btn.querySelectorAll('span')[1].textContent = labelText;
@@ -1046,17 +1055,25 @@ function renderGiftPills() {
         showToast('👀 Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Inicia sesión para interactuar.', 4800);
         return;
       }
+      if (isCurrentUserPending()) {
+        sound.playRattle();
+        treeScene.wiggleGift(gift.id);
+        showToast(PENDING_LOCK_MSG, 5200);
+        return;
+      }
+      if (isGiftLocked) {
+        sound.playRattle();
+        treeScene.wiggleGift(gift.id);
+        showToast(
+          visitor
+            ? `🔒 Regalo anónimo de ${visitor.name}. Todos los regalos se abren el 24 de diciembre a la 1:00 PM (Hora de Venezuela), sin revelar quién lo envió. Puedes pedirlo en el Chat Grupal.`
+            : '🔒 ¡Aún no se pueden abrir! Ningún participante puede abrir sus regalos hasta el 24 de diciembre a la 1:00 PM (Hora de Venezuela) 🎄',
+          5600
+        );
+        return;
+      }
       if (visitor) {
-        if (isLockedForVisitor) {
-          sound.playRattle();
-          treeScene.wiggleGift(gift.id);
-          showToast(
-            `🔒 Regalo anónimo de ${visitor.name}. Su contenido se abre el 25 dic a las 10:00 AM (Hora de Venezuela), siempre sin revelar quién lo envió. Puedes pedirlo en el Chat Grupal.`,
-            5600
-          );
-          return;
-        }
-        openGiftCard(gift, { forceAnonymousSender: true });
+        openGiftCard(gift, { forceAnonymousSender: !isCurrentUserAdmin() });
         return;
       }
       openGiftCard(gift, { forceAnonymousSender: false });
@@ -1144,14 +1161,14 @@ function updateCopyAndSummary() {
       ? `👀 Viendo ${visitor.treeName} (${displayedGifts.length} cajas de regalo) · Inicia sesión para interactuar o usar el Chat Grupal.`
       : isPublicRevealOpen()
         ? `🎁 Apertura navideña activa · Puedes ver el contenido de los regalos de ${visitor.name} (remitente siempre anónimo).`
-        : `🔒 Regalos secretos de ${visitor.name} · Su contenido abre el 25 dic · 10:00 AM (Hora de Venezuela), sin mostrar remitente.`;
+        : `🔒 Regalos secretos de ${visitor.name} · Todos se abren el 24 dic · 1:00 PM (Hora de Venezuela), sin mostrar remitente.`;
   } else if (!currentUser) {
     el.unlockCountdown.textContent =
       '👀 Modo solo lectura · Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Ingresa para participar.';
   } else {
     el.unlockCountdown.textContent = isPublicRevealOpen()
       ? '🎄 ¡Feliz Navidad! Toca cualquiera de tus regalos (solo tú sabes quién los envió).'
-      : `Solo tú ves quién te envió tus regalos · Los demás podrán ver contenidos ajenos el 25 dic · 10:00 AM (VET).`;
+      : '🔒 Todos los regalos están sellados hasta el 24 dic · 1:00 PM (Hora de Venezuela).';
   }
 
   el.dragHintText.textContent = dict.dragHint;
@@ -1163,14 +1180,14 @@ function updateCopyAndSummary() {
     el.btnCustomizeTree.hidden = Boolean(visitor);
   }
   if (el.btnVisitingAsk) {
-    el.btnVisitingAsk.hidden = !currentUser;
+    el.btnVisitingAsk.hidden = !isCurrentUserApproved();
   }
   if (el.visitingBanner) {
     el.visitingBanner.hidden = !visitor;
     if (visitor && el.visitingBannerText) {
       el.visitingBannerText.textContent = isPublicRevealOpen()
         ? `Viendo ${visitor.treeName} · ${displayedGifts.length} regalos (remitentes anónimos)`
-        : `Viendo ${visitor.treeName} · ${displayedGifts.length} regalos (cerrados hasta 25 dic · 10 AM VET)`;
+        : `Viendo ${visitor.treeName} · ${displayedGifts.length} regalos (cerrados hasta 24 dic · 1:00 PM VET)`;
     }
   }
 
@@ -1190,11 +1207,11 @@ function updateCopyAndSummary() {
   document.getElementById('legend-color').textContent = dict.color;
   document.getElementById('legend-ribbon').textContent = dict.ribbon;
   document.getElementById('label-sender').textContent = dict.yourName;
-  document.getElementById('sender-hint').textContent = 'Solo el dueño del árbol podrá saber quién lo envió (anónimo para los demás).';
+  document.getElementById('sender-hint').textContent = 'Solo el dueño del árbol podrá saber quién lo envió el 24 dic · 1:00 PM (anónimo para los demás).';
   el.giftSenderInput.placeholder = currentUser?.name || dict.yourNamePlaceholder;
   document.getElementById('legend-category').textContent = dict.category;
   document.getElementById('label-message').textContent = dict.yourMessage;
-  document.getElementById('message-hint').textContent = 'Privado hasta el 25 de diciembre · 10:00 AM (Hora de Venezuela).';
+  document.getElementById('message-hint').textContent = 'Sellado para todos hasta el 24 de diciembre · 1:00 PM (Hora de Venezuela).';
   el.giftMessageInput.placeholder = dict.yourMessagePlaceholder;
   el.btnGiftNext.textContent = `${dict.nextMessage} →`;
   el.btnGiftBack.textContent = `← ${dict.backBox}`;
@@ -1725,7 +1742,7 @@ function switchToTreeView(participantId) {
         ? `🛡️ Viendo ${visitor.treeName} en modo Administrador (${activeGifts.length} regalos visibles).`
         : isPublicRevealOpen()
           ? `🎄 Visitando ${visitor.treeName} (${activeGifts.length} regalos · contenidos abiertos, remitentes anónimos).`
-          : `🎄 Visitando ${visitor.treeName} (${activeGifts.length} regalos cerrados hasta el 25 dic · 10:00 AM VET).`,
+          : `🎄 Visitando ${visitor.treeName} (${activeGifts.length} regalos cerrados hasta el 24 dic · 1:00 PM VET).`,
       4800
     );
   } else {
@@ -2708,6 +2725,54 @@ function renderAdminPanel() {
     });
   }
 
+  // Password reset requests (codes requested via Forgot Password)
+  const resetsSection = document.getElementById('admin-resets-section');
+  const resetsCountEl = document.getElementById('admin-resets-count');
+  const resetsListEl = document.getElementById('admin-resets-list');
+  const resetReqs = Array.isArray(community.passwordResetRequests) ? community.passwordResetRequests : [];
+  if (resetsSection && resetsListEl) {
+    resetsSection.hidden = resetReqs.length === 0;
+    if (resetsCountEl) resetsCountEl.textContent = String(resetReqs.length);
+    resetsListEl.innerHTML = '';
+    resetReqs.forEach((req) => {
+      const row = document.createElement('div');
+      row.className = 'admin-row';
+      row.innerHTML = `
+        <div class="admin-row__head">
+          <strong></strong>
+          <span class="request-status">🔑 Código: <code></code></span>
+        </div>
+        <div class="admin-row__meta"></div>
+        <div class="admin-row__actions"></div>
+      `;
+      row.querySelector('strong').textContent = req.name;
+      row.querySelector('code').textContent = req.code;
+      row.querySelector('.admin-row__meta').textContent = `${req.email} · Código válido 20 min`;
+
+      const actions = row.querySelector('.admin-row__actions');
+      const copyCodeBtn = document.createElement('button');
+      copyCodeBtn.type = 'button';
+      copyCodeBtn.className = 'participant-btn';
+      copyCodeBtn.textContent = '📋 Copiar código';
+      copyCodeBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(req.code).catch(() => {});
+        showToast(`📋 Código ${req.code} copiado para ${req.name}.`, 3500);
+      });
+      actions.appendChild(copyCodeBtn);
+
+      const directResetBtn = document.createElement('button');
+      directResetBtn.type = 'button';
+      directResetBtn.className = 'participant-btn participant-btn--primary';
+      directResetBtn.textContent = '🔑 Resetear clave ahora';
+      directResetBtn.addEventListener('click', () =>
+        adminResetPassword({ id: req.participantId, name: req.name, email: req.email })
+      );
+      actions.appendChild(directResetBtn);
+
+      resetsListEl.appendChild(row);
+    });
+  }
+
   if (el.adminParticipantsCount) el.adminParticipantsCount.textContent = String(approvedList.length);
 
   if (el.adminParticipantsList) {
@@ -2753,6 +2818,13 @@ function renderAdminPanel() {
         actions.appendChild(visitBtn);
 
         if (!isMe) {
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.className = 'participant-btn';
+          resetBtn.textContent = '🔑 Resetear clave';
+          resetBtn.addEventListener('click', () => adminResetPassword(p));
+          actions.appendChild(resetBtn);
+
           const banBtn = document.createElement('button');
           banBtn.type = 'button';
           banBtn.className = `participant-btn${p.banned ? ' participant-btn--primary' : ' admin-btn-danger'}`;
@@ -2829,6 +2901,37 @@ function renderAdminPanel() {
   }
 }
 
+async function adminResetPassword(participant) {
+  if (!isCurrentUserAdmin() || !currentUser?.id) return;
+  try {
+    const res = await CommunityStore.resetParticipantPassword(currentUser.id, participant.id);
+    if (!res?.ok) {
+      showToast(res?.error || 'No se pudo resetear la clave.', 4200);
+      return;
+    }
+    if (res.snapshot) applyLiveSnapshot(res.snapshot);
+    renderAdminPanel();
+    sound.playSoftClick();
+    const tempBox = document.getElementById('admin-temp-pass-box');
+    if (tempBox) {
+      tempBox.hidden = false;
+      tempBox.innerHTML = `
+        <div>🔑 Clave temporal de <strong></strong>: <code style="font-size:0.95rem;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,0.3)"></code></div>
+        <button type="button" class="participant-btn participant-btn--primary" style="margin-top:6px">📋 Copiar clave temporal</button>
+      `;
+      tempBox.querySelector('strong').textContent = res.targetName;
+      tempBox.querySelector('code').textContent = res.tempPassword;
+      tempBox.querySelector('button').addEventListener('click', () => {
+        navigator.clipboard?.writeText(res.tempPassword).catch(() => {});
+        showToast(`📋 Clave temporal ${res.tempPassword} copiada para enviar a ${res.targetName}.`, 4200);
+      });
+    }
+    showToast(`🔑 Clave de ${res.targetName} reseteada a: ${res.tempPassword}`, 6500);
+  } catch {
+    showToast('Error de conexión al resetear clave.', 3800);
+  }
+}
+
 el.btnAdminPanel?.addEventListener('click', () => {
   if (!isCurrentUserAdmin()) return;
   sound.playSoftClick();
@@ -2837,15 +2940,37 @@ el.btnAdminPanel?.addEventListener('click', () => {
 });
 
 // ============================================================================
-// Simple Registration & Login (+50 ❤️ Bienvenida + Condiciones obligatorias)
+// Simple Registration, Login, Email Recovery & Password Change
 // ============================================================================
+const authResetPanel = document.getElementById('auth-reset-panel');
+const authChangePassPanel = document.getElementById('auth-change-pass-panel');
+const authForgotWrap = document.getElementById('auth-forgot-wrap');
+const btnOpenChangePass = document.getElementById('btn-open-change-pass');
+const authTabsBar = document.querySelector('.auth-tabs');
+
+function setAuthPanelView(mode) {
+  const isForm = mode === 'auth';
+  const isReset = mode === 'reset';
+  const isChange = mode === 'change_pass';
+  if (el.authForm) el.authForm.hidden = !isForm;
+  if (authTabsBar) authTabsBar.hidden = !isForm;
+  if (authResetPanel) authResetPanel.hidden = !isReset;
+  if (authChangePassPanel) authChangePassPanel.hidden = !isChange;
+  const resetErr = document.getElementById('reset-error');
+  const changeErr = document.getElementById('change-pass-error');
+  if (resetErr) resetErr.hidden = true;
+  if (changeErr) changeErr.hidden = true;
+}
+
 function setAuthTab(tab) {
   activeAuthTab = tab === 'login' ? 'login' : 'register';
+  setAuthPanelView('auth');
   el.authTabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.authTab === activeAuthTab)));
   if (el.authNameField) el.authNameField.hidden = activeAuthTab === 'login';
   if (el.authNameInput) el.authNameInput.required = activeAuthTab === 'register';
   if (el.authTermsWrap) el.authTermsWrap.hidden = activeAuthTab === 'login';
   if (el.authAcceptTerms) el.authAcceptTerms.required = activeAuthTab === 'register';
+  if (authForgotWrap) authForgotWrap.hidden = activeAuthTab !== 'login';
   if (el.btnAuthSubmit) {
     el.btnAuthSubmit.textContent =
       activeAuthTab === 'register'
@@ -2857,6 +2982,7 @@ function setAuthTab(tab) {
 
 function openAuthModal(customNotice = '') {
   if (el.btnAuthLogout) el.btnAuthLogout.hidden = !currentUser;
+  if (btnOpenChangePass) btnOpenChangePass.hidden = !currentUser;
   setAuthTab(currentUser ? 'login' : 'register');
   if (customNotice && el.authError) {
     el.authError.textContent = customNotice;
@@ -2879,6 +3005,126 @@ el.authTabs.forEach((tab) => {
     sound.playSoftClick();
     setAuthTab(tab.dataset.authTab);
   });
+});
+
+document.getElementById('btn-open-forgot-password')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setAuthPanelView('reset');
+  const resetEmailInput = document.getElementById('reset-email');
+  if (resetEmailInput && el.authEmailInput?.value) {
+    resetEmailInput.value = el.authEmailInput.value;
+  }
+  const step2 = document.getElementById('reset-step2-wrap');
+  const statusEl = document.getElementById('reset-status-msg');
+  if (step2) step2.hidden = true;
+  if (statusEl) statusEl.hidden = true;
+});
+
+document.getElementById('btn-reset-back-login')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setAuthTab('login');
+});
+
+document.getElementById('btn-reset-send-code')?.addEventListener('click', async () => {
+  const email = document.getElementById('reset-email')?.value.trim() || '';
+  const errEl = document.getElementById('reset-error');
+  const statusEl = document.getElementById('reset-status-msg');
+  const step2 = document.getElementById('reset-step2-wrap');
+  const btn = document.getElementById('btn-reset-send-code');
+  if (errEl) errEl.hidden = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await AuthStore.requestPasswordReset(email);
+    if (!res?.ok) {
+      if (errEl) {
+        errEl.textContent = res?.error || 'No pudimos enviar el código.';
+        errEl.hidden = false;
+      }
+      sound.playRattle();
+      return;
+    }
+    if (statusEl) {
+      statusEl.textContent = res.message;
+      statusEl.hidden = false;
+    }
+    if (step2) step2.hidden = false;
+    sound.playSparkle();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-reset-confirm')?.addEventListener('click', async () => {
+  const email = document.getElementById('reset-email')?.value.trim() || '';
+  const code = document.getElementById('reset-code')?.value.trim() || '';
+  const newPassword = document.getElementById('reset-new-password')?.value || '';
+  const errEl = document.getElementById('reset-error');
+  const btn = document.getElementById('btn-reset-confirm');
+  if (errEl) errEl.hidden = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await AuthStore.confirmPasswordReset({ email, code, newPassword });
+    if (!res?.ok) {
+      if (errEl) {
+        errEl.textContent = res?.error || 'No se pudo cambiar la clave.';
+        errEl.hidden = false;
+      }
+      sound.playRattle();
+      return;
+    }
+    if (el.authEmailInput) el.authEmailInput.value = email;
+    if (el.authPasswordInput) el.authPasswordInput.value = '';
+    setAuthTab('login');
+    sound.playElfDelivery();
+    showToast(res.message || '✅ ¡Clave actualizada! Inicia sesión ahora.', 5400);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+
+btnOpenChangePass?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setAuthPanelView('change_pass');
+});
+
+document.getElementById('btn-change-pass-back')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setAuthTab('login');
+});
+
+document.getElementById('btn-change-pass-submit')?.addEventListener('click', async () => {
+  if (!currentUser?.id) return;
+  const currentPassword = document.getElementById('change-current-pass')?.value || '';
+  const newPassword = document.getElementById('change-new-pass')?.value || '';
+  const errEl = document.getElementById('change-pass-error');
+  const btn = document.getElementById('btn-change-pass-submit');
+  if (errEl) errEl.hidden = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await AuthStore.changePassword({
+      userId: currentUser.id,
+      email: currentUser.email,
+      currentPassword,
+      newPassword,
+    });
+    if (!res?.ok) {
+      if (errEl) {
+        errEl.textContent = res?.error || 'No se pudo actualizar tu clave.';
+        errEl.hidden = false;
+      }
+      sound.playRattle();
+      return;
+    }
+    currentUser.mustChangePassword = false;
+    AuthStore.saveSession(currentUser);
+    document.getElementById('change-current-pass').value = '';
+    document.getElementById('change-new-pass').value = '';
+    closeDialogSmoothly(el.authDialog);
+    sound.playElfDelivery();
+    showToast('✅ ¡Tu nueva clave personal quedó guardada!', 4600);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 
 el.authForm?.addEventListener('submit', async (e) => {
@@ -2915,7 +3161,14 @@ el.authForm?.addEventListener('submit', async (e) => {
     }
 
     el.authForm.reset();
-    closeDialogSmoothly(el.authDialog);
+    if (res.mustChangePassword) {
+      setAuthPanelView('change_pass');
+      const curField = document.getElementById('change-current-pass');
+      if (curField) curField.value = password;
+      showToast('🔑 Ingresaste con una clave temporal. Elige ahora tu nueva clave personal.', 6200);
+    } else {
+      closeDialogSmoothly(el.authDialog);
+    }
     sound.playElfDelivery();
     treeScene.triggerMagicWave();
     applyThemeAndTree();
@@ -2923,14 +3176,16 @@ el.authForm?.addEventListener('submit', async (e) => {
     updateCopyAndSummary();
     renderCommunityUI();
     renderShopUI();
-    showToast(
-      res.pendingApproval || currentUser.approvalStatus === 'pending'
-        ? `⏳ ¡Solicitud recibida, ${currentUser.name}! Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; al aprobarse se activarán tus 50 ❤️ automáticamente ✨`
-        : activeAuthTab === 'register'
-          ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!`
-          : `🎄 ¡Hola de nuevo, ${currentUser.name}!`,
-      6800
-    );
+    if (!res.mustChangePassword) {
+      showToast(
+        res.pendingApproval || currentUser.approvalStatus === 'pending'
+          ? `⏳ ¡Solicitud recibida, ${currentUser.name}! Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; al aprobarse se activarán tus 50 ❤️ automáticamente ✨`
+          : activeAuthTab === 'register'
+            ? `🎄 ¡Bienvenido, ${currentUser.name}! Recibiste ❤️ +50 Corazones de bienvenida. ¡Ya puedes decorar tu árbol!`
+            : `🎄 ¡Hola de nuevo, ${currentUser.name}!`,
+        6800
+      );
+    }
   } finally {
     if (el.btnAuthSubmit) el.btnAuthSubmit.disabled = false;
   }
@@ -3038,6 +3293,8 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
     viewerApprovalStatus: fresh.viewerApprovalStatus || (currentUser?.approvalStatus || 'guest'),
     viewerRole: fresh.viewerRole || (currentUser?.role || 'guest'),
     pendingCount: Number(fresh.pendingCount) || 0,
+    pendingResetCount: Number(fresh.pendingResetCount) || 0,
+    passwordResetRequests: Array.isArray(fresh.passwordResetRequests) ? fresh.passwordResetRequests : [],
   };
   CommunityStore.save(community);
   syncOwnStateFromCommunity();
@@ -3177,12 +3434,18 @@ CommunityStore.initLiveSync(
         : null;
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
 
-    // Real-time private notification ONLY for Admin when someone awaits approval
+    // Real-time private notification ONLY for Admin when someone awaits approval or password reset
     if (isCurrentUserAdmin() && meta?.reason === 'participant_pending') {
       sound.playSparkle();
       showToast(
         `🛡️ Nueva solicitud pendiente: ${meta.name || 'Participante'}. Ábrela en tu panel Admin para aprobar en 1 clic.`,
         6400
+      );
+    } else if (isCurrentUserAdmin() && meta?.reason === 'password_reset_requested') {
+      sound.playSparkle();
+      showToast(
+        `🔑 ${meta.name || 'Un participante'} solicitó recuperar su clave. Puedes ver su código o resetearla en tu panel Admin.`,
+        6800
       );
     }
 

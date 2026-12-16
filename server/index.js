@@ -1,5 +1,6 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import tls from 'node:tls';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -30,8 +31,9 @@ const HOST = '0.0.0.0';
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const DRIVE_WEBHOOK_URL = (process.env.DRIVE_WEBHOOK_URL || '').trim();
 
-// Public Christmas Reveal: December 25, 2026 at 10:00 AM Venezuela Time (UTC-4)
-const PUBLIC_REVEAL_ISO = '2026-12-25T10:00:00-04:00';
+// Official Christmas Gift Opening: December 24, 2026 at 1:00 PM Venezuela Time (UTC-4)
+// NO ONE can open gifts (not even their own) before this exact date/time!
+const PUBLIC_REVEAL_ISO = (process.env.PUBLIC_REVEAL_ISO || '').trim() || '2026-12-24T13:00:00-04:00';
 const PUBLIC_REVEAL_MS = Date.parse(PUBLIC_REVEAL_ISO);
 
 const WELCOME_HEARTS = 50;
@@ -315,14 +317,143 @@ function hasSharedFingerprintWithAnother(participant) {
   );
 }
 
+function hashPasswordServer(email, password) {
+  const payload = `arbolito-2026::${String(email || '').trim().toLowerCase()}::${String(password || '')}`;
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+async function sendSmtpOverTls({ host, port, user, pass, from, to, subject, text }) {
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port, servername: host, timeout: 12000 }, () => {});
+    let buffer = '';
+    const waitReply = () =>
+      new Promise((res, rej) => {
+        const onData = (chunk) => {
+          buffer += chunk.toString('utf8');
+          const lines = buffer.split(/\r?\n/).filter(Boolean);
+          const last = lines[lines.length - 1] || '';
+          if (/^\d{3} /.test(last)) {
+            socket.off('data', onData);
+            socket.off('error', onErr);
+            buffer = '';
+            res(last);
+          }
+        };
+        const onErr = (err) => {
+          socket.off('data', onData);
+          rej(err);
+        };
+        socket.on('data', onData);
+        socket.once('error', onErr);
+      });
+    const sendCmd = async (cmd) => {
+      socket.write(`${cmd}\r\n`);
+      return waitReply();
+    };
+    (async () => {
+      try {
+        await waitReply();
+        await sendCmd('EHLO mi-arbol-de-navidad.local');
+        const authResp = await sendCmd('AUTH LOGIN');
+        if (!authResp.startsWith('334')) throw new Error(`SMTP AUTH rejected: ${authResp}`);
+        await sendCmd(Buffer.from(user).toString('base64'));
+        const passResp = await sendCmd(Buffer.from(pass).toString('base64'));
+        if (!passResp.startsWith('235')) throw new Error(`SMTP login failed: ${passResp}`);
+        await sendCmd(`MAIL FROM:<${from}>`);
+        await sendCmd(`RCPT TO:<${to}>`);
+        await sendCmd('DATA');
+        const msg = [
+          `From: "Mi Arbol de Navidad" <${from}>`,
+          `To: <${to}>`,
+          `Subject: ${subject}`,
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset=utf-8',
+          '',
+          text,
+          '.',
+        ].join('\r\n');
+        const doneResp = await sendCmd(msg);
+        await sendCmd('QUIT').catch(() => {});
+        socket.end();
+        if (!doneResp.startsWith('250')) throw new Error(`SMTP DATA failed: ${doneResp}`);
+        resolve(true);
+      } catch (err) {
+        try { socket.destroy(); } catch {}
+        reject(err);
+      }
+    })();
+  });
+}
+
+async function sendRecoveryEmail({ to, name, code }) {
+  const subject = 'Recupera tu clave · Mi Arbol de Navidad';
+  const text = `Hola ${name},\n\nRecibimos tu solicitud para restablecer tu clave en Mi Arbol de Navidad.\n\nTu codigo de verificacion es: ${code}\n(Valido por 20 minutos)\n\nIngresa este codigo en la pantalla "Olvide mi clave" para elegir tu nueva contraseña.\n\nFeliz Navidad,\nEquipo de Mercadeo`;
+  const html = `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#161026;color:#fbf4e9;border-radius:16px"><h2 style="color:#f5d08a;margin-top:0">🎄 Mi Árbol de Navidad</h2><p>Hola <strong>${name}</strong>,</p><p>Recibimos tu solicitud para recuperar tu clave. Usa este código en los próximos 20 minutos:</p><div style="font-size:32px;letter-spacing:6px;font-weight:700;text-align:center;padding:14px;margin:18px 0;background:#261c42;border:1px solid #f5d08a;border-radius:12px;color:#f5d08a">${code}</div><p style="font-size:13px;color:#cfc4dc">Si no solicitaste este cambio, puedes ignorar este correo.</p></div>`;
+
+  // 1. Resend HTTPS API (recommended for cloud containers)
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendKey) {
+    try {
+      const from = (process.env.MAIL_FROM || 'Mi Arbol de Navidad <onboarding@resend.dev>').trim();
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+      });
+      if (resp.ok) return { sent: true, method: 'resend' };
+    } catch (err) {
+      console.error('[mail] Resend error:', err?.message);
+    }
+  }
+
+  // 2. Direct SMTP over TLS (e.g., Gmail App Password)
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  if (smtpUser && smtpPass) {
+    try {
+      await sendSmtpOverTls({
+        host: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+        port: Number(process.env.SMTP_PORT || 465),
+        user: smtpUser,
+        pass: smtpPass,
+        from: (process.env.MAIL_FROM || smtpUser).trim(),
+        to,
+        subject,
+        text,
+      });
+      return { sent: true, method: 'smtp' };
+    } catch (err) {
+      console.error('[mail] SMTP error:', err?.message);
+    }
+  }
+
+  // 3. Optional Webhook (e.g., Google Apps Script mailer)
+  const mailWebhook = (process.env.MAIL_WEBHOOK_URL || '').trim();
+  if (mailWebhook) {
+    try {
+      const resp = await fetch(mailWebhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to, name, code, subject, text }),
+      });
+      if (resp.ok) return { sent: true, method: 'webhook' };
+    } catch (err) {
+      console.error('[mail] Webhook error:', err?.message);
+    }
+  }
+
+  return { sent: false, method: 'admin_assisted' };
+}
+
 /**
- * STRICT SERVER-SIDE PRIVACY, ANONYMITY & STEALTH ADMIN SANITIZER:
- * - Exclusive Stealth Admin (genrenciamercadeo.vipphone@gmail.com / gerenciamercadeo.vipphone@gmail.com):
- *   full visibility to inspect ALL gifts (content + sender), approve pending accounts, and moderate,
- *   while NEVER exposing their admin status to any other participant!
- * - Own tree (viewerId === participant.id): owner ALWAYS sees content AND who sent it.
- * - Visitor BEFORE Dec 25 10:00 AM VET: 100% locked (NO content, NO sender).
- * - Visitor ON/AFTER Dec 25 10:00 AM VET: content unlocked, SENDER PERMANENTLY HIDDEN!
+ * STRICT SERVER-SIDE PRIVACY, ANONYMITY & DEC 24 1:00 PM VET GIFT LOCK:
+ * - BEFORE Dec 24 1:00 PM VET (!isPublicRevealOpen):
+ *   NO participant (NOT EVEN THE TREE OWNER!) can open gifts or see sender/content!
+ * - ON/AFTER Dec 24 1:00 PM VET (isPublicRevealOpen):
+ *   * Own tree (isOwnTree): owner unlocks content AND sees who sent it.
+ *   * Approved visitors: content unlocked, SENDER PERMANENTLY HIDDEN ('Regalo anónimo').
+ * - Exclusive Stealth Admin retains moderation inspection inside Admin Panel ONLY
+ *   while NEVER exposing admin status to any other participant!
  */
 function sanitizeGiftForViewer(gift, idx, { isOwnTree, isAdmin, isPublicRevealOpen }) {
   const base = {
@@ -341,7 +472,36 @@ function sanitizeGiftForViewer(gift, idx, { isOwnTree, isAdmin, isPublicRevealOp
     stolenFromName: gift.stolenFromName || null,
   };
 
-  if (isOwnTree || isAdmin) {
+  // Exclusive Stealth Admin retains moderation inspection in Admin Panel,
+  // while isLocked still reflects Dec 24 1:00 PM VET for normal 3D tree clicks!
+  if (isAdmin) {
+    return {
+      ...base,
+      sender: gift.sender || 'Amigo Secreto',
+      category: gift.category || 'gratitude',
+      message: gift.message || '',
+      attachments: Array.isArray(gift.attachments) ? gift.attachments : [],
+      isLocked: !isPublicRevealOpen,
+      senderHidden: false,
+      adminView: true,
+    };
+  }
+
+  // BEFORE Dec 24 1:00 PM VET: NOBODY (not even the owner!) can open gifts or see sender/message!
+  if (!isPublicRevealOpen) {
+    return {
+      ...base,
+      sender: null,
+      category: null,
+      message: null,
+      attachments: [],
+      isLocked: true,
+      senderHidden: true,
+    };
+  }
+
+  // ON/AFTER Dec 24 1:00 PM VET: owner sees content + real sender
+  if (isOwnTree) {
     return {
       ...base,
       sender: gift.sender || 'Amigo Secreto',
@@ -350,29 +510,17 @@ function sanitizeGiftForViewer(gift, idx, { isOwnTree, isAdmin, isPublicRevealOp
       attachments: Array.isArray(gift.attachments) ? gift.attachments : [],
       isLocked: false,
       senderHidden: false,
-      adminView: isAdmin && !isOwnTree,
     };
   }
 
-  if (isPublicRevealOpen) {
-    return {
-      ...base,
-      sender: 'Regalo anónimo',
-      category: gift.category || 'gratitude',
-      message: gift.message || '',
-      attachments: Array.isArray(gift.attachments) ? gift.attachments : [],
-      isLocked: false,
-      senderHidden: true,
-    };
-  }
-
+  // ON/AFTER Dec 24 1:00 PM VET: approved visitor sees content, sender stays anonymous FOREVER!
   return {
     ...base,
-    sender: null,
-    category: null,
-    message: null,
-    attachments: [],
-    isLocked: true,
+    sender: 'Regalo anónimo',
+    category: gift.category || 'gratitude',
+    message: gift.message || '',
+    attachments: Array.isArray(gift.attachments) ? gift.attachments : [],
+    isLocked: false,
     senderHidden: true,
   };
 }
@@ -426,6 +574,7 @@ function buildSanitizedSnapshot(viewerId) {
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             giftsSentCount: sentCount,
             giftsRemaining: Math.max(0, MAX_GIFTS_SENT_PER_USER - sentCount),
+            mustChangePassword: Boolean(p.mustChangePassword),
           }
         : {}),
     };
@@ -437,6 +586,20 @@ function buildSanitizedSnapshot(viewerId) {
         ...m,
         authorRole: 'member',
       }))
+    : [];
+
+  const nowMs = Date.now();
+  const passwordResetRequests = isAdmin
+    ? dbState.participants
+        .filter((p) => !p.banned && p.resetCode && Number(p.resetCodeExpiresAt) > nowMs)
+        .map((p) => ({
+          participantId: p.id,
+          name: p.name,
+          email: p.email,
+          code: p.resetCode,
+          expiresAt: new Date(p.resetCodeExpiresAt).toISOString(),
+          requestedAt: p.resetRequestedAt || new Date().toISOString(),
+        }))
     : [];
 
   const pendingCount = isAdmin
@@ -457,6 +620,8 @@ function buildSanitizedSnapshot(viewerId) {
     viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
     viewerRole: isAdmin ? 'admin' : isApprovedViewer ? 'member' : isPendingViewer ? 'pending' : 'guest',
     pendingCount,
+    pendingResetCount: passwordResetRequests.length,
+    passwordResetRequests,
     participants,
     chat: sanitizedChat,
     krampusLog: isApprovedViewer ? (dbState.krampusLog || []).slice(0, 60) : [],
@@ -755,12 +920,14 @@ async function handleApi(req, res, url) {
       sendJson(res, 200, {
         ok: true,
         pendingApproval: approvalStatus === 'pending',
+        mustChangePassword: Boolean(participant.mustChangePassword),
         user: {
           id: participant.id,
           name: participant.name,
           email: participant.email,
           role: expectedRole,
           approvalStatus,
+          mustChangePassword: Boolean(participant.mustChangePassword),
           treeName: participant.treeName,
           hearts: participant.hearts,
           usedKrampus: Boolean(participant.usedKrampus),
@@ -771,6 +938,131 @@ async function handleApi(req, res, url) {
       });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al ingresar' });
+    }
+    return;
+  }
+
+  // 5B. Request password recovery code via email (+ instant visibility in Admin panel)
+  if (pathname === '/api/password/request-reset' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const canonEmail = canonicalizeEmail(cleanEmail);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return sendJson(res, 400, { ok: false, error: 'Ingresa un correo electrónico válido.' });
+      }
+      const participant = dbState.participants.find(
+        (p) => p.email === cleanEmail || canonicalizeEmail(p.email) === canonEmail
+      );
+      if (!participant) {
+        return sendJson(res, 404, {
+          ok: false,
+          error: 'No encontramos una cuenta registrada con ese correo electrónico.',
+        });
+      }
+      if (participant.banned) {
+        return sendJson(res, 403, { ok: false, error: 'Tu cuenta está suspendida.' });
+      }
+
+      const code = String(crypto.randomInt(100000, 999999));
+      participant.resetCode = code;
+      participant.resetCodeExpiresAt = Date.now() + 20 * 60 * 1000; // 20 min
+      participant.resetRequestedAt = new Date().toISOString();
+
+      const mailResult = await sendRecoveryEmail({
+        to: participant.email,
+        name: participant.name,
+        code,
+      });
+
+      notifyAllClients('password_reset_requested', {
+        participantId: participant.id,
+        name: participant.name,
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        emailSent: mailResult.sent,
+        method: mailResult.method,
+        message: mailResult.sent
+          ? `📧 Enviamos un código de 6 dígitos a ${participant.email} (válido por 20 minutos). Revisa también tu carpeta de Spam.`
+          : `🔑 Solicitud registrada para ${participant.email}. Pídele a tu organizador el código de 6 dígitos o el reseteo directo de tu clave.`,
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al solicitar recuperación' });
+    }
+    return;
+  }
+
+  // 5C. Confirm password recovery with 6-digit code + new password hash
+  if (pathname === '/api/password/confirm-reset' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const canonEmail = canonicalizeEmail(cleanEmail);
+      const code = String(body.code || '').replace(/\s+/g, '').trim();
+      const newPassHash = String(body.newPassHash || '').trim();
+
+      if (!code || code.length !== 6) {
+        return sendJson(res, 400, { ok: false, error: 'Ingresa el código de 6 dígitos.' });
+      }
+      if (newPassHash.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'La nueva clave no es válida.' });
+      }
+
+      const participant = dbState.participants.find(
+        (p) => p.email === cleanEmail || canonicalizeEmail(p.email) === canonEmail
+      );
+      if (!participant || !participant.resetCode) {
+        return sendJson(res, 400, { ok: false, error: 'No hay un código activo para ese correo. Solicita uno nuevo.' });
+      }
+      if (Date.now() > Number(participant.resetCodeExpiresAt || 0)) {
+        delete participant.resetCode;
+        delete participant.resetCodeExpiresAt;
+        persistDbAtomic();
+        return sendJson(res, 400, { ok: false, error: 'El código venció. Solicita un nuevo código de recuperación.' });
+      }
+      if (participant.resetCode !== code) {
+        return sendJson(res, 400, { ok: false, error: 'Código incorrecto. Verifica los 6 dígitos e intenta de nuevo.' });
+      }
+
+      participant.passHash = newPassHash;
+      participant.mustChangePassword = false;
+      delete participant.resetCode;
+      delete participant.resetCodeExpiresAt;
+      delete participant.resetRequestedAt;
+      notifyAllClients('password_changed', { participantId: participant.id });
+
+      sendJson(res, 200, {
+        ok: true,
+        message: '✅ ¡Tu clave se actualizó correctamente! Ya puedes iniciar sesión con tu nueva contraseña.',
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al cambiar clave' });
+    }
+    return;
+  }
+
+  // 5D. Authenticated user changes their own password (e.g. after Admin temp reset)
+  if (pathname === '/api/password/change' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const participant = dbState.participants.find((p) => p.id === body.userId);
+      if (!participant) return sendJson(res, 401, { ok: false, error: 'Sesión no válida.' });
+      const currentPassHash = String(body.currentPassHash || '').trim();
+      const newPassHash = String(body.newPassHash || '').trim();
+      if (participant.passHash !== currentPassHash) {
+        return sendJson(res, 401, { ok: false, error: 'La clave actual no coincide.' });
+      }
+      if (newPassHash.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'La nueva clave no es válida.' });
+      }
+      participant.passHash = newPassHash;
+      participant.mustChangePassword = false;
+      persistDbAtomic();
+      sendJson(res, 200, { ok: true, message: '✅ Tu nueva clave quedó guardada correctamente.' });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al actualizar clave' });
     }
     return;
   }
@@ -819,6 +1111,43 @@ async function handleApi(req, res, url) {
       return sendJson(res, 200, { ok: true, decision: 'rejected', snapshot: buildSanitizedSnapshot(admin.id) });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al procesar solicitud' });
+    }
+    return;
+  }
+
+  // 6C. Admin: Direct 1-click Password Reset for any participant (generates temporary password)
+  if (pathname === '/api/admin/reset-password' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const admin = dbState.participants.find((p) => p.id === body.adminId);
+      if (!isUserAdmin(admin)) {
+        return sendJson(res, 403, { ok: false, error: 'Requiere rol de Administrador.' });
+      }
+      const target = dbState.participants.find((p) => p.id === body.targetId);
+      if (!target) return sendJson(res, 404, { ok: false, error: 'Participante no encontrado.' });
+
+      const customPass = String(body.customTempPassword || '').trim();
+      const tempPassword =
+        customPass.length >= 4 && customPass.length <= 40
+          ? customPass
+          : `MKT-${crypto.randomInt(1000, 9999)}`;
+
+      target.passHash = hashPasswordServer(target.email, tempPassword);
+      target.mustChangePassword = true;
+      delete target.resetCode;
+      delete target.resetCodeExpiresAt;
+      delete target.resetRequestedAt;
+
+      notifyAllClients('password_reset_by_admin', { targetId: target.id, targetName: target.name });
+      sendJson(res, 200, {
+        ok: true,
+        tempPassword,
+        targetName: target.name,
+        targetEmail: target.email,
+        snapshot: buildSanitizedSnapshot(admin.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al resetear clave' });
     }
     return;
   }
