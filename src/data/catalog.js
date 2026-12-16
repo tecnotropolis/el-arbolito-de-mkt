@@ -82,6 +82,50 @@ export const GIFT_CATEGORIES = [
   { id: 'memory', icon: '💌', name: { es: 'Recuerdo del año', en: 'Year Memory', pt: 'Memória do ano' } },
 ];
 
+export const BRANCH_PANTONE_PALETTE = [
+  { hex: '#244d3b', code: 'PMS 3435 C', name: 'Pino Real' },
+  { hex: '#183d2c', code: 'PMS 5535 C', name: 'Abeto Profundo' },
+  { hex: '#2e6f56', code: 'PMS 3405 C', name: 'Esmeralda' },
+  { hex: '#5f8b76', code: 'PMS 5555 C', name: 'Salvia Nórdica' },
+  { hex: '#2b5e68', code: 'PMS 5473 C', name: 'Pino Ártico' },
+  { hex: '#2c4a70', code: 'PMS 7699 C', name: 'Zafiro Nieve' },
+  { hex: '#5d86b2', code: 'PMS 5415 C', name: 'Azul Hielo' },
+  { hex: '#4b3768', code: 'PMS 7679 C', name: 'Amatista' },
+  { hex: '#9c7eb3', code: 'PMS 7440 C', name: 'Lavanda Frost' },
+  { hex: '#d78ea1', code: 'PMS 700 C', name: 'Rosa Pastel' },
+  { hex: '#b53a5a', code: 'PMS 7424 C', name: 'Frambuesa' },
+  { hex: '#8f2529', code: 'PMS 187 C', name: 'Rojo Navidad' },
+  { hex: '#5b1e2d', code: 'PMS 7421 C', name: 'Borgoña Real' },
+  { hex: '#c89e4b', code: 'PMS 7556 C', name: 'Oro Champán' },
+  { hex: '#d87a38', code: 'PMS 7577 C', name: 'Ámbar Canela' },
+  { hex: '#e6e8ec', code: 'PMS 663 C', name: 'Blanco Polar' },
+  { hex: '#8b95a5', code: 'PMS 429 C', name: 'Plata Escarcha' },
+  { hex: '#22262e', code: 'PMS 433 C', name: 'Obsidiana' },
+];
+
+export const RUG_STYLES = [
+  { id: 'none', icon: '✕', name: { es: 'Sin alfombra', en: 'No rug', pt: 'Sem tapete' }, desc: { es: 'Solo nieve', en: 'Snow only', pt: 'Só neve' } },
+  { id: 'velvet_classic', icon: '⭕', name: { es: 'Terciopelo Real', en: 'Royal Velvet', pt: 'Veludo Real' }, desc: { es: 'Clásica borde oro', en: 'Gold trim plush', pt: 'Clássica ouro' } },
+  { id: 'nordic_star', icon: '✴️', name: { es: 'Estrella Nórdica', en: 'Nordic Star', pt: 'Estrela Nórdica' }, desc: { es: '8 puntas 3D', en: '8-point star', pt: '8 pontas 3D' } },
+  { id: 'royal_scallop', icon: '🌸', name: { es: 'Faldón Festoneado', en: 'Scalloped Skirt', pt: 'Saia Ondulada' }, desc: { es: 'Pétalos y perlas', en: 'Pearl petals', pt: 'Pétalas e pérolas' } },
+  { id: 'snowflake_knit', icon: '❄️', name: { es: 'Tapete Copos', en: 'Snowflake Knit', pt: 'Tapete Flocos' }, desc: { es: 'Tejido nórdico', en: 'Fair-Isle knit', pt: 'Tricô nórdico' } },
+];
+
+export const RUG_PANTONE_PALETTE = [
+  { hex: '#9a272b', code: 'PMS 187 C', name: 'Rojo Lacre' },
+  { hex: '#1e4d38', code: 'PMS 343 C', name: 'Verde Pino' },
+  { hex: '#efe5d4', code: 'PMS 7500 C', name: 'Marfil Crema' },
+  { hex: '#c8a04f', code: 'PMS 871 C', name: 'Oro Champán' },
+  { hex: '#233657', code: 'PMS 534 C', name: 'Azul Noche' },
+  { hex: '#5f2235', code: 'PMS 7421 C', name: 'Vino Real' },
+  { hex: '#cf8c99', code: 'PMS 701 C', name: 'Rosa Seda' },
+  { hex: '#2c767c', code: 'PMS 7474 C', name: 'Turquesa' },
+  { hex: '#5a3d73', code: 'PMS 7679 C', name: 'Ciruela' },
+  { hex: '#8e98a6', code: 'PMS 429 C', name: 'Gris Perla' },
+  { hex: '#b65c3b', code: 'PMS 7578 C', name: 'Terracota' },
+  { hex: '#23242a', code: 'PMS 433 C', name: 'Carbón' },
+];
+
 export const PUBLIC_REVEAL_ISO = '2026-12-24T13:00:00-04:00';
 
 export const DEFAULT_TREE_CONFIG = {
@@ -91,11 +135,17 @@ export const DEFAULT_TREE_CONFIG = {
   createdAt: '2026-12-16',
   unlockDate: PUBLIC_REVEAL_ISO,
   glaze: 'snow_white',
+  branchColor: '#244d3b',
+  rugStyle: 'none',
+  rugColor: '#9a272b',
   topper: 'none',
   lights: 'none',
   baubles: 'none',
   atmosphere: 'sunset_snow', // 'sunset_snow' | 'velada' | 'nordic' | 'aurora'
   snowEnabled: true,
+  trainEnabled: false,
+  extraTrainWagons: 0,
+  companions: [],
 };
 
 export const STARTER_GIFTS = [];

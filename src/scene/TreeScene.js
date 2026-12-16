@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTreeAssembly } from './treeBuilder.js';
 import { buildGiftMesh, computeGiftPlacement } from './giftBuilder.js';
-import { buildArticulatedElf, ELF_ROSTER } from './elfBuilder.js';
+import { buildArticulatedElf, buildShopCompanion, ELF_ROSTER } from './elfBuilder.js';
 import { createGlowTexture, createSnowflakeTexture } from './textures.js';
 
 let cachedContactShadowTex = null;
@@ -476,9 +476,11 @@ export class TreeScene {
     if (this.treeAssembly) {
       this.stageGroup.remove(this.treeAssembly.group);
     }
+    this.trainActive = Boolean(config.trainEnabled);
     this.treeAssembly = buildTreeAssembly(config);
     this.stageGroup.add(this.treeAssembly.group);
     this.setAtmosphere(config.atmosphere, config.snowEnabled);
+    this.syncShopCompanions(Array.isArray(config.companions) ? config.companions : []);
   }
 
   updateGifts(gifts, newlyAddedId = null) {
@@ -582,8 +584,91 @@ export class TreeScene {
   }
 
   /**
-   * Direct click interaction on any 3D elf: turns toward the viewer, leaps in a joyful twirl,
-   * waves with both hands, scatters stardust, and emits a playful character quote!
+   * Synchronizes purchased 3D Boutique companions (Duende Cyborg, Hada de Batalla, Reno Zombie)
+   * into the living village around the active tree so they share the exact same interactive AI,
+   * walking/floating patrol, gift collision avoidance, chatting, and gift delivery dynamics!
+   */
+  syncShopCompanions(companionTypes = []) {
+    const desired = new Set(
+      (Array.isArray(companionTypes) ? companionTypes : []).filter((t) =>
+        ['cyborg_elf', 'battle_fairy', 'zombie_reindeer'].includes(t)
+      )
+    );
+
+    // Remove shop companions that do not belong to the currently viewed tree
+    for (let i = this.livingElves.length - 1; i >= 0; i--) {
+      const e = this.livingElves[i];
+      if (e.isShopCompanion && !desired.has(e.spec.companionType)) {
+        this.elvesGroup.remove(e.root);
+        this.livingElves.splice(i, 1);
+      }
+    }
+
+    const existingTypes = new Set(
+      this.livingElves.filter((e) => e.isShopCompanion).map((e) => e.spec.companionType)
+    );
+
+    const startAngles = {
+      cyborg_elf: 1.45,
+      battle_fairy: -0.55,
+      zombie_reindeer: -2.55,
+    };
+
+    desired.forEach((type) => {
+      if (existingTypes.has(type)) return;
+      const comp = buildShopCompanion(type);
+      if (!comp) return;
+
+      const a = startAngles[type] ?? Math.random() * Math.PI * 2;
+      const r = this.trainActive ? 2.52 : 2.34;
+
+      const shadowGeom = new THREE.PlaneGeometry(0.58, 0.58);
+      shadowGeom.rotateX(-Math.PI / 2);
+      const shadow = new THREE.Mesh(
+        shadowGeom,
+        new THREE.MeshBasicMaterial({
+          map: createSoftContactShadowTexture(),
+          transparent: true,
+          opacity: comp.hoverOffset ? 0.34 : 0.46,
+          depthWrite: false,
+        })
+      );
+      shadow.position.y = 0.008;
+      comp.root.add(shadow);
+
+      comp.root.position.set(Math.cos(a) * r, 0.036, Math.sin(a) * r);
+      comp.root.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+      this.elvesGroup.add(comp.root);
+
+      this.livingElves.push({
+        ...comp,
+        isShopCompanion: true,
+        angle: a,
+        radius: r,
+        targetAngle: a + 1.1,
+        targetRadius: r,
+        state: 'walk',
+        stateTimer: 5.5,
+        walkPhase: Math.random() * Math.PI * 2,
+        facingY: comp.root.rotation.y,
+        chatPartnerId: null,
+        inspectGiftId: null,
+        quoteIndex: 0,
+        delivery: null,
+        lastFootPuff: 0,
+      });
+
+      this.spawnSparkleBurst(
+        comp.root.position.clone().add(new THREE.Vector3(0, 0.5, 0)),
+        26,
+        comp.spec.sparkleHex || 0xffe49a
+      );
+    });
+  }
+
+  /**
+   * Direct click interaction on any 3D elf or Boutique companion: turns toward the viewer, leaps in a joyful twirl,
+   * waves, scatters themed stardust, and emits a playful character quote!
    */
   interactWithElf(elfId) {
     const elf = this.livingElves.find((e) => e.spec.id === elfId);
@@ -593,7 +678,11 @@ export class TreeScene {
     elf.state = 'celebrate';
     elf.stateTimer = 2.4;
     elf.chatPartnerId = null;
-    this.spawnSparkleBurst(elf.root.position.clone().add(new THREE.Vector3(0, 0.52, 0)), 34, 0xffe49a);
+    this.spawnSparkleBurst(
+      elf.root.position.clone().add(new THREE.Vector3(0, 0.52 + (elf.hoverOffset || 0), 0)),
+      34,
+      elf.spec.sparkleHex || 0xffe49a
+    );
 
     const quotes = elf.spec.quotes || [];
     const quote = quotes[elf.quoteIndex % quotes.length] || `🎅 ${elf.spec.name}: ¡Felices fiestas! ✨`;
@@ -1274,7 +1363,25 @@ export class TreeScene {
       b.mat.opacity = Math.max(0, 1 - b.age / b.maxAge);
     }
 
-    // Animate all 3 living movie-style articulated 3D Nordic elves!
+    // Animate 3D Christmas Express Train gliding smoothly around its circular rails!
+    if (this.treeAssembly?.train) {
+      const tr = this.treeAssembly.train;
+      const headAngle = elapsed * 0.42;
+      tr.placeAtPhase(headAngle);
+      for (let w = 0; w < tr.wheels.length; w++) {
+        tr.wheels[w].rotation.x = elapsed * 7.8;
+      }
+      for (let s = 0; s < tr.steamPuffs.length; s++) {
+        const sp = tr.steamPuffs[s];
+        const p = (elapsed * 0.85 + sp.phase) % 1;
+        sp.mesh.position.set(Math.sin(p * 5 + s) * 0.025, 0.36 + p * 0.42, 0.14 - p * 0.24);
+        const sc = 0.55 + p * 1.35;
+        sp.mesh.scale.setScalar(sc);
+        sp.mesh.material.opacity = (1 - p) * 0.68;
+      }
+    }
+
+    // Animate all living movie-style articulated 3D elves + Boutique companions!
     this.updateLivingElves(dt, elapsed);
 
     const renderStart = performance.now();
@@ -1646,10 +1753,11 @@ export class TreeScene {
         }
       }
 
-      // 3. Keep strictly outside lower snowy fir branches & outer gift rings (even with 45+ gifts!)
+      // 3. Keep strictly outside lower snowy fir branches, moving train rails, & outer gift rings!
       const rNow = Math.hypot(ex, ez) || 2.26;
-      const minElfR = this.giftMeshes.size > 24 ? 2.66 : this.giftMeshes.size > 10 ? 2.38 : 1.58;
-      const maxElfR = this.giftMeshes.size > 24 ? 3.08 : 2.68;
+      const baseMinR = this.giftMeshes.size > 24 ? 2.66 : this.giftMeshes.size > 10 ? 2.38 : 1.58;
+      const minElfR = this.trainActive ? Math.max(baseMinR, 2.42) : baseMinR;
+      const maxElfR = this.giftMeshes.size > 24 ? 3.08 : 2.82;
       const clampedR = THREE.MathUtils.clamp(rNow, minElfR, maxElfR);
       if (Math.abs(clampedR - rNow) > 0.001) {
         ex = (ex / rNow) * clampedR;
@@ -1663,7 +1771,8 @@ export class TreeScene {
       e.root.position.z = ez;
       e.angle = Math.atan2(ez, ex);
       e.radius = clampedR;
-      const minTargetR = this.giftMeshes.size > 24 ? 2.74 : this.giftMeshes.size > 10 ? 2.48 : 2.24;
+      const baseTargetR = this.giftMeshes.size > 24 ? 2.74 : this.giftMeshes.size > 10 ? 2.48 : 2.24;
+      const minTargetR = this.trainActive ? Math.max(baseTargetR, 2.48) : baseTargetR;
       if (e.targetRadius < minTargetR) e.targetRadius = minTargetR + (i % 3) * 0.08;
       if ((e.state === 'walk' || e.state === 'run_to_greet') && Math.hypot(moveDx, moveDz) > 0.015) {
         desiredFacing = lerpAngle(desiredFacing, Math.atan2(moveDx, moveDz), 0.35);
@@ -1672,13 +1781,32 @@ export class TreeScene {
       // Playful reaction when user spins the 3D tree quickly: hat & arms react to the snow breeze!
       const breeze = Math.min(1, this.spinEnergy * 0.65);
 
-      // Apply smooth articulated pose transforms
+      // Apply smooth articulated pose transforms (plus Battle Fairy hover/wings & Zombie Reindeer 4-leg trot!)
+      const hoverY = e.hoverOffset ? e.hoverOffset + Math.sin(elapsed * 4.2 + i) * 0.055 : 0;
+      const effectiveHopY = e.isQuadruped && e.state === 'sit' ? -0.05 : hopY;
+
       e.facingY = lerpAngle(e.facingY, desiredFacing, Math.min(1, dt * 8.5));
       e.root.rotation.y = e.facingY;
-      e.rig.position.y = hopY;
+      e.rig.position.y = effectiveHopY + hoverY;
 
-      e.leftLeg.rotation.x = THREE.MathUtils.lerp(e.leftLeg.rotation.x, lLegX, Math.min(1, dt * 14));
-      e.rightLeg.rotation.x = THREE.MathUtils.lerp(e.rightLeg.rotation.x, rLegX, Math.min(1, dt * 14));
+      const frontLegScale = e.isQuadruped && e.state === 'sit' ? 0.25 : 1;
+      e.leftLeg.rotation.x = THREE.MathUtils.lerp(e.leftLeg.rotation.x, lLegX * frontLegScale, Math.min(1, dt * 14));
+      e.rightLeg.rotation.x = THREE.MathUtils.lerp(e.rightLeg.rotation.x, rLegX * frontLegScale, Math.min(1, dt * 14));
+      if (e.rearLeftLeg && e.rearRightLeg) {
+        // Quadruped diagonal trotting gait for Zombie Reindeer!
+        e.rearLeftLeg.rotation.x = THREE.MathUtils.lerp(e.rearLeftLeg.rotation.x, rLegX * 0.9, Math.min(1, dt * 14));
+        e.rearRightLeg.rotation.x = THREE.MathUtils.lerp(e.rearRightLeg.rotation.x, lLegX * 0.9, Math.min(1, dt * 14));
+      }
+      if (e.tailPivot) {
+        e.tailPivot.rotation.y = Math.sin(elapsed * 8.5 + i) * 0.42;
+      }
+      if (e.leftWing && e.rightWing) {
+        // Rapid iridescent crystal wing flutter for Battle Fairy!
+        const flap = Math.sin(elapsed * 22 + i) * 0.55;
+        e.leftWing.rotation.y = -0.35 + flap;
+        e.rightWing.rotation.y = 0.35 - flap;
+      }
+
       e.leftArm.rotation.x = THREE.MathUtils.lerp(e.leftArm.rotation.x, lArmX, Math.min(1, dt * 12));
       e.rightArm.rotation.x = THREE.MathUtils.lerp(e.rightArm.rotation.x, rArmX, Math.min(1, dt * 12));
       e.leftArm.rotation.z = THREE.MathUtils.lerp(e.leftArm.rotation.z, lArmZ + breeze * 0.25, Math.min(1, dt * 10));
@@ -1690,8 +1818,8 @@ export class TreeScene {
       e.head.rotation.x = THREE.MathUtils.lerp(e.head.rotation.x, headPitch, Math.min(1, dt * 8));
       e.head.rotation.z = THREE.MathUtils.lerp(e.head.rotation.z, headRoll, Math.min(1, dt * 8));
 
-      // Secondary-motion floppy knit hat pom-pom bobbing with stride & winter breeze!
-      e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - hopY * 1.4;
+      // Secondary-motion floppy knit hat pom-pom / cyber-antenna / antlers sway with stride & winter breeze!
+      e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - effectiveHopY * 1.4;
       e.hatTipPivot.rotation.z = Math.cos(elapsed * 3.8 + i) * (0.1 + breeze * 0.35);
     }
     if (this.livingElves.some((e) => e._removeMe)) {

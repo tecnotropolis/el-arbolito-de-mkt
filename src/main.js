@@ -1,6 +1,7 @@
 import './styles/main.css';
 import {
   BAUBLE_STYLES,
+  BRANCH_PANTONE_PALETTE,
   DEFAULT_TREE_CONFIG,
   GIFT_CATEGORIES,
   GIFT_COLORS,
@@ -11,6 +12,8 @@ import {
   LIGHT_MODES,
   PUBLIC_REVEAL_ISO,
   RIBBON_COLORS,
+  RUG_PANTONE_PALETTE,
+  RUG_STYLES,
   TOPPERS,
 } from './data/catalog.js';
 import { TreeStore } from './services/storage.js';
@@ -190,7 +193,21 @@ const el = {
   treeDrawer: document.getElementById('tree-drawer'),
   inputTreeName: document.getElementById('input-tree-name'),
   atmosphereGrid: document.getElementById('atmosphere-grid'),
+  branchPantoneGrid: document.getElementById('branch-pantone-grid'),
+  branchPantonePreview: document.getElementById('branch-pantone-preview'),
+  branchPantoneCode: document.getElementById('branch-pantone-code'),
+  branchPantoneName: document.getElementById('branch-pantone-name'),
+  inputBranchColor: document.getElementById('input-branch-color'),
   glazeSwatches: document.getElementById('glaze-swatches'),
+  rugStyleGrid: document.getElementById('rug-style-grid'),
+  rugPantoneStudio: document.getElementById('rug-pantone-studio'),
+  rugPantoneGrid: document.getElementById('rug-pantone-grid'),
+  rugPantonePreview: document.getElementById('rug-pantone-preview'),
+  rugPantoneCode: document.getElementById('rug-pantone-code'),
+  rugPantoneName: document.getElementById('rug-pantone-name'),
+  inputRugColor: document.getElementById('input-rug-color'),
+  trainGrid: document.getElementById('train-grid'),
+  trainWagonStatus: document.getElementById('train-wagon-status'),
   topperGrid: document.getElementById('topper-grid'),
   lightsGrid: document.getElementById('lights-grid'),
   baublesGrid: document.getElementById('baubles-grid'),
@@ -886,6 +903,45 @@ function renderTreePickers() {
     el.atmosphereGrid.appendChild(btn);
   });
 
+  // Pantone Branch Color Studio
+  const currentBranchHex = String(state.tree.branchColor || '#244d3b').toLowerCase();
+  const matchedBranch = BRANCH_PANTONE_PALETTE.find((p) => p.hex.toLowerCase() === currentBranchHex);
+  if (el.branchPantonePreview) el.branchPantonePreview.style.backgroundColor = currentBranchHex;
+  if (el.branchPantoneCode) el.branchPantoneCode.textContent = matchedBranch ? matchedBranch.code : 'PANTONE CUSTOM';
+  if (el.branchPantoneName) {
+    el.branchPantoneName.textContent = `${matchedBranch ? matchedBranch.name : 'Color Personalizado'} · ${currentBranchHex.toUpperCase()}`;
+  }
+  if (el.inputBranchColor) {
+    el.inputBranchColor.value = /^#[0-9a-f]{6}$/i.test(currentBranchHex) ? currentBranchHex : '#244d3b';
+    el.inputBranchColor.oninput = (ev) => {
+      state.tree.branchColor = String(ev.target.value || '#244d3b').toLowerCase();
+      applyThemeAndTree();
+    };
+  }
+  if (el.branchPantoneGrid) {
+    el.branchPantoneGrid.innerHTML = '';
+    BRANCH_PANTONE_PALETTE.forEach((swatch) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pantone-chip';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(currentBranchHex === swatch.hex.toLowerCase()));
+      btn.setAttribute('aria-label', `${swatch.name} ${swatch.code}`);
+      btn.innerHTML = `
+        <span class="pantone-chip__color" style="background-color:${swatch.hex}"></span>
+        <span class="pantone-chip__label">
+          <span class="pantone-chip__code">${swatch.code}</span>
+          <span class="pantone-chip__name">${swatch.name}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        state.tree.branchColor = swatch.hex.toLowerCase();
+        applyThemeAndTree();
+      });
+      el.branchPantoneGrid.appendChild(btn);
+    });
+  }
+
   // Glazes
   el.glazeSwatches.innerHTML = '';
   GLAZES.forEach((g) => {
@@ -903,6 +959,94 @@ function renderTreePickers() {
     });
     el.glazeSwatches.appendChild(btn);
   });
+
+  // 4 Rug Models + Pantone Rug Color Studio
+  const activeRugStyle = state.tree.rugStyle || 'none';
+  if (el.rugStyleGrid) {
+    el.rugStyleGrid.innerHTML = '';
+    RUG_STYLES.forEach((rug) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-card';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(activeRugStyle === rug.id));
+      btn.innerHTML = `<span class="option-card__icon">${rug.icon}</span><span class="option-card__title">${rug.name[lang] || rug.name.es}</span><span class="option-card__desc">${rug.desc[lang] || rug.desc.es}</span>`;
+      btn.addEventListener('click', () => {
+        state.tree.rugStyle = rug.id;
+        applyThemeAndTree();
+      });
+      el.rugStyleGrid.appendChild(btn);
+    });
+  }
+  if (el.rugPantoneStudio) {
+    el.rugPantoneStudio.hidden = activeRugStyle === 'none';
+  }
+  const currentRugHex = String(state.tree.rugColor || '#9a272b').toLowerCase();
+  const matchedRug = RUG_PANTONE_PALETTE.find((p) => p.hex.toLowerCase() === currentRugHex);
+  if (el.rugPantonePreview) el.rugPantonePreview.style.backgroundColor = currentRugHex;
+  if (el.rugPantoneCode) el.rugPantoneCode.textContent = matchedRug ? matchedRug.code : 'PANTONE CUSTOM';
+  if (el.rugPantoneName) {
+    el.rugPantoneName.textContent = `${matchedRug ? matchedRug.name : 'Color Personalizado'} · ${currentRugHex.toUpperCase()}`;
+  }
+  if (el.inputRugColor) {
+    el.inputRugColor.value = /^#[0-9a-f]{6}$/i.test(currentRugHex) ? currentRugHex : '#9a272b';
+    el.inputRugColor.oninput = (ev) => {
+      state.tree.rugColor = String(ev.target.value || '#9a272b').toLowerCase();
+      applyThemeAndTree();
+    };
+  }
+  if (el.rugPantoneGrid) {
+    el.rugPantoneGrid.innerHTML = '';
+    RUG_PANTONE_PALETTE.forEach((swatch) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pantone-chip';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(currentRugHex === swatch.hex.toLowerCase()));
+      btn.setAttribute('aria-label', `Alfombra ${swatch.name} ${swatch.code}`);
+      btn.innerHTML = `
+        <span class="pantone-chip__color" style="background-color:${swatch.hex}"></span>
+        <span class="pantone-chip__label">
+          <span class="pantone-chip__code">${swatch.code}</span>
+          <span class="pantone-chip__name">${swatch.name}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        state.tree.rugColor = swatch.hex.toLowerCase();
+        applyThemeAndTree();
+      });
+      el.rugPantoneGrid.appendChild(btn);
+    });
+  }
+
+  // 3D Christmas Train on Circular Rails (Locomotive + 1 starter wagon + up to 5 extra Boutique wagons)
+  const trainOn = Boolean(state.tree.trainEnabled);
+  const extraWagons = Math.max(0, Math.min(5, Number(state.tree.extraTrainWagons) || 0));
+  if (el.trainGrid) {
+    el.trainGrid.innerHTML = '';
+    [
+      { enabled: false, icon: '✕', title: 'Sin tren', desc: 'Solo nieve y regalos' },
+      { enabled: true, icon: '🚂', title: 'Tren sobre rieles', desc: `Locomotora + ${1 + extraWagons} ${1 + extraWagons === 1 ? 'vagón' : 'vagones'}` },
+    ].forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-card';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(trainOn === opt.enabled));
+      btn.innerHTML = `<span class="option-card__icon">${opt.icon}</span><span class="option-card__title">${opt.title}</span><span class="option-card__desc">${opt.desc}</span>`;
+      btn.addEventListener('click', () => {
+        state.tree.trainEnabled = opt.enabled;
+        applyThemeAndTree();
+      });
+      el.trainGrid.appendChild(btn);
+    });
+  }
+  if (el.trainWagonStatus) {
+    el.trainWagonStatus.textContent =
+      extraWagons > 0
+        ? `🚂 Tienes la locomotora líder + 1 vagón inicial + ${extraWagons}/5 vagones extra comprados en la Boutique ❤️.`
+        : '🚂 Incluye locomotora líder + 1 vagón inicial. Compra hasta 5 vagones extra en la Boutique de Corazones ❤️.';
+  }
 
   // Toppers
   el.topperGrid.innerHTML = '';
@@ -2296,6 +2440,8 @@ function renderShopUI() {
     items.forEach((item) => {
       const isKrampus = item.effect?.type === 'krampus_heist';
       const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
+      const isCompanion = item.effect?.type === 'companion';
+      const isTrainWagon = item.effect?.type === 'train_wagon';
       const isHeist = isKrampus || isSuperKrampus;
       const alreadyUsed =
         (isKrampus && Boolean(heartsWallet.usedKrampus)) ||
@@ -2303,14 +2449,19 @@ function renderShopUI() {
       const canAfford = Boolean(currentUser) && bal >= item.price && !alreadyUsed;
 
       const row = document.createElement('div');
-      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}`;
-      const badgeLabel = isSuperKrampus
-        ? 'Poder Supremo · Roba TODOS los regalos (1 vez)'
-        : 'Edición Única · 1 sola vez por participante';
+      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}${isCompanion ? ' shop-card--companion' : ''}`;
+      let badgeLabel = '';
+      if (isSuperKrampus) badgeLabel = 'Poder Supremo · Roba TODOS los regalos (1 vez)';
+      else if (isKrampus) badgeLabel = 'Edición Única · 1 sola vez por participante';
+      else if (isCompanion) badgeLabel = 'Compañero 3D Animado · Dinámica de Duendes';
+      else if (isTrainWagon) {
+        const myExtra = Math.max(0, Math.min(5, Number(state.tree.extraTrainWagons) || 0));
+        badgeLabel = `Tren Navideño · Tus vagones extra: ${myExtra}/5`;
+      }
       row.innerHTML = `
         <span class="shop-item__icon" aria-hidden="true">${item.icon}</span>
         <div class="shop-item__info">
-          ${isHeist ? `<span class="shop-card__badge">${badgeLabel}</span>` : ''}
+          ${badgeLabel ? `<span class="shop-card__badge">${badgeLabel}</span>` : ''}
           <div class="shop-item__name"></div>
           <div class="shop-item__desc"></div>
         </div>

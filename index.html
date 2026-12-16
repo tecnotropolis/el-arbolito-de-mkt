@@ -283,8 +283,8 @@
           </button>
 
           <div class="editorial-rail__links">
-            <button type="button" id="btn-customize-tree" class="text-link">
-              <span aria-hidden="true">✦</span>
+            <button type="button" id="btn-customize-tree" class="text-link text-link--decorate">
+              <span class="decorate-spark" aria-hidden="true">✨</span>
               <span id="label-customize-tree">Decorar</span>
             </button>
             <span class="editorial-rail__sep" aria-hidden="true">·</span>
@@ -498,8 +498,57 @@
         </fieldset>
 
         <fieldset class="option-group">
-          <legend id="legend-glaze" class="option-group__label">Color de nieve / follaje</legend>
+          <legend id="legend-branch-color" class="option-group__label">Color de las ramas · Panel Pantone</legend>
+          <div class="pantone-studio" id="branch-pantone-studio">
+            <div class="pantone-hero">
+              <div class="pantone-hero__chip" id="branch-pantone-preview" style="background-color:#244d3b"></div>
+              <div class="pantone-hero__meta">
+                <div class="pantone-hero__brand">PANTONE<span aria-hidden="true">®</span></div>
+                <strong id="branch-pantone-code" class="pantone-hero__code">PMS 3435 C</strong>
+                <span id="branch-pantone-name" class="pantone-hero__name">Pino Real · #244D3B</span>
+              </div>
+              <label class="pantone-custom-btn" title="Elegir cualquier color personalizado del espectro">
+                <span aria-hidden="true">🎨</span>
+                <span>Libre</span>
+                <input type="color" id="input-branch-color" value="#244d3b" aria-label="Selector libre de color de ramas" />
+              </label>
+            </div>
+            <div id="branch-pantone-grid" class="pantone-grid" role="radiogroup" aria-label="Paleta Pantone para ramas del árbol"></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-glaze" class="option-group__label">Escarcha / nieve sobre las ramas</legend>
           <div id="glaze-swatches" class="swatch-grid" role="radiogroup"></div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-rug-style" class="option-group__label">Alfombra para la base del árbol (4 modelos)</legend>
+          <div id="rug-style-grid" class="card-grid card-grid--2" role="radiogroup" aria-label="Modelos de alfombra"></div>
+          <div class="pantone-studio pantone-studio--compact" id="rug-pantone-studio" hidden>
+            <div class="pantone-hero">
+              <div class="pantone-hero__chip" id="rug-pantone-preview" style="background-color:#9a272b"></div>
+              <div class="pantone-hero__meta">
+                <div class="pantone-hero__brand">PANTONE<span aria-hidden="true">®</span> ALFOMBRA</div>
+                <strong id="rug-pantone-code" class="pantone-hero__code">PMS 187 C</strong>
+                <span id="rug-pantone-name" class="pantone-hero__name">Rojo Lacre · #9A272B</span>
+              </div>
+              <label class="pantone-custom-btn" title="Elegir cualquier color para la alfombra">
+                <span aria-hidden="true">🎨</span>
+                <span>Libre</span>
+                <input type="color" id="input-rug-color" value="#9a272b" aria-label="Selector libre de color de alfombra" />
+              </label>
+            </div>
+            <div id="rug-pantone-grid" class="pantone-grid pantone-grid--compact" role="radiogroup" aria-label="Paleta Pantone para color de alfombra"></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-train" class="option-group__label">Tren navideño sobre rieles 3D</legend>
+          <div id="train-grid" class="card-grid card-grid--2" role="radiogroup" aria-label="Tren navideño"></div>
+          <p id="train-wagon-status" class="field__hint" style="margin-top:6px">
+            🚂 Incluye locomotora líder + 1 vagón. Puedes añadir hasta 5 vagones extra en la Boutique ❤️.
+          </p>
         </fieldset>
 
         <fieldset class="option-group">

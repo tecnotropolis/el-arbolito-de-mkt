@@ -4,6 +4,7 @@
  */
 export const SHOP_CATEGORIES = [
   { id: 'all', label: 'Todo' },
+  { id: 'companions', label: 'Compañeros 3D' },
   { id: 'baubles', label: 'Bambalinas' },
   { id: 'lights', label: 'Luces' },
   { id: 'topper', label: 'Estrellas' },
@@ -11,6 +12,49 @@ export const SHOP_CATEGORIES = [
 ];
 
 export const SHOP_ITEMS = [
+  // Compañeros Animados 3D (con la misma vida y dinámica interactiva de los duendes!)
+  {
+    id: 'shop-companion-cyborg-elf',
+    category: 'companions',
+    icon: '🤖',
+    name: 'Duende Cyborg 3D',
+    desc: 'Duende futurista con armadura titanio, visor neón cian y reactor LED. Camina, saluda, charla con los duendes y entrega regalos en el árbol.',
+    price: 60,
+    featured: true,
+    effect: { type: 'companion', value: 'cyborg_elf' },
+  },
+  {
+    id: 'shop-companion-battle-fairy',
+    category: 'companions',
+    icon: '🧚',
+    name: 'Hada de Batalla 3D',
+    desc: 'Guerrera mágica con alas de cristal en movimiento, espada luminosa y armadura dorada. Flota alrededor del árbol protegiendo los regalos.',
+    price: 75,
+    featured: true,
+    effect: { type: 'companion', value: 'battle_fairy' },
+  },
+  {
+    id: 'shop-companion-zombie-reindeer',
+    category: 'companions',
+    icon: '🦌',
+    name: 'Reno Zombie 3D',
+    desc: 'Reno navideño zombificado con ojos neón verdes, astas épicas y bufanda festiva. Trota por la nieve, interactúa y cuida el árbol.',
+    price: 65,
+    featured: true,
+    effect: { type: 'companion', value: 'zombie_reindeer' },
+  },
+  {
+    id: 'shop-train-wagon',
+    category: 'style',
+    icon: '🚃',
+    name: 'Vagón Extra del Tren (+1 · Máx 5)',
+    desc: 'Añade un nuevo vagón navideño al tren sobre rieles (hasta 5 vagones extra además de la locomotora y el vagón inicial). ¡Cada vagón tiene diseño único!',
+    price: 45,
+    featured: true,
+    maxExtraWagons: 5,
+    effect: { type: 'train_wagon', value: 1 },
+  },
+
   // Edición Legendaria — 1 sola vez por participante
   {
     id: 'shop-krampus-heist',

@@ -403,6 +403,574 @@ function createTopperMesh(topperId) {
   return group;
 }
 
+function createRugCanvasTexture(style, hexColor) {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const base = new THREE.Color(hexColor || '#9a272b');
+  const dark = base.clone().multiplyScalar(0.72);
+  const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.24);
+
+  // Soft radial plush velvet base gradient
+  const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, size * 0.52);
+  grad.addColorStop(0, `#${light.getHexString()}`);
+  grad.addColorStop(0.58, `#${base.getHexString()}`);
+  grad.addColorStop(1, `#${dark.getHexString()}`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Fine woven textile grain
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < size; i += 6) {
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+
+  if (style === 'velvet_classic') {
+    // Classic quilted concentric gold embroidery rings
+    ctx.strokeStyle = 'rgba(244, 214, 142, 0.78)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 240, 198, 0.48)';
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.37, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (style === 'nordic_star') {
+    // Crisp Scandinavian geometric star lines radiating from center
+    ctx.strokeStyle = 'rgba(248, 224, 162, 0.72)';
+    ctx.lineWidth = 4;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
+      ctx.lineTo(cx + Math.cos(a) * (size * 0.46), cy + Math.sin(a) * (size * 0.46));
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const r = k % 2 === 0 ? size * 0.34 : size * 0.21;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  } else if (style === 'royal_scallop') {
+    // Couture radial pleated velvet rays + delicate gold floral dots
+    ctx.strokeStyle = 'rgba(255, 236, 194, 0.28)';
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36);
+      ctx.lineTo(cx + Math.cos(a) * (size * 0.45), cy + Math.sin(a) * (size * 0.45));
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(248, 226, 170, 0.85)';
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * (size * 0.36), cy + Math.sin(a) * (size * 0.36), 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (style === 'snowflake_knit') {
+    // Nordic Fair-Isle diamond ring + 8 crisp woven snowflakes
+    ctx.strokeStyle = 'rgba(252, 246, 236, 0.82)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.27, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Diamond stitch band
+    ctx.fillStyle = 'rgba(246, 218, 152, 0.85)';
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = cx + Math.cos(a) * (size * 0.345);
+      const y = cy + Math.sin(a) * (size * 0.345);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.restore();
+    }
+
+    // 8 crisp winter snowflakes
+    ctx.strokeStyle = 'rgba(255, 252, 246, 0.9)';
+    ctx.lineWidth = 2.6;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const sx = cx + Math.cos(a) * (size * 0.2);
+      const sy = cy + Math.sin(a) * (size * 0.2);
+      for (let b = 0; b < 3; b++) {
+        const ba = (b / 3) * Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(sx - Math.cos(ba) * 14, sy - Math.sin(ba) * 14);
+        ctx.lineTo(sx + Math.cos(ba) * 14, sy + Math.sin(ba) * 14);
+        ctx.stroke();
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Builds 1 of 4 sculptural 3D Christmas Tree Rugs (alfombras) seated cleanly on the snow pavilion
+ * beneath the tree & gifts, tinted dynamically via the Pantone color selector.
+ */
+function createTreeRugAssembly(rugStyle, rugColorHex) {
+  if (!rugStyle || rugStyle === 'none') return null;
+
+  const group = new THREE.Group();
+  group.name = 'treeRug';
+  const safeHex = /^#[0-9a-f]{6}$/i.test(String(rugColorHex || '')) ? rugColorHex : '#9a272b';
+  const rugTex = createRugCanvasTexture(rugStyle, safeHex);
+
+  const fabricMat = new THREE.MeshStandardMaterial({
+    map: rugTex,
+    roughness: 0.84,
+    metalness: 0.05,
+  });
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xf1d28a,
+    emissive: 0x5c4010,
+    emissiveIntensity: 0.22,
+    metalness: 0.85,
+    roughness: 0.24,
+  });
+  const creamTrimMat = new THREE.MeshLambertMaterial({ color: 0xf9f3e7 });
+
+  if (rugStyle === 'velvet_classic') {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.92, 1.98, 0.036, 48), fabricMat);
+    disc.position.y = 0.022;
+    group.add(disc);
+
+    const outerGold = new THREE.Mesh(new THREE.TorusGeometry(1.94, 0.024, 8, 52), goldTrimMat);
+    outerGold.rotation.x = Math.PI / 2;
+    outerGold.position.y = 0.036;
+    group.add(outerGold);
+
+    const innerGold = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.018, 6, 32), goldTrimMat);
+    innerGold.rotation.x = Math.PI / 2;
+    innerGold.position.y = 0.04;
+    group.add(innerGold);
+  } else if (rugStyle === 'nordic_star') {
+    const shape = new THREE.Shape();
+    const points = 8;
+    const outerR = 2.12;
+    const innerR = 1.46;
+    for (let i = 0; i < points * 2; i++) {
+      const a = (i / (points * 2)) * Math.PI * 2;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+
+    const geom = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.024,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.025,
+      bevelSegments: 2,
+    });
+    // Normalize UVs across star bounding box so radial canvas pattern aligns cleanly
+    const pos = geom.attributes.position;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = pos.getX(i) / (outerR * 2) + 0.5;
+      uvs[i * 2 + 1] = pos.getY(i) / (outerR * 2) + 0.5;
+    }
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geom.rotateX(-Math.PI / 2);
+
+    const starMesh = new THREE.Mesh(geom, fabricMat);
+    starMesh.position.y = 0.012;
+    group.add(starMesh);
+
+    // Golden star corner pearls at all 8 tips
+    const tipGeom = new THREE.SphereGeometry(0.042, 8, 6);
+    for (let i = 0; i < points; i++) {
+      const a = (i / points) * Math.PI * 2;
+      const tip = new THREE.Mesh(tipGeom, goldTrimMat);
+      tip.position.set(Math.cos(a) * (outerR + 0.02), 0.042, Math.sin(a) * (outerR + 0.02));
+      group.add(tip);
+    }
+  } else if (rugStyle === 'royal_scallop') {
+    const shape = new THREE.Shape();
+    const petals = 12;
+    const baseR = 1.78;
+    const steps = 96;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const scallop = Math.abs(Math.sin(a * (petals / 2))) * 0.24;
+      const r = baseR + scallop;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+
+    const geom = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.024,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+    });
+    const pos = geom.attributes.position;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = pos.getX(i) / 4.1 + 0.5;
+      uvs[i * 2 + 1] = pos.getY(i) / 4.1 + 0.5;
+    }
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geom.rotateX(-Math.PI / 2);
+
+    const scallopMesh = new THREE.Mesh(geom, fabricMat);
+    scallopMesh.position.y = 0.012;
+    group.add(scallopMesh);
+
+    // Cream pearl pom-poms around each scalloped lobe
+    const pearlGeom = new THREE.SphereGeometry(0.044, 8, 6);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = baseR + Math.abs(Math.sin(a * (petals / 2))) * 0.24 + 0.015;
+      const pearl = new THREE.Mesh(pearlGeom, i % 2 === 0 ? creamTrimMat : goldTrimMat);
+      pearl.position.set(Math.cos(a) * r, 0.044, Math.sin(a) * r);
+      group.add(pearl);
+    }
+  } else if (rugStyle === 'snowflake_knit') {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 1.98, 0.034, 44), fabricMat);
+    disc.position.y = 0.021;
+    group.add(disc);
+
+    // Braided cream wool rim
+    const woolRim = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.03, 7, 48), creamTrimMat);
+    woolRim.rotation.x = Math.PI / 2;
+    woolRim.position.y = 0.036;
+    group.add(woolRim);
+
+    // 32 wool tassels around the perimeter
+    const tasselGeom = new THREE.CylinderGeometry(0.014, 0.022, 0.14, 6);
+    tasselGeom.rotateZ(Math.PI / 2);
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const tassel = new THREE.Mesh(tasselGeom, i % 2 === 0 ? creamTrimMat : goldTrimMat);
+      tassel.position.set(Math.cos(a) * 2.02, 0.032, Math.sin(a) * 2.02);
+      tassel.rotation.y = -a;
+      group.add(tassel);
+    }
+  }
+
+  group.position.y = 0.018;
+  return group;
+}
+
+/**
+ * Builds the 3D Animated Christmas Express Train running on circular twin steel rails & wooden ties!
+ * Always includes:
+ * - Circular railway track (48 wooden sleepers + gleaming twin steel rails + ballast ring)
+ * - Lead Steam Locomotive (crimson/gold boiler, brass chimney + animated steam puffs, headlight, cowcatcher)
+ * - 1 Starter Holiday Wagon (included free when train is enabled)
+ * - Up to 5 Extra Purchased Wagons from the Boutique (each with unique festive cargo/design!)
+ */
+function createChristmasTrainAssembly(extraTrainWagons = 0) {
+  const trackRadius = 2.08;
+  const trackY = 0.044;
+  const group = new THREE.Group();
+  group.name = 'christmasTrainGroup';
+
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0xd6dde6,
+    metalness: 0.88,
+    roughness: 0.24,
+  });
+  const tieMat = new THREE.MeshLambertMaterial({ color: 0x563826 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xa61f28, roughness: 0.34, metalness: 0.22 });
+  const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x1c593c, roughness: 0.36, metalness: 0.2 });
+  const royalBlueMat = new THREE.MeshStandardMaterial({ color: 0x22416e, roughness: 0.36, metalness: 0.22 });
+  const plumMat = new THREE.MeshStandardMaterial({ color: 0x622b5c, roughness: 0.36, metalness: 0.22 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf0ca6e,
+    emissive: 0x5c3e0a,
+    emissiveIntensity: 0.28,
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+  const blackIronMat = new THREE.MeshStandardMaterial({ color: 0x20222a, metalness: 0.65, roughness: 0.42 });
+  const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffe9a6 });
+  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff7cf });
+  const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+  const glowTex = createGlowTexture();
+
+  // 1. Circular Railway Track: 48 Wooden Ties + Twin Gleaming Steel Rails
+  const railGauge = 0.14;
+  const tieGeom = new THREE.BoxGeometry(0.24, 0.016, 0.045);
+  const tiesMesh = new THREE.InstancedMesh(tieGeom, tieMat, 48);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    d.position.set(Math.cos(a) * trackRadius, trackY, Math.sin(a) * trackRadius);
+    d.rotation.set(0, -a, 0);
+    d.updateMatrix();
+    tiesMesh.setMatrixAt(i, d.matrix);
+  }
+  tiesMesh.instanceMatrix.needsUpdate = true;
+  group.add(tiesMesh);
+
+  [-railGauge * 0.5, railGauge * 0.5].forEach((offset) => {
+    const rail = new THREE.Mesh(
+      new THREE.TorusGeometry(trackRadius + offset, 0.011, 6, 72),
+      steelMat
+    );
+    rail.rotation.x = Math.PI / 2;
+    rail.position.y = trackY + 0.015;
+    group.add(rail);
+  });
+
+  const wheels = [];
+  const addWheelPair = (parent, zPos, radius = 0.052) => {
+    const wheelGeom = new THREE.CylinderGeometry(radius, radius, 0.022, 12);
+    wheelGeom.rotateZ(Math.PI / 2);
+    const hubGeom = new THREE.CylinderGeometry(radius * 0.45, radius * 0.45, 0.028, 8);
+    hubGeom.rotateZ(Math.PI / 2);
+    [-0.082, 0.082].forEach((xPos) => {
+      const wPivot = new THREE.Group();
+      wPivot.position.set(xPos, radius + 0.016, zPos);
+      wPivot.add(new THREE.Mesh(wheelGeom, redMat));
+      wPivot.add(new THREE.Mesh(hubGeom, goldMat));
+      parent.add(wPivot);
+      wheels.push(wPivot);
+    });
+  };
+
+  // 2. Lead Steam Locomotive (facing +Z local direction)
+  const loco = new THREE.Group();
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.44), blackIronMat);
+  chassis.position.set(0, 0.078, 0);
+  loco.add(chassis);
+
+  // Cylindrical boiler + brass bands
+  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.27, 14), redMat);
+  boiler.rotation.x = Math.PI / 2;
+  boiler.position.set(0, 0.165, 0.06);
+  loco.add(boiler);
+
+  [0.14, 0.05, -0.04].forEach((bz) => {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.008, 6, 16), goldMat);
+    band.position.set(0, 0.165, bz);
+    loco.add(band);
+  });
+
+  // Front smokebox + glowing warm headlight + halo
+  const smokebox = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.05, 14), blackIronMat);
+  smokebox.rotation.x = Math.PI / 2;
+  smokebox.position.set(0, 0.165, 0.2);
+  loco.add(smokebox);
+
+  const headlamp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), headlightMat);
+  headlamp.position.set(0, 0.185, 0.232);
+  loco.add(headlamp);
+
+  const headHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  headHalo.scale.set(0.32, 0.32, 1);
+  headHalo.position.set(0, 0.185, 0.26);
+  loco.add(headHalo);
+
+  // Brass cowcatcher plow in front
+  const plow = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.1, 4), goldMat);
+  plow.rotation.x = Math.PI / 2;
+  plow.rotation.z = Math.PI / 4;
+  plow.position.set(0, 0.068, 0.255);
+  loco.add(plow);
+
+  // Smokestack chimney + brass flare
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.12, 10), blackIronMat);
+  stack.position.set(0, 0.28, 0.14);
+  loco.add(stack);
+  const stackRim = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 12), goldMat);
+  stackRim.rotation.x = Math.PI / 2;
+  stackRim.position.set(0, 0.34, 0.14);
+  loco.add(stackRim);
+
+  // Animated rising white steam puffs above chimney
+  const steamPuffs = [];
+  const steamMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+  for (let s = 0; s < 5; s++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 5), steamMat.clone());
+    puff.position.set(0, 0.37 + s * 0.08, 0.14 - s * 0.04);
+    loco.add(puff);
+    steamPuffs.push({ mesh: puff, phase: s / 5 });
+  }
+
+  // Engineer cab with warm glowing windows + golden roof
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.2, 0.16), emeraldMat);
+  cab.position.set(0, 0.195, -0.13);
+  loco.add(cab);
+  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.026, 0.195), goldMat);
+  cabRoof.position.set(0, 0.305, -0.13);
+  loco.add(cabRoof);
+  [-0.095, 0.095].forEach((wx) => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.08), warmWindowMat);
+    win.position.set(wx, 0.22, -0.13);
+    loco.add(win);
+  });
+
+  addWheelPair(loco, 0.13, 0.048);
+  addWheelPair(loco, -0.02, 0.056);
+  addWheelPair(loco, -0.15, 0.056);
+
+  // 3. Build 1 Starter Wagon + up to 5 Extra Purchased Wagons (total wagons = 1..6!)
+  const extraClamped = Math.max(0, Math.min(5, Math.floor(Number(extraTrainWagons) || 0)));
+  const totalWagons = 1 + extraClamped;
+  const wagonBodyMats = [emeraldMat, redMat, royalBlueMat, plumMat, emeraldMat, redMat];
+
+  const cars = [loco];
+  for (let wIdx = 0; wIdx < totalWagons; wIdx++) {
+    const car = new THREE.Group();
+    const bodyMat = wagonBodyMats[wIdx % wagonBodyMats.length];
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.038, 0.33), blackIronMat);
+    base.position.y = 0.072;
+    car.add(base);
+
+    // Coupling bar forward
+    const coupler = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), goldMat);
+    coupler.rotation.x = Math.PI / 2;
+    coupler.position.set(0, 0.078, 0.2);
+    car.add(coupler);
+
+    if (wIdx === 0 || wIdx === 1) {
+      // Gift Express Flatbed / Open Holiday Wagon loaded with miniature colorful 3D gift boxes!
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.31), bodyMat);
+      walls.position.y = 0.135;
+      car.add(walls);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.32), goldMat);
+      trim.position.y = 0.186;
+      car.add(trim);
+
+      const miniBoxColors = wIdx === 0 ? [0xd6363c, 0xf2c96c, 0x3b7aa8] : [0xdf76a0, 0x4ca678, 0xf7e6c4];
+      miniBoxColors.forEach((hex, bIdx) => {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.078, 0.075 + (bIdx % 2) * 0.025, 0.078),
+          new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35 })
+        );
+        box.position.set((bIdx - 1) * 0.018, 0.215, (bIdx - 1) * 0.092);
+        box.rotation.y = bIdx * 0.45;
+        car.add(box);
+      });
+    } else if (wIdx === 2) {
+      // Illuminated Panoramic Passenger Coach with warm glowing holiday windows
+      const coach = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.165, 0.32), royalBlueMat);
+      coach.position.y = 0.17;
+      car.add(coach);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.028, 0.34), goldMat);
+      roof.position.y = 0.264;
+      car.add(roof);
+      [-0.08, 0, 0.08].forEach((wz) => {
+        [-0.09, 0.09].forEach((wx) => {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.068, 0.052), warmWindowMat);
+          win.position.set(wx, 0.185, wz);
+          car.add(win);
+        });
+      });
+    } else if (wIdx === 3) {
+      // Candy Cane & Sweet Treats Wagon
+      const tub = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.31), plumMat);
+      tub.position.y = 0.138;
+      car.add(tub);
+      for (let c = 0; c < 4; c++) {
+        const candy = new THREE.Mesh(
+          new THREE.SphereGeometry(0.042, 8, 6),
+          new THREE.MeshStandardMaterial({ color: c % 2 === 0 ? 0xff6b8b : 0xfff6e5, roughness: 0.25 })
+        );
+        candy.position.set((c % 2 === 0 ? -0.032 : 0.032), 0.215, -0.09 + c * 0.06);
+        car.add(candy);
+      }
+    } else if (wIdx === 4) {
+      // Golden Star & Snow-Crystal Treasure Car
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.31), emeraldMat);
+      chest.position.y = 0.135;
+      car.add(chest);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), goldMat);
+      crystal.position.set(0, 0.25, 0);
+      car.add(crystal);
+    } else {
+      // Royal Caboose with raised cupola + glowing red tail lantern!
+      const caboose = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.155, 0.31), redMat);
+      caboose.position.y = 0.165;
+      car.add(caboose);
+      const cupola = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.075, 0.125), goldMat);
+      cupola.position.set(0, 0.275, 0);
+      car.add(cupola);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), tailLightMat);
+      tail.position.set(0, 0.17, -0.165);
+      car.add(tail);
+    }
+
+    addWheelPair(car, 0.095, 0.044);
+    addWheelPair(car, -0.095, 0.044);
+    cars.push(car);
+  }
+
+  cars.forEach((c) => group.add(c));
+
+  const placeAtPhase = (headAngle) => {
+    const locoGap = 0.215; // angular gap from loco to wagon 1
+    const wagonGap = 0.195; // angular gap between consecutive wagons
+    cars.forEach((car, idx) => {
+      const a = idx === 0 ? headAngle : headAngle - locoGap - (idx - 1) * wagonGap;
+      car.position.set(Math.cos(a) * trackRadius, trackY, Math.sin(a) * trackRadius);
+      // Tangent heading along increasing angle: (-sin(a), 0, cos(a)) -> atan2(-sin(a), cos(a)) = -a
+      car.rotation.y = -a;
+    });
+  };
+  placeAtPhase(0.4);
+
+  return {
+    group,
+    trackRadius,
+    cars,
+    wheels,
+    steamPuffs,
+    placeAtPhase,
+  };
+}
+
 /**
  * Builds the TRUE 3D Sculpted Volumetric Snow-Flocked Christmas Tree & Integrated Snow Pavilion:
  * - Zero flat 2D cutouts, zero blurry stickers, zero dark outlines, zero smooth clay cones!
@@ -423,6 +991,20 @@ export function buildTreeAssembly(config) {
   // 1. Integrated Snowy Winter Pavilion (omits perimeter lights when tree starts bare)
   const pavilion = createIntegratedSnowPavilion(config.atmosphere, config.lights !== 'none');
   root.add(pavilion.group);
+
+  // Optional customizable 3D Tree Rug (4 models + Pantone color) seated neatly on the snow base!
+  const treeRug = createTreeRugAssembly(config.rugStyle, config.rugColor);
+  if (treeRug) {
+    root.add(treeRug);
+  }
+
+  // Optional 3D Animated Christmas Train on Circular Rails (Locomotive + 1 starter + up to 5 extra wagons)
+  const trainAssembly = config.trainEnabled
+    ? createChristmasTrainAssembly(config.extraTrainWagons || 0)
+    : null;
+  if (trainAssembly) {
+    root.add(trainAssembly.group);
+  }
 
   // Sculpted organic central snowbank cradling the wooden trunk inside the golden sanctuary ring
   const centralMoundGroup = new THREE.Group();
@@ -468,10 +1050,16 @@ export function buildTreeAssembly(config) {
     }
   }
   coreGeom.computeVertexNormals();
+  const safeBranchHex = /^#[0-9a-f]{6}$/i.test(String(config.branchColor || ''))
+    ? String(config.branchColor).toLowerCase()
+    : '#244d3b';
+  const branchColorObj = new THREE.Color(safeBranchHex);
+  const isCustomBranchColor = safeBranchHex !== '#244d3b';
+
   const innerCore = new THREE.Mesh(
     coreGeom,
     new THREE.MeshLambertMaterial({
-      color: 0x16382b,
+      color: branchColorObj.clone().multiplyScalar(0.72),
       emissive: new THREE.Color(0x523110),
       emissiveIntensity: config.lights === 'none' ? 0 : 0.24,
     })
@@ -488,8 +1076,12 @@ export function buildTreeAssembly(config) {
     aurora: 0xc2d8ee,
   };
   const baseSnowColor = new THREE.Color(snowWorldTints[config.atmosphere] || 0xe6dfe8);
+  if (isCustomBranchColor) {
+    // Let the chosen Pantone branch color shine visibly across the frosted boughs too!
+    baseSnowColor.lerp(branchColorObj, 0.62);
+  }
   if (glazeEntry.id !== 'snow_white') {
-    baseSnowColor.lerp(new THREE.Color(glazeEntry.hex), 0.48);
+    baseSnowColor.lerp(new THREE.Color(glazeEntry.hex), 0.44);
   }
 
   const pineGeom = createPineUnderBoughGeometry();
@@ -608,10 +1200,10 @@ export function buildTreeAssembly(config) {
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
 
-  // Populate Pine Under-Boughs InstancedMesh
+  // Populate Pine Under-Boughs InstancedMesh (tinted dynamically to Pantone branchColor!)
   const pineMesh = new THREE.InstancedMesh(pineGeom, pineMat, pineTransforms.length);
-  const pineDark = new THREE.Color(0x18382c);
-  const pineMid = new THREE.Color(0x2a5643);
+  const pineDark = branchColorObj.clone().multiplyScalar(0.68);
+  const pineMid = branchColorObj.clone().lerp(new THREE.Color('#ffffff'), 0.14);
   pineTransforms.forEach((b, idx) => {
     dummy.position.set(b.x, b.y, b.z);
     dummy.rotation.set(0, 0, 0);
@@ -894,6 +1486,7 @@ export function buildTreeAssembly(config) {
     topperGroup,
     pedestalMat: pavilion.marbleMat,
     snowSkirt: pavilion.snowSkirt,
+    train: trainAssembly,
     magicSpiral: { points: magicSpiral, meta: spiralMeta, outerRadiusAtY, treeBaseY },
   };
 }

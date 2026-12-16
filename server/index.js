@@ -55,11 +55,17 @@ const ADMIN_NAMES = new Set(['marlitosea']);
 
 const BARE_TREE_CONFIG = {
   glaze: 'snow_white',
+  branchColor: '#244d3b',
+  rugStyle: 'none',
+  rugColor: '#9a272b',
   topper: 'none',
   lights: 'none',
   baubles: 'none',
   atmosphere: 'sunset_snow',
   snowEnabled: true,
+  trainEnabled: false,
+  extraTrainWagons: 0,
+  companions: [],
 };
 
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(ROOT_DIR, 'server', 'data'));
@@ -1236,14 +1242,21 @@ async function handleApi(req, res, url) {
       }
 
       const cfg = body.treeConfig || {};
+      const validHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || '').trim());
+      const validRugs = new Set(['none', 'velvet_classic', 'nordic_star', 'royal_scallop', 'snowflake_knit']);
       owner.treeConfig = {
+        ...BARE_TREE_CONFIG,
         ...owner.treeConfig,
         ...(cfg.glaze ? { glaze: String(cfg.glaze) } : {}),
+        ...(validHex(cfg.branchColor) ? { branchColor: String(cfg.branchColor).trim().toLowerCase() } : {}),
+        ...(validRugs.has(String(cfg.rugStyle || '')) ? { rugStyle: String(cfg.rugStyle) } : {}),
+        ...(validHex(cfg.rugColor) ? { rugColor: String(cfg.rugColor).trim().toLowerCase() } : {}),
         ...(cfg.topper ? { topper: String(cfg.topper) } : {}),
         ...(cfg.lights ? { lights: String(cfg.lights) } : {}),
         ...(cfg.baubles ? { baubles: String(cfg.baubles) } : {}),
         ...(cfg.atmosphere ? { atmosphere: String(cfg.atmosphere) } : {}),
         ...(typeof cfg.snowEnabled === 'boolean' ? { snowEnabled: cfg.snowEnabled } : {}),
+        ...(typeof cfg.trainEnabled === 'boolean' ? { trainEnabled: cfg.trainEnabled } : {}),
       };
       if (body.treeName && String(body.treeName).trim().length >= 2) {
         owner.treeName = String(body.treeName).trim().slice(0, 80);
@@ -1575,12 +1588,47 @@ async function handleApi(req, res, url) {
         });
       }
 
+      // Validate 3D Boutique companions (no duplicates on the same tree) and extra train wagons (max 5 extra)
+      const VALID_COMPANIONS = new Set(['cyborg_elf', 'battle_fairy', 'zombie_reindeer']);
+      if (effect.type === 'companion') {
+        const compType = String(effect.value || '');
+        if (!VALID_COMPANIONS.has(compType)) {
+          return sendJson(res, 400, { ok: false, error: 'Compañero 3D no reconocido.' });
+        }
+        const existingComps = Array.isArray(target.treeConfig.companions) ? target.treeConfig.companions : [];
+        if (existingComps.includes(compType)) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `✨ El árbol de ${target.name} ya tiene a ${item.name || 'este compañero 3D'} patrullando en la nieve.`,
+          });
+        }
+      }
+      if (effect.type === 'train_wagon') {
+        const currentExtra = Math.max(0, Math.floor(Number(target.treeConfig.extraTrainWagons) || 0));
+        if (currentExtra >= 5) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `🚂 El tren de ${target.name} ya alcanzó el máximo de 5 vagones extra (locomotora + 1 inicial + 5 extra).`,
+          });
+        }
+      }
+
       buyer.hearts -= price;
       if (effect.type === 'baubles') target.treeConfig.baubles = effect.value;
       if (effect.type === 'lights') target.treeConfig.lights = effect.value;
       if (effect.type === 'topper') target.treeConfig.topper = effect.value;
       if (effect.type === 'glaze') target.treeConfig.glaze = effect.value;
       if (effect.type === 'atmosphere') target.treeConfig.atmosphere = effect.value;
+      if (effect.type === 'companion') {
+        const currentComps = Array.isArray(target.treeConfig.companions) ? [...target.treeConfig.companions] : [];
+        if (!currentComps.includes(effect.value)) currentComps.push(effect.value);
+        target.treeConfig.companions = currentComps;
+      }
+      if (effect.type === 'train_wagon') {
+        const currentExtra = Math.max(0, Math.floor(Number(target.treeConfig.extraTrainWagons) || 0));
+        target.treeConfig.extraTrainWagons = Math.min(5, currentExtra + 1);
+        target.treeConfig.trainEnabled = true;
+      }
 
       const nowIso = new Date().toISOString();
       const isGiftToOther = buyer.id !== target.id;
