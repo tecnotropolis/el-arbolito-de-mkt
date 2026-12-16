@@ -1,5 +1,9 @@
 const SESSION_KEY = 'el_arbolito_session_prod_v1';
 const WALLET_KEY = 'el_arbolito_hearts_prod_v1';
+const ACTIVITY_KEY = 'el_arbolito_last_activity_prod_v1';
+
+export const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+export const INACTIVITY_WARNING_MS = 9 * 60 * 1000; // warn 1 minute before auto-logout
 
 /**
  * SHA-256 password hash via Web Crypto (deterministic fallback when subtle is unavailable)
@@ -26,10 +30,40 @@ export async function hashPassword(email, password) {
 }
 
 export const AuthStore = {
+  getLastActivity() {
+    try {
+      const raw = localStorage.getItem(ACTIVITY_KEY);
+      const ts = raw ? Number(raw) : 0;
+      return Number.isFinite(ts) && ts > 0 ? ts : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  touchActivity(now = Date.now()) {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, String(now));
+    } catch {
+      // ignore
+    }
+  },
+
+  isSessionExpired(now = Date.now()) {
+    const last = this.getLastActivity();
+    if (!last) return false;
+    return now - last >= INACTIVITY_TIMEOUT_MS;
+  },
+
   getSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      if (this.isSessionExpired()) {
+        this.logout();
+        return null;
+      }
+      this.touchActivity();
+      return JSON.parse(raw);
     } catch {
       return null;
     }
@@ -38,6 +72,7 @@ export const AuthStore = {
   saveSession(user) {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      this.touchActivity();
     } catch {
       // ignore
     }
@@ -118,6 +153,7 @@ export const AuthStore = {
     try {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(WALLET_KEY);
+      localStorage.removeItem(ACTIVITY_KEY);
     } catch {
       // ignore
     }

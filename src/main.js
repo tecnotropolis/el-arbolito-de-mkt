@@ -15,7 +15,13 @@ import {
 } from './data/catalog.js';
 import { TreeStore } from './services/storage.js';
 import { CommunityStore } from './services/communityStore.js';
-import { AuthStore, HeartsStore, getGiftHeartValue } from './services/authStore.js';
+import {
+  AuthStore,
+  HeartsStore,
+  INACTIVITY_TIMEOUT_MS,
+  INACTIVITY_WARNING_MS,
+  getGiftHeartValue,
+} from './services/authStore.js';
 import { SHOP_CATEGORIES, SHOP_ITEMS } from './data/shopCatalog.js';
 import {
   GIF_PRESETS,
@@ -1023,6 +1029,10 @@ function updateCopyAndSummary() {
   }
   if (el.accountPillLabel) {
     el.accountPillLabel.textContent = currentUser?.name ? currentUser.name : 'Ingresar';
+  }
+  const btnTopbarLogout = document.getElementById('btn-topbar-logout');
+  if (btnTopbarLogout) {
+    btnTopbarLogout.hidden = !currentUser;
   }
   if (el.heartsBalanceLabel) {
     el.heartsBalanceLabel.textContent = String(currentUser ? heartsWallet.balance : 0);
@@ -2516,24 +2526,86 @@ el.authForm?.addEventListener('submit', async (e) => {
   }
 });
 
-el.btnAuthLogout?.addEventListener('click', () => {
+let inactivityWarningShown = false;
+
+function performLogout({ reason = 'manual' } = {}) {
+  if (!currentUser && reason === 'inactivity') return;
   AuthStore.logout();
   currentUser = null;
+  inactivityWarningShown = false;
   heartsWallet = { balance: 0, usedKrampus: false, history: [] };
   visitingParticipantId = null;
   state.tree = { ...DEFAULT_TREE_CONFIG };
   state.gifts = [];
   TreeStore.save(state);
   if (el.btnAdminPanel) el.btnAdminPanel.hidden = true;
-  closeDialogSmoothly(el.authDialog);
+  const btnTopbarLogout = document.getElementById('btn-topbar-logout');
+  if (btnTopbarLogout) btnTopbarLogout.hidden = true;
+  closeDrawers(true);
+  if (el.authDialog?.open) closeDialogSmoothly(el.authDialog);
+  if (el.adminDialog?.open) closeDialogSmoothly(el.adminDialog);
+  if (el.unwrapDialog?.open) closeDialogSmoothly(el.unwrapDialog);
   sound.playSoftClick();
   applyThemeAndTree();
   treeScene.updateGifts([]);
   updateCopyAndSummary();
   renderCommunityUI();
   renderShopUI();
-  showToast('Cerraste sesión. Tu árbol vuelve al modo visitante.', 3600);
+  // Pull clean guest snapshot so no owner-only gift metadata stays in memory
+  CommunityStore.pullState('').then((fresh) => {
+    if (fresh) applyLiveSnapshot(fresh);
+  });
+  showToast(
+    reason === 'inactivity'
+      ? '⏳ Tu sesión se cerró automáticamente tras 10 minutos sin actividad. Ingresa nuevamente para continuar.'
+      : '👋 Cerraste sesión correctamente. Puedes volver a ingresar cuando quieras.',
+    5200
+  );
+}
+
+el.btnAuthLogout?.addEventListener('click', () => performLogout({ reason: 'manual' }));
+document.getElementById('btn-topbar-logout')?.addEventListener('click', () => performLogout({ reason: 'manual' }));
+
+// ============================================================================
+// Automatic 10-Minute Inactivity Logout Watcher (Desktop + Android + iPhone)
+// ============================================================================
+let lastActivityWrite = 0;
+
+function recordUserActivity() {
+  if (!currentUser) return;
+  const now = Date.now();
+  // Throttle localStorage writes to once every 10 seconds for zero performance cost
+  if (now - lastActivityWrite >= 10000) {
+    lastActivityWrite = now;
+    AuthStore.touchActivity(now);
+    inactivityWarningShown = false;
+  }
+}
+
+function checkSessionInactivity() {
+  if (!currentUser) return;
+  const last = AuthStore.getLastActivity();
+  if (!last) {
+    AuthStore.touchActivity();
+    return;
+  }
+  const idleMs = Date.now() - last;
+  if (idleMs >= INACTIVITY_TIMEOUT_MS) {
+    performLogout({ reason: 'inactivity' });
+  } else if (idleMs >= INACTIVITY_WARNING_MS && !inactivityWarningShown) {
+    inactivityWarningShown = true;
+    showToast('⏳ Tu sesión se cerrará en 1 minuto por inactividad. Toca la pantalla para continuar.', 5000);
+  }
+}
+
+['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll', 'mousemove'].forEach((evt) => {
+  window.addEventListener(evt, recordUserActivity, { passive: true });
 });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkSessionInactivity();
+});
+window.addEventListener('focus', checkSessionInactivity);
+setInterval(checkSessionInactivity, 15000);
 
 // ============================================================================
 // Live Real-Time Snapshot Application & SSE Sync
