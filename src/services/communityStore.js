@@ -56,6 +56,7 @@ export const CommunityStore = {
       const normalized = {
         participants: Array.isArray(snap.participants) ? snap.participants : [],
         chat: Array.isArray(snap.chat) ? snap.chat : [],
+        krampusLog: Array.isArray(snap.krampusLog) ? snap.krampusLog : [],
         revealAt: snap.revealAt || PUBLIC_REVEAL_ISO,
         isPublicRevealOpen: Boolean(snap.isPublicRevealOpen),
         onlineClients: Number(snap.onlineClients) || 1,
@@ -114,11 +115,11 @@ export const CommunityStore = {
     return res.json();
   },
 
-  async sendGift(targetId, gift, viewerId = '') {
+  async sendGift(targetId, gift, viewerId = '', senderId = '') {
     const res = await fetch('./api/gift', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetId, gift, viewerId }),
+      body: JSON.stringify({ targetId, gift, viewerId, senderId: senderId || viewerId }),
     });
     return res.json();
   },

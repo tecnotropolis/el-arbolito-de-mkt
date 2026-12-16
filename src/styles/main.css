@@ -3266,3 +3266,49 @@ input[type='password']:focus {
   max-height: 88dvh;
   overflow-y: auto;
 }
+
+.gift-quota-banner {
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.gift-quota-banner--empty {
+  border-color: rgba(255, 110, 96, 0.55);
+  background: rgba(120, 24, 30, 0.28);
+  color: #ffd0ca;
+}
+
+.shop-card--super-krampus {
+  border-color: rgba(255, 196, 78, 0.65) !important;
+  background: linear-gradient(135deg, rgba(130, 18, 34, 0.52), rgba(78, 34, 14, 0.45)) !important;
+  box-shadow: 0 0 24px rgba(255, 174, 62, 0.18);
+}
+
+.shop-card--super-krampus .shop-card__badge {
+  background: rgba(255, 196, 78, 0.22);
+  border-color: rgba(255, 196, 78, 0.6);
+  color: #ffe29a;
+}
+
+.krampus-log-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 118, 92, 0.32);
+  background: rgba(92, 18, 30, 0.24);
+  font-size: 0.75rem;
+  line-height: 1.38;
+}
+
+.krampus-log-row--super {
+  border-color: rgba(255, 196, 78, 0.5);
+  background: linear-gradient(135deg, rgba(120, 20, 34, 0.36), rgba(90, 44, 14, 0.28));
+}

@@ -19,7 +19,9 @@ const PUBLIC_REVEAL_ISO = '2026-12-25T10:00:00-04:00';
 const PUBLIC_REVEAL_MS = Date.parse(PUBLIC_REVEAL_ISO);
 
 const WELCOME_HEARTS = 50;
+const MAX_GIFTS_SENT_PER_USER = 5;
 const KRAMPUS_PRICE = 200;
+const SUPER_KRAMPUS_PRICE = 500;
 
 // Stealth Admin configuration: ONLY exclusive owner account (never exposed to other users)
 const ADMIN_EMAILS = new Set(
@@ -84,6 +86,7 @@ let dbState = {
   updatedAt: new Date().toISOString(),
   participants: [],
   chat: [],
+  krampusLog: [],
 };
 
 let persistQueue = Promise.resolve();
@@ -109,8 +112,11 @@ async function loadInitialDb() {
         participants: parsed.participants.map((p) => ({
           ...p,
           role: isEmailAdmin(p.email) ? 'admin' : 'member',
+          giftsSentCount: Number(p.giftsSentCount) || 0,
+          usedSuperKrampus: Boolean(p.usedSuperKrampus),
         })),
         chat: Array.isArray(parsed.chat) ? parsed.chat : [],
+        krampusLog: Array.isArray(parsed.krampusLog) ? parsed.krampusLog : [],
       };
       console.log(`[server] Loaded clean production DB v3 (${dbState.participants.length} participants)`);
       return;
@@ -263,6 +269,9 @@ function sanitizeGiftForViewer(gift, idx, { isOwnTree, isAdmin, isPublicRevealOp
     reactions: gift.reactions || {},
     anonymousIndex: idx + 1,
     stolenByKrampus: Boolean(gift.stolenByKrampus),
+    stolenBySuperKrampus: Boolean(gift.stolenBySuperKrampus),
+    krampusSenderName: gift.krampusSenderName || null,
+    stolenFromName: gift.stolenFromName || null,
   };
 
   if (isOwnTree || isAdmin) {
@@ -314,6 +323,7 @@ function buildSanitizedSnapshot(viewerId) {
   const participants = visibleList.map((p) => {
     const isOwnTree = Boolean(viewerId && p.id === viewerId);
     const pIsAdmin = isUserAdmin(p);
+    const sentCount = Number(p.giftsSentCount) || 0;
     return {
       id: p.id,
       name: p.name,
@@ -335,6 +345,9 @@ function buildSanitizedSnapshot(viewerId) {
             hearts: Number(p.hearts) || 0,
             heartsHistory: Array.isArray(p.heartsHistory) ? p.heartsHistory : [],
             usedKrampus: Boolean(p.usedKrampus),
+            usedSuperKrampus: Boolean(p.usedSuperKrampus),
+            giftsSentCount: sentCount,
+            giftsRemaining: Math.max(0, MAX_GIFTS_SENT_PER_USER - sentCount),
           }
         : {}),
     };
@@ -353,11 +366,13 @@ function buildSanitizedSnapshot(viewerId) {
     serverNow: new Date().toISOString(),
     revealAt: PUBLIC_REVEAL_ISO,
     isPublicRevealOpen,
+    maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
     viewerRole: isAdmin ? 'admin' : viewer ? 'member' : 'guest',
     participants,
     chat: sanitizedChat,
+    krampusLog: (dbState.krampusLog || []).slice(0, 60),
   };
 }
 
@@ -691,12 +706,29 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 11. Leave a gift on a participant's tree (+10 ❤️ small / +20 ❤️ large to receiver)
+  // 11. Leave a gift on a participant's tree (max 5 gifts per sender across small +10 ❤️ & large +20 ❤️)
   if (pathname === '/api/gift' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
-      const actor = body.viewerId ? dbState.participants.find((p) => p.id === body.viewerId) : null;
-      if (actor?.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por el administrador.' });
+      const senderId = String(body.senderId || body.viewerId || '').trim();
+      const senderUser = senderId ? dbState.participants.find((p) => p.id === senderId) : null;
+      if (!senderUser) {
+        return sendJson(res, 401, {
+          ok: false,
+          error: 'Regístrate o ingresa primero para enviar tus 5 regalos navideños.',
+        });
+      }
+      if (senderUser.banned) {
+        return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por incumplir las normas de convivencia.' });
+      }
+
+      const sentSoFar = Number(senderUser.giftsSentCount) || 0;
+      if (sentSoFar >= MAX_GIFTS_SENT_PER_USER) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `🎁 Ya enviaste tus ${MAX_GIFTS_SENT_PER_USER} regalos disponibles (${sentSoFar}/${MAX_GIFTS_SENT_PER_USER}). Cada participante puede enviar máximo ${MAX_GIFTS_SENT_PER_USER} regalos en total.`,
+        });
+      }
 
       const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned);
       if (!target) {
@@ -706,7 +738,8 @@ async function handleApi(req, res, url) {
       const raw = body.gift || {};
       const gift = {
         id: String(raw.id || `gift-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
-        sender: String(raw.sender || 'Amigo Secreto').trim().slice(0, 60),
+        senderId: senderUser.id,
+        sender: String(raw.sender || senderUser.name || 'Amigo Secreto').trim().slice(0, 60),
         category: String(raw.category || 'gratitude').slice(0, 30),
         message: String(raw.message || '').trim().slice(0, 600),
         shape: String(raw.shape || 'cube'),
@@ -719,6 +752,7 @@ async function handleApi(req, res, url) {
         createdAt: new Date().toISOString(),
       };
 
+      senderUser.giftsSentCount = sentSoFar + 1;
       target.gifts.push(gift);
       const earned = getGiftHeartValue(gift);
       target.hearts = (Number(target.hearts) || 0) + earned;
@@ -735,7 +769,9 @@ async function handleApi(req, res, url) {
         ok: true,
         earnedHearts: earned,
         giftId: gift.id,
-        snapshot: buildSanitizedSnapshot(body.viewerId || ''),
+        giftsSentCount: senderUser.giftsSentCount,
+        giftsRemaining: Math.max(0, MAX_GIFTS_SENT_PER_USER - senderUser.giftsSentCount),
+        snapshot: buildSanitizedSnapshot(senderUser.id),
       });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al dejar regalo' });
@@ -761,13 +797,13 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 13. Boutique de Corazones: decorations OR 1-time Duende Krampus heist (200 ❤️)
+  // 13. Boutique de Corazones: decorations, Duende Krampus (200 ❤️) OR Súper Krampus (500 ❤️ · steals ALL gifts!)
   if (pathname === '/api/shop/redeem' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
       const buyer = dbState.participants.find((p) => p.id === body.buyerId);
       if (!buyer) return sendJson(res, 401, { ok: false, error: 'Regístrate para canjear Corazones.' });
-      if (buyer.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por el administrador.' });
+      if (buyer.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
 
       const target = dbState.participants.find((p) => p.id === body.targetId && !p.banned);
       if (!target) return sendJson(res, 404, { ok: false, error: 'Elige un árbol destino válido.' });
@@ -812,6 +848,8 @@ async function handleApi(req, res, url) {
         const stealIdx = Math.floor(Math.random() * target.gifts.length);
         const [stolenGift] = target.gifts.splice(stealIdx, 1);
         stolenGift.stolenByKrampus = true;
+        stolenGift.stolenBySuperKrampus = false;
+        stolenGift.krampusSenderName = buyer.name;
         stolenGift.stolenFromName = target.name;
         buyer.gifts.push(stolenGift);
 
@@ -822,30 +860,139 @@ async function handleApi(req, res, url) {
         buyer.heartsHistory.unshift({
           id: `h-krampus-${Date.now()}`,
           delta: -KRAMPUS_PRICE,
-          label: `😈 Duende Krampus robó 1 regalo del árbol de ${target.name}`,
+          label: `😈 Le mandaste al Duende Krampus a ${target.name} (1 regalo robado)`,
           createdAt: nowIso,
         });
+
+        dbState.krampusLog = dbState.krampusLog || [];
+        dbState.krampusLog.unshift({
+          id: `klog-${Date.now()}`,
+          type: 'krampus',
+          attackerId: buyer.id,
+          attackerName: buyer.name,
+          victimId: target.id,
+          victimName: target.name,
+          stolenCount: 1,
+          createdAt: nowIso,
+        });
+        if (dbState.krampusLog.length > 100) dbState.krampusLog.length = 100;
 
         dbState.chat.unshift({
           id: `chat-krampus-${Date.now()}`,
           type: 'krampus_alert',
           authorId: buyer.id,
           authorName: buyer.name,
-          text: `😈 ¡KRAMPUS EN ACCIÓN! @${buyer.name} invocó al Duende Krampus por 200 ❤️ y robó un regalo misterioso del árbol de @${target.name} para llevarlo a su árbol 🎁🔥`,
+          authorRole: 'member',
+          text: `😈 ¡KRAMPUS EN ACCIÓN! @${buyer.name} le mandó al Duende Krampus (200 ❤️) a @${target.name} y le robó 1 regalo misterioso para su árbol 🎁🔥`,
           mentions: [buyer.name, target.name],
           createdAt: nowIso,
         });
 
         notifyAllClients('krampus_heist', {
           buyerId: buyer.id,
+          buyerName: buyer.name,
           targetId: target.id,
+          targetName: target.name,
           stolenGiftId: stolenGift.id,
         });
 
         return sendJson(res, 200, {
           ok: true,
           krampusHeist: true,
+          stolenCount: 1,
           stolenGiftId: stolenGift.id,
+          attackerName: buyer.name,
+          victimName: target.name,
+          snapshot: buildSanitizedSnapshot(buyer.id),
+        });
+      }
+
+      if (effect.type === 'super_krampus_heist') {
+        if (buyer.usedSuperKrampus) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: 'Solo puedes comprar al Súper Krampus una sola vez por participante.',
+          });
+        }
+        if (buyer.id === target.id) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: 'Elige el árbol de otro participante para enviarle al Súper Krampus.',
+          });
+        }
+        if (target.gifts.length === 0) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `${target.name} no tiene regalos bajo su árbol en este momento.`,
+          });
+        }
+        if (buyer.hearts < SUPER_KRAMPUS_PRICE) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `Necesitas ${SUPER_KRAMPUS_PRICE} ❤️ para invocar al Súper Krampus.`,
+          });
+        }
+
+        const stolenGifts = target.gifts.splice(0, target.gifts.length);
+        const nowIso = new Date().toISOString();
+        stolenGifts.forEach((g) => {
+          g.stolenByKrampus = true;
+          g.stolenBySuperKrampus = true;
+          g.krampusSenderName = buyer.name;
+          g.stolenFromName = target.name;
+          buyer.gifts.push(g);
+        });
+
+        buyer.hearts -= SUPER_KRAMPUS_PRICE;
+        buyer.usedSuperKrampus = true;
+        buyer.heartsHistory = buyer.heartsHistory || [];
+        buyer.heartsHistory.unshift({
+          id: `h-super-krampus-${Date.now()}`,
+          delta: -SUPER_KRAMPUS_PRICE,
+          label: `👑🔥 Le mandaste al SÚPER KRAMPUS a ${target.name} (${stolenGifts.length} regalos robados)`,
+          createdAt: nowIso,
+        });
+
+        dbState.krampusLog = dbState.krampusLog || [];
+        dbState.krampusLog.unshift({
+          id: `sklog-${Date.now()}`,
+          type: 'super_krampus',
+          attackerId: buyer.id,
+          attackerName: buyer.name,
+          victimId: target.id,
+          victimName: target.name,
+          stolenCount: stolenGifts.length,
+          createdAt: nowIso,
+        });
+        if (dbState.krampusLog.length > 100) dbState.krampusLog.length = 100;
+
+        dbState.chat.unshift({
+          id: `chat-super-krampus-${Date.now()}`,
+          type: 'krampus_alert',
+          authorId: buyer.id,
+          authorName: buyer.name,
+          authorRole: 'member',
+          text: `🔥👑😈 ¡ALERTA SÚPER KRAMPUS! @${buyer.name} le mandó al SÚPER KRAMPUS (500 ❤️) a @${target.name} y se robó TODOS sus regalos (${stolenGifts.length} 🎁) para su árbol 💥🎄`,
+          mentions: [buyer.name, target.name],
+          createdAt: nowIso,
+        });
+
+        notifyAllClients('super_krampus_heist', {
+          buyerId: buyer.id,
+          buyerName: buyer.name,
+          targetId: target.id,
+          targetName: target.name,
+          stolenCount: stolenGifts.length,
+          stolenGiftId: stolenGifts[stolenGifts.length - 1]?.id,
+        });
+
+        return sendJson(res, 200, {
+          ok: true,
+          krampusHeist: true,
+          superKrampusHeist: true,
+          stolenCount: stolenGifts.length,
+          stolenGiftId: stolenGifts[stolenGifts.length - 1]?.id,
+          attackerName: buyer.name,
           victimName: target.name,
           snapshot: buildSanitizedSnapshot(buyer.id),
         });
@@ -859,16 +1006,62 @@ async function handleApi(req, res, url) {
       if (effect.type === 'atmosphere') target.treeConfig.atmosphere = effect.value;
 
       const nowIso = new Date().toISOString();
+      const isGiftToOther = buyer.id !== target.id;
+      const itemIcon = item.icon || '✨';
+      const itemName = item.name || 'Decoración navideña';
+
       buyer.heartsHistory = buyer.heartsHistory || [];
       buyer.heartsHistory.unshift({
         id: `h-shop-${Date.now()}`,
         delta: -price,
-        label: `${item.icon || '✨'} ${item.name} → ${buyer.id === target.id ? 'Tu árbol' : target.name}`,
+        label: `${itemIcon} ${itemName} → ${isGiftToOther ? `Regalo para ${target.name}` : 'Tu árbol'}`,
         createdAt: nowIso,
       });
 
-      notifyAllClients('shop_redeemed', { buyerId: buyer.id, targetId: target.id, effect });
-      sendJson(res, 200, { ok: true, snapshot: buildSanitizedSnapshot(buyer.id) });
+      if (isGiftToOther) {
+        // Record in recipient's history + pending notifications so they get notified even if offline
+        target.heartsHistory = target.heartsHistory || [];
+        target.heartsHistory.unshift({
+          id: `h-shop-rx-${Date.now()}`,
+          delta: 0,
+          label: `🎁 ${buyer.name} te regaló ${itemIcon} ${itemName} desde la Boutique`,
+          createdAt: nowIso,
+        });
+
+        // Public announcement in Group Chat!
+        dbState.chat.unshift({
+          id: `chat-shop-${Date.now()}`,
+          type: 'shop_gift',
+          authorId: buyer.id,
+          authorName: buyer.name,
+          authorRole: 'member',
+          text: `🎁✨ ¡REGALO DE LA BOUTIQUE! @${buyer.name} le envió ${itemIcon} ${itemName} al árbol de @${target.name} usando sus Corazones ❤️🎄`,
+          mentions: [buyer.name, target.name],
+          createdAt: nowIso,
+        });
+        if (dbState.chat.length > 180) dbState.chat.length = 180;
+
+        notifyAllClients('shop_gift_received', {
+          buyerId: buyer.id,
+          buyerName: buyer.name,
+          targetId: target.id,
+          targetName: target.name,
+          itemName,
+          itemIcon,
+          effect,
+        });
+      } else {
+        notifyAllClients('shop_redeemed', { buyerId: buyer.id, targetId: target.id, effect });
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        giftedToOther: isGiftToOther,
+        targetName: target.name,
+        itemName,
+        itemIcon,
+        snapshot: buildSanitizedSnapshot(buyer.id),
+      });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al canjear' });
     }

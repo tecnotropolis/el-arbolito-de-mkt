@@ -292,9 +292,39 @@ function syncOwnStateFromCommunity() {
     heartsWallet = {
       balance: me.hearts,
       usedKrampus: Boolean(me.usedKrampus),
+      usedSuperKrampus: Boolean(me.usedSuperKrampus),
+      giftsSentCount: Number(me.giftsSentCount) || 0,
+      giftsRemaining:
+        typeof me.giftsRemaining === 'number'
+          ? me.giftsRemaining
+          : Math.max(0, 5 - (Number(me.giftsSentCount) || 0)),
       history: Array.isArray(me.heartsHistory) ? me.heartsHistory : heartsWallet.history,
     };
     HeartsStore.save(heartsWallet);
+  }
+  updateGiftQuotaBanner();
+}
+
+function updateGiftQuotaBanner() {
+  const banner = document.getElementById('gift-quota-banner');
+  if (!banner) return;
+  if (!currentUser) {
+    banner.className = 'gift-quota-banner';
+    banner.innerHTML =
+      '🎁 Regístrate o ingresa para enviar hasta <strong>5 regalos</strong> (Pequeño +10 ❤️ · Grande +20 ❤️)';
+    return;
+  }
+  const remaining =
+    typeof heartsWallet.giftsRemaining === 'number'
+      ? heartsWallet.giftsRemaining
+      : Math.max(0, 5 - (Number(heartsWallet.giftsSentCount) || 0));
+  if (remaining <= 0) {
+    banner.className = 'gift-quota-banner gift-quota-banner--empty';
+    banner.innerHTML =
+      '🎁 Ya enviaste tus <strong>5 de 5</strong> regalos disponibles. ¡Usa tus ❤️ Corazones en la Boutique!';
+  } else {
+    banner.className = 'gift-quota-banner';
+    banner.innerHTML = `🎁 Te quedan <strong>${remaining} de 5</strong> regalos para enviar (Pequeño +10 ❤️ · Grande +20 ❤️)`;
   }
 }
 
@@ -514,9 +544,14 @@ function openGiftCard(gift, { forceAnonymousSender = false } = {}) {
 
   const hideSender = forceAnonymousSender || Boolean(gift.senderHidden);
   const cat = GIFT_CATEGORIES.find((c) => c.id === gift.category) || GIFT_CATEGORIES[0];
-  el.unwrapCategory.textContent = gift.stolenByKrampus
-    ? `😈 Robado por Krampus · ${cat.icon} ${cat.name[state.lang]}`
-    : `${cat.icon} ${cat.name[state.lang]}`;
+  if (gift.stolenByKrampus) {
+    const kindLabel = gift.stolenBySuperKrampus ? '👑🔥 Súper Krampus' : '😈 Duende Krampus';
+    const who = gift.krampusSenderName ? ` enviado por ${gift.krampusSenderName}` : '';
+    const fromWho = gift.stolenFromName ? ` (a ${gift.stolenFromName})` : '';
+    el.unwrapCategory.textContent = `${kindLabel}${who}${fromWho} · ${cat.icon} ${cat.name[state.lang]}`;
+  } else {
+    el.unwrapCategory.textContent = `${cat.icon} ${cat.name[state.lang]}`;
+  }
   el.unwrapFromLabel.textContent = hideSender ? 'Remitente protegido' : t().openGiftFrom;
   el.unwrapSender.textContent = hideSender ? '🔒 Regalo anónimo' : gift.sender || 'Amigo Secreto';
   el.unwrapMessage.textContent = `“${gift.message || ''}”`;
@@ -1463,16 +1498,26 @@ el.sizeButtons?.forEach((btn) => {
 el.btnGiftSubmit.addEventListener('click', async () => {
   if (!el.giftStep2.reportValidity()) return;
 
-  const visitor = getActiveParticipant();
-  const targetId = visitor ? visitor.id : currentUser?.id;
-  if (!targetId) {
-    openAuthModal('Regístrate o selecciona un participante en "Participantes" antes de dejar un regalo.');
+  if (!currentUser?.id) {
+    openAuthModal('Regístrate o ingresa primero para enviar tus 5 regalos navideños.');
     return;
   }
 
+  const remaining =
+    typeof heartsWallet.giftsRemaining === 'number'
+      ? heartsWallet.giftsRemaining
+      : Math.max(0, 5 - (Number(heartsWallet.giftsSentCount) || 0));
+  if (remaining <= 0) {
+    showToast('🎁 Ya enviaste tus 5 regalos disponibles (5/5). ¡Disfruta usando tus Corazones en la Boutique!', 4800);
+    return;
+  }
+
+  const visitor = getActiveParticipant();
+  const targetId = visitor ? visitor.id : currentUser.id;
+
   const newGift = {
     id: `gift-${Date.now()}`,
-    sender: el.giftSenderInput.value.trim(),
+    sender: el.giftSenderInput.value.trim() || currentUser.name,
     size: giftDraft.size || 'small',
     category: giftDraft.category,
     message: el.giftMessageInput.value.trim(),
@@ -1485,9 +1530,9 @@ el.btnGiftSubmit.addEventListener('click', async () => {
 
   el.btnGiftSubmit.disabled = true;
   try {
-    const res = await CommunityStore.sendGift(targetId, newGift, currentUser?.id || '');
+    const res = await CommunityStore.sendGift(targetId, newGift, currentUser.id, currentUser.id);
     if (!res?.ok) {
-      showToast(res?.error || 'No se pudo dejar el regalo. Intenta de nuevo.', 4200);
+      showToast(res?.error || 'No se pudo dejar el regalo. Intenta de nuevo.', 4600);
       return;
     }
 
@@ -1503,11 +1548,12 @@ el.btnGiftSubmit.addEventListener('click', async () => {
 
     sound.playElfDelivery();
     const earned = res.earnedHearts || getGiftHeartValue(newGift);
+    const left = typeof res.giftsRemaining === 'number' ? res.giftsRemaining : Math.max(0, remaining - 1);
     showToast(
       visitor
-        ? `🎅 ¡Un duende dejó tu regalo anónimo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ ✨`
-        : `🎅 ¡Un duende colocó tu regalo y ganaste ❤️ +${earned} Corazones! ✨`,
-      5200
+        ? `🎅 ¡Un duende dejó tu regalo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ · Te quedan ${left}/5 regalos ✨`
+        : `🎅 ¡Un duende colocó tu regalo (+${earned} ❤️)! Te quedan ${left}/5 regalos para enviar ✨`,
+      5400
     );
   } catch {
     showToast('Error de conexión al enviar tu regalo. Intenta nuevamente.', 4000);
@@ -1835,15 +1881,17 @@ function renderCommunityUI() {
         const req = msg.giftRequest;
         const badgeText = isKrampus
           ? '😈 Krampus'
-          : msg.type === 'moderation'
-            ? 'Aviso'
-            : req
-              ? req.status === 'accepted'
-                ? 'Cedido ✨'
-                : req.status === 'declined'
-                  ? 'Declinado'
-                  : 'Pedido de regalo'
-              : 'Chat';
+          : msg.type === 'shop_gift'
+            ? '🎁 Boutique'
+            : msg.type === 'moderation'
+              ? 'Aviso'
+              : req
+                ? req.status === 'accepted'
+                  ? 'Cedido ✨'
+                  : req.status === 'declined'
+                    ? 'Declinado'
+                    : 'Pedido de regalo'
+                : 'Chat';
         const statusMod =
           req?.status === 'accepted'
             ? ' request-status--accepted'
@@ -2104,15 +2152,22 @@ function renderShopUI() {
 
     items.forEach((item) => {
       const isKrampus = item.effect?.type === 'krampus_heist';
-      const alreadyUsed = isKrampus && Boolean(heartsWallet.usedKrampus);
+      const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
+      const isHeist = isKrampus || isSuperKrampus;
+      const alreadyUsed =
+        (isKrampus && Boolean(heartsWallet.usedKrampus)) ||
+        (isSuperKrampus && Boolean(heartsWallet.usedSuperKrampus));
       const canAfford = Boolean(currentUser) && bal >= item.price && !alreadyUsed;
 
       const row = document.createElement('div');
-      row.className = `shop-item${isKrampus ? ' shop-card--krampus' : ''}`;
+      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}`;
+      const badgeLabel = isSuperKrampus
+        ? 'Poder Supremo · Roba TODOS los regalos (1 vez)'
+        : 'Edición Única · 1 sola vez por participante';
       row.innerHTML = `
         <span class="shop-item__icon" aria-hidden="true">${item.icon}</span>
         <div class="shop-item__info">
-          ${isKrampus ? '<span class="shop-card__badge">Edición Única · 1 sola vez por participante</span>' : ''}
+          ${isHeist ? `<span class="shop-card__badge">${badgeLabel}</span>` : ''}
           <div class="shop-item__name"></div>
           <div class="shop-item__desc"></div>
         </div>
@@ -2129,6 +2184,36 @@ function renderShopUI() {
     });
   }
 
+  // Public Krampus & Súper Krampus Attack Log (visible to ALL participants!)
+  const krampusLogEl = document.getElementById('shop-krampus-log');
+  if (krampusLogEl) {
+    krampusLogEl.innerHTML = '';
+    const attacks = Array.isArray(community.krampusLog) ? community.krampusLog.slice(0, 20) : [];
+    if (attacks.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'drawer__sub';
+      empty.textContent = 'Aún nadie ha invocado a Krampus ni al Súper Krampus... ¡todos los regalos están a salvo por ahora!';
+      krampusLogEl.appendChild(empty);
+    } else {
+      attacks.forEach((a) => {
+        const isSuper = a.type === 'super_krampus';
+        const row = document.createElement('div');
+        row.className = `krampus-log-row${isSuper ? ' krampus-log-row--super' : ''}`;
+        const strong = document.createElement('strong');
+        strong.textContent = isSuper
+          ? `👑🔥 SÚPER KRAMPUS · ${a.attackerName} → ${a.victimName}`
+          : `😈 DUENDE KRAMPUS · ${a.attackerName} → ${a.victimName}`;
+        const sub = document.createElement('span');
+        sub.textContent = isSuper
+          ? `${a.attackerName} le mandó al Súper Krampus a ${a.victimName} y le robó TODOS sus regalos (${a.stolenCount} 🎁).`
+          : `${a.attackerName} le mandó al Duende Krampus a ${a.victimName} y le robó 1 regalo 🎁.`;
+        row.appendChild(strong);
+        row.appendChild(sub);
+        krampusLogEl.appendChild(row);
+      });
+    }
+  }
+
   if (el.shopHistoryList) {
     el.shopHistoryList.innerHTML = '';
     const recent = (heartsWallet.history || []).slice(0, 10);
@@ -2136,7 +2221,7 @@ function renderShopUI() {
       const empty = document.createElement('p');
       empty.className = 'drawer__sub';
       empty.textContent = currentUser
-        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones o a Krampus.'
+        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones, Krampus (200 ❤️) o Súper Krampus (500 ❤️).'
         : 'Regístrate para recibir 50 ❤️ de bienvenida.';
       el.shopHistoryList.appendChild(empty);
     } else {
@@ -2157,30 +2242,140 @@ function renderShopUI() {
   }
 }
 
-async function redeemShopItem(item) {
+let pendingShopItem = null;
+let shopConfirmMode = 'self';
+
+const shopConfirmDialog = document.getElementById('shop-confirm-dialog');
+const shopConfirmTitle = document.getElementById('shop-confirm-title');
+const shopConfirmDesc = document.getElementById('shop-confirm-desc');
+const shopConfirmModeWrap = document.getElementById('shop-confirm-mode-wrap');
+const shopConfirmOtherWrap = document.getElementById('shop-confirm-other-wrap');
+const shopConfirmTarget = document.getElementById('shop-confirm-target');
+const shopConfirmNotice = document.getElementById('shop-confirm-notice');
+const btnShopModeSelf = document.getElementById('btn-shop-mode-self');
+const btnShopModeOther = document.getElementById('btn-shop-mode-other');
+const btnShopConfirmPay = document.getElementById('btn-shop-confirm-pay');
+
+function setShopConfirmMode(mode) {
+  shopConfirmMode = mode === 'other' ? 'other' : 'self';
+  btnShopModeSelf?.setAttribute('aria-selected', String(shopConfirmMode === 'self'));
+  btnShopModeOther?.setAttribute('aria-selected', String(shopConfirmMode === 'other'));
+  if (shopConfirmOtherWrap) shopConfirmOtherWrap.hidden = shopConfirmMode !== 'other';
+}
+
+btnShopModeSelf?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setShopConfirmMode('self');
+});
+btnShopModeOther?.addEventListener('click', () => {
+  sound.playSoftClick();
+  setShopConfirmMode('other');
+});
+
+function redeemShopItem(item) {
   if (!currentUser?.id) {
     openAuthModal('Regístrate para recibir 50 ❤️ de bienvenida y usar la Boutique de Corazones.');
     return;
   }
 
   const isKrampus = item.effect?.type === 'krampus_heist';
+  const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
+  const isHeist = isKrampus || isSuperKrampus;
+
   if (isKrampus && heartsWallet.usedKrampus) {
     showToast('😈 Ya invocaste al Duende Krampus (solo se puede comprar 1 vez por participante).', 4200);
     return;
   }
-
+  if (isSuperKrampus && heartsWallet.usedSuperKrampus) {
+    showToast('👑🔥 Ya invocaste al Súper Krampus (solo se puede comprar 1 vez por participante).', 4200);
+    return;
+  }
   if (heartsWallet.balance < item.price) {
     showToast(`Necesitas ❤️ ${item.price} Corazones (tienes ${heartsWallet.balance} ❤️).`, 3800);
     return;
   }
 
-  const targetId = el.shopTargetSelect?.value || currentUser.id;
-  if (isKrampus && targetId === currentUser.id) {
-    showToast('😈 Selecciona el árbol de OTRO participante arriba para que Krampus le robe un regalo.', 4600);
-    el.shopTargetSelect?.focus();
+  const others = getOtherParticipants();
+  if (isHeist && others.length === 0) {
+    showToast('Aún no hay otros participantes con regalos para enviarle a Krampus.', 4200);
     return;
   }
 
+  pendingShopItem = item;
+  if (shopConfirmTitle) {
+    shopConfirmTitle.textContent = isSuperKrampus
+      ? `👑🔥 Enviar Súper Krampus (-${item.price} ❤️)`
+      : isKrampus
+        ? `😈 Enviar Duende Krampus (-${item.price} ❤️)`
+        : `${item.icon || '✨'} ${item.name}`;
+  }
+  if (shopConfirmDesc) {
+    shopConfirmDesc.textContent = isHeist
+      ? item.desc
+      : `Cuesta ❤️ ${item.price} Corazones. Elige si quieres aplicarlo en tu árbol o enviárselo como regalo al árbol de otro participante:`;
+  }
+
+  if (shopConfirmTarget) {
+    shopConfirmTarget.innerHTML = '';
+    if (others.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Aún no hay otros participantes registrados';
+      shopConfirmTarget.appendChild(opt);
+    } else {
+      others.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `🎄 ${p.name} — ${p.treeName} (${p.gifts.length} regalos)`;
+        shopConfirmTarget.appendChild(opt);
+      });
+      const currentSelected = el.shopTargetSelect?.value;
+      if (currentSelected && others.some((p) => p.id === currentSelected)) {
+        shopConfirmTarget.value = currentSelected;
+      }
+    }
+  }
+
+  if (shopConfirmModeWrap) shopConfirmModeWrap.hidden = isHeist;
+  if (shopConfirmNotice) {
+    shopConfirmNotice.textContent = isHeist
+      ? '😈 Todos sabrán en el Chat Grupal y en el Registro de Krampus quién se lo mandó a quién.'
+      : '✨ Le llegará una notificación en tiempo real al participante y se anunciará en el Chat Grupal.';
+  }
+  if (btnShopConfirmPay) {
+    btnShopConfirmPay.textContent = isSuperKrampus
+      ? `👑🔥 Lanzar Súper Krampus (-${item.price} ❤️)`
+      : isKrampus
+        ? `😈 Lanzar Duende Krampus (-${item.price} ❤️)`
+        : `Confirmar canje (-${item.price} ❤️) ✨`;
+  }
+
+  if (isHeist) {
+    setShopConfirmMode('other');
+  } else {
+    const preselectedOther = el.shopTargetSelect?.value && el.shopTargetSelect.value !== currentUser.id;
+    setShopConfirmMode(preselectedOther && others.length > 0 ? 'other' : 'self');
+  }
+
+  sound.playSoftClick();
+  shopConfirmDialog?.showModal();
+}
+
+btnShopConfirmPay?.addEventListener('click', async () => {
+  if (!pendingShopItem || !currentUser?.id) return;
+  const item = pendingShopItem;
+  const isHeist = item.effect?.type === 'krampus_heist' || item.effect?.type === 'super_krampus_heist';
+
+  let targetId = currentUser.id;
+  if (isHeist || shopConfirmMode === 'other') {
+    targetId = shopConfirmTarget?.value || '';
+    if (!targetId) {
+      showToast('Elige un participante destino primero.', 3600);
+      return;
+    }
+  }
+
+  btnShopConfirmPay.disabled = true;
   try {
     const res = await CommunityStore.redeemShop(currentUser.id, targetId, item);
     if (!res?.ok) {
@@ -2188,25 +2383,30 @@ async function redeemShopItem(item) {
       return;
     }
 
+    closeDialogSmoothly(shopConfirmDialog);
+    pendingShopItem = null;
+
     if (res.snapshot) {
       applyLiveSnapshot(res.snapshot);
     }
 
     if (res.krampusHeist) {
-      // Switch to buyer's own tree and unleash the 3D horned Krampus delivery!
       visitingParticipantId = null;
       syncOwnStateFromCommunity();
       treeScene.updateTree(state.tree);
       treeScene.updateGifts(state.gifts);
       treeScene.triggerKrampusDelivery(res.stolenGiftId);
+      if (res.superKrampusHeist) treeScene.triggerMagicWave();
       closeDrawers(true);
       sound.playElfDelivery();
       updateCopyAndSummary();
       renderCommunityUI();
       renderShopUI();
       showToast(
-        `😈 ¡KRAMPUS CUMPLIÓ! Robó un regalo anónimo del árbol de ${res.victimName} y lo colocó bajo tu árbol 🔥🎁`,
-        6200
+        res.superKrampusHeist
+          ? `👑🔥 ¡SÚPER KRAMPUS ARRASÓ! Robaste TODOS los regalos (${res.stolenCount} 🎁) del árbol de ${res.victimName} — ¡anunciado en el Chat Grupal!`
+          : `😈 ¡KRAMPUS CUMPLIÓ! Robó 1 regalo del árbol de ${res.victimName} para tu árbol — ¡anunciado en el Chat Grupal! 🔥🎁`,
+        6800
       );
       return;
     }
@@ -2227,11 +2427,18 @@ async function redeemShopItem(item) {
     sound.playElfDelivery();
     updateCopyAndSummary();
     renderShopUI();
-    showToast(`❤️ ¡Canjeaste ${item.name} (-${item.price} ❤️)! ✨`, 4800);
+    showToast(
+      res.giftedToOther
+        ? `🎁✨ ¡Enviaste ${item.icon || '✨'} ${item.name} al árbol de ${res.targetName}! Ya le llegó la notificación y se anunció en el Chat Grupal ❤️`
+        : `❤️ ¡Aplicaste ${item.icon || '✨'} ${item.name} en tu árbol (-${item.price} ❤️)! ✨`,
+      5600
+    );
   } catch {
     showToast('Error de conexión al canjear Corazones.', 3800);
+  } finally {
+    btnShopConfirmPay.disabled = false;
   }
-}
+});
 
 el.btnHeartsShop?.addEventListener('click', () => {
   sound.playSoftClick();
@@ -2616,6 +2823,7 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   community = {
     participants: Array.isArray(fresh.participants) ? fresh.participants : [],
     chat: Array.isArray(fresh.chat) ? fresh.chat : [],
+    krampusLog: Array.isArray(fresh.krampusLog) ? fresh.krampusLog : [],
     revealAt: fresh.revealAt || PUBLIC_REVEAL_ISO,
     isPublicRevealOpen: Boolean(fresh.isPublicRevealOpen),
     onlineClients: Number(fresh.onlineClients) || 1,
@@ -2624,6 +2832,7 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   };
   CommunityStore.save(community);
   syncOwnStateFromCommunity();
+  updateGiftQuotaBanner();
 
   // Handle ?tree=<participantId> deep links once participants hydrate
   if (!handledDeepLink) {
@@ -2659,6 +2868,30 @@ CommunityStore.initLiveSync(
         ? meta.giftId
         : null;
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
+
+    // Real-time recipient notifications!
+    if (currentUser?.id && meta?.targetId === currentUser.id && meta?.buyerId !== currentUser.id) {
+      if (meta.reason === 'shop_gift_received') {
+        sound.playElfDelivery();
+        treeScene.triggerMagicWave();
+        showToast(
+          `🎁✨ ¡${meta.buyerName} te envió ${meta.itemIcon || '✨'} ${meta.itemName} desde la Boutique de Corazones para tu árbol!`,
+          7800
+        );
+      } else if (meta.reason === 'super_krampus_heist') {
+        sound.playRattle();
+        showToast(
+          `👑🔥 ¡ALERTA SÚPER KRAMPUS! ${meta.buyerName} te mandó al Súper Krampus y se llevó TODOS tus regalos (${meta.stolenCount} 🎁)!`,
+          8200
+        );
+      } else if (meta.reason === 'krampus_heist') {
+        sound.playRattle();
+        showToast(
+          `😈 ¡ALERTA KRAMPUS! ${meta.buyerName} te mandó al Duende Krampus y se llevó 1 regalo de tu árbol 🎁🔥`,
+          7600
+        );
+      }
+    }
   }
 );
 
@@ -2666,6 +2899,7 @@ CommunityStore.initLiveSync(
 enhanceDialog(el.authDialog);
 enhanceDialog(el.termsDialog);
 enhanceDialog(el.adminDialog);
+enhanceDialog(shopConfirmDialog);
 enhanceDialog(el.unwrapDialog, {
   onClose: () => {
     sound.stopSong();

@@ -299,6 +299,9 @@
 
       <!-- Step 1: Customize 3D Box -->
       <div id="gift-step-1" class="drawer__body">
+        <div id="gift-quota-banner" class="gift-quota-banner">
+          🎁 Te quedan <strong>5 de 5</strong> regalos para enviar (Pequeño +10 ❤️ · Grande +20 ❤️)
+        </div>
         <fieldset class="option-group">
           <legend id="legend-size" class="option-group__label">Tamaño del regalo · Corazones</legend>
           <div id="size-grid" class="card-grid card-grid--2" role="radiogroup">
@@ -593,13 +596,13 @@
       </div>
     </aside>
 
-    <!-- RIGHT DRAWER 4: Boutique de Corazones (Decoraciones + Duende Krampus 200 ❤️) -->
+    <!-- RIGHT DRAWER 4: Boutique de Corazones (Decoraciones + Krampus 200 ❤️ + Súper Krampus 500 ❤️) -->
     <aside id="shop-drawer" class="drawer" aria-labelledby="shop-drawer-title" aria-hidden="true">
       <div class="drawer__header">
         <div>
           <p class="drawer__eyebrow">Boutique Navideña · Moneda Virtual</p>
           <h2 id="shop-drawer-title" class="drawer__title">Canjear Corazones</h2>
-          <p id="shop-drawer-sub" class="drawer__sub">Decora tu árbol o el de otros participantes, o invoca al Duende Krampus por 200 ❤️ (1 sola vez).</p>
+          <p id="shop-drawer-sub" class="drawer__sub">Decora árboles o invoca al Duende Krampus (200 ❤️) o al Súper Krampus (500 ❤️ · roba TODOS los regalos).</p>
         </div>
         <button type="button" class="drawer__close" data-close-drawer aria-label="Cerrar tienda">
           ✕
@@ -612,7 +615,7 @@
           <strong id="shop-balance-value" class="num">0</strong>
           <span>Corazones disponibles</span>
         </div>
-        <span class="shop-rates">Registro = 50 ❤️ · Pequeño = 10 ❤️ · Grande = 20 ❤️</span>
+        <span class="shop-rates">Registro = 50 ❤️ · Máx. 5 regalos enviados · Pequeño = 10 ❤️ · Grande = 20 ❤️</span>
       </div>
 
       <div class="drawer__body shop-body">
@@ -624,6 +627,11 @@
         <div id="shop-categories" class="shop-cats" role="tablist" aria-label="Categorías de decoración"></div>
 
         <div id="shop-items-grid" class="shop-grid"></div>
+
+        <div class="requests-section">
+          <p class="option-group__label">😈 Registro Público · Quién mandó a Krampus</p>
+          <div id="shop-krampus-log" class="shop-history"></div>
+        </div>
 
         <div class="requests-section">
           <p class="option-group__label">Historial de Corazones</p>
@@ -789,31 +797,64 @@
       </div>
     </dialog>
 
+    <!-- MODAL 4B: Confirmar destino de compra en Boutique de Corazones -->
+    <dialog id="shop-confirm-dialog" class="modal modal--auth" closedby="any" aria-labelledby="shop-confirm-title">
+      <div class="modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar">✕</button>
+        <p id="shop-confirm-eyebrow" class="drawer__eyebrow">Boutique de Corazones · Confirmar Canje</p>
+        <h2 id="shop-confirm-title" class="modal__title">¿Dónde quieres usar este artículo?</h2>
+        <p id="shop-confirm-desc" class="modal__desc"></p>
+
+        <div id="shop-confirm-mode-wrap" class="auth-tabs" role="radiogroup" aria-label="Destino del artículo">
+          <button type="button" id="btn-shop-mode-self" class="auth-tab" role="radio" aria-selected="true">
+            🎄 En Mi Árbol
+          </button>
+          <button type="button" id="btn-shop-mode-other" class="auth-tab" role="radio" aria-selected="false">
+            🎁 Enviar a otro árbol
+          </button>
+        </div>
+
+        <div id="shop-confirm-other-wrap" class="field" hidden style="margin-top:12px">
+          <label for="shop-confirm-target" class="field__label">Elige al participante que lo recibirá</label>
+          <select id="shop-confirm-target" class="glass-select"></select>
+          <p id="shop-confirm-notice" class="drawer__sub" style="margin-top:6px">
+            ✨ Le llegará una notificación en tiempo real y se avisará por el Chat Grupal.
+          </p>
+        </div>
+
+        <div class="modal__actions" style="margin-top:16px">
+          <button type="button" id="btn-shop-confirm-pay" class="btn btn--primary btn--full">
+            Confirmar canje ✨
+          </button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- MODAL 5: Help / How it Works -->
     <dialog id="help-dialog" class="modal" closedby="any" aria-labelledby="help-title">
       <div class="modal__inner">
         <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar ayuda">✕</button>
         <h2 id="help-title" class="modal__title">Cómo funciona Mi Árbol de Navidad</h2>
         <p class="modal__desc">
-          Experiencia 3D en tiempo real para el equipo de Mercadeo: decora tu árbol, intercambia regalos anónimos y celebra el 25 de diciembre.
+          Experiencia 3D en tiempo real para el equipo de Mercadeo: decora tu árbol, intercambia hasta 5 regalos anónimos y celebra el 25 de diciembre.
         </p>
 
         <div class="faq-list">
           <details name="mkt-faq" open>
-            <summary>¿Cómo empiezo y cómo decoro mi árbol?</summary>
-            <p>Tu árbol comienza nevado y sin adornos. Al registrarte con tu nombre, correo, clave y aceptar las Condiciones recibes <strong>50 ❤️ de bienvenida</strong> y se desbloquea <strong>Decorar árbol</strong> y la <strong>Boutique de Corazones</strong>.</p>
+            <summary>¿Cómo empiezo y cuántos regalos puedo enviar?</summary>
+            <p>Tu árbol comienza nevado y sin adornos. Al registrarte con tu nombre, correo, clave y aceptar las Condiciones recibes <strong>50 ❤️ de bienvenida</strong>. Cada participante puede enviar hasta <strong>5 regalos en total</strong>: los regalos pequeños otorgan <strong>+10 ❤️</strong> a quien los recibe y los grandes <strong>+20 ❤️</strong>.</p>
           </details>
           <details name="mkt-faq">
             <summary>¿Quién puede ver el contenido y remitente de los regalos?</summary>
-            <p><strong>Solo tú</strong>, como dueño de tu árbol, puedes saber quién te envió un regalo (además del Administrador para velar por la sana convivencia). El <strong>25 de diciembre desde las 10:00 AM (Hora de Venezuela)</strong> los visitantes podrán ver el contenido de los regalos ajenos, pero <strong>el remitente siempre seguirá siendo anónimo</strong>.</p>
+            <p><strong>Solo tú</strong>, como dueño de tu árbol, puedes saber quién te envió un regalo. El <strong>25 de diciembre desde las 10:00 AM (Hora de Venezuela)</strong> los visitantes podrán ver el contenido de los regalos ajenos, pero <strong>el remitente siempre seguirá siendo anónimo</strong>.</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Cómo funciona el Chat Grupal y las etiquetas @?</summary>
-            <p>Entra a <strong>Participantes → Chat Grupal</strong>. Es un chat interno solo de escritura donde puedes etiquetar a cualquier compañero con <strong>@Nombre</strong> y solicitar regalos anónimos de otros árboles.</p>
+            <summary>¿Cómo funciona el Chat Grupal y los regalos de la Boutique?</summary>
+            <p>En <strong>Participantes → Chat Grupal</strong> puedes escribir con <strong>@Nombre</strong> y pedir regalos anónimos. Cuando compras un artículo en la <strong>Boutique de Corazones</strong>, eliges si usarlo en tu árbol o enviárselo a otro participante (con notificación y aviso público en el Chat Grupal).</p>
           </details>
           <details name="mkt-faq">
-            <summary>¿Qué es el Duende Krampus (200 ❤️)?</summary>
-            <p>Por <strong>200 Corazones</strong> (compra única de <strong>1 sola vez por participante</strong>), puedes invocar al travieso <strong>Duende Krampus</strong> en la Boutique para robar 1 regalo anónimo al azar de otro árbol y traerlo al tuyo.</p>
+            <summary>¿Qué son el Duende Krampus (200 ❤️) y el Súper Krampus (500 ❤️)?</summary>
+            <p>El <strong>Duende Krampus (200 ❤️)</strong> roba 1 regalo al azar de otro árbol; el <strong>Súper Krampus (500 ❤️)</strong> roba <strong>TODOS</strong> los regalos de ese árbol. Cada uno se puede comprar <strong>1 sola vez por participante</strong> y todos verán en el Chat Grupal y en el Registro de Krampus quién se lo mandó a quién.</p>
           </details>
         </div>
       </div>
