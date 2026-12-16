@@ -38,7 +38,7 @@ import {
 } from './services/mediaStore.js';
 import { Soundscape } from './audio/soundscape.js';
 import { TreeScene } from './scene/TreeScene.js';
-import { closeDialogSmoothly, enhanceDialog, initAccessibleValidation } from './ui/dialogs.js';
+import { closeDialogSmoothly, enhanceDialog, initAccessibleValidation, openDialogSmoothly } from './ui/dialogs.js';
 import { createChristmasBattleController } from './ui/christmasBattle.js';
 
 const SHAPE_SVGS = {

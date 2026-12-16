@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTreeAssembly } from './treeBuilder.js';
 import { buildGiftMesh, computeGiftPlacement } from './giftBuilder.js';
-import { buildArticulatedElf, buildShopCompanion, ELF_ROSTER } from './elfBuilder.js';
+import { buildArticulatedElf, buildKrampusElf, buildShopCompanion, ELF_ROSTER } from './elfBuilder.js';
 import { createGlowTexture, createSnowflakeTexture } from './textures.js';
 
 let cachedContactShadowTex = null;

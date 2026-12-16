@@ -3764,7 +3764,7 @@ input[type='password']:focus {
   filter: brightness(1.08);
 }
 
-.modal--battle {
+dialog.modal.modal--battle {
   width: min(820px, calc(100vw - 18px));
   max-height: min(90dvh, 840px);
 }

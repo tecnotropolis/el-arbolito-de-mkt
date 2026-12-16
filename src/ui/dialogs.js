@@ -25,6 +25,14 @@ function supportsTopLayerExit() {
   return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
 }
 
+export function openDialogSmoothly(dialog) {
+  if (!dialog) return;
+  dialog.removeAttribute('data-closing');
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+}
+
 export async function closeDialogSmoothly(dialog) {
   if (!dialog?.open) return;
   if (!supportsTopLayerExit()) {

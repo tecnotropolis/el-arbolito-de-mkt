@@ -994,8 +994,16 @@ export function createChristmasBattleController({
 
   return {
     open(defaultTab = 'map') {
-      openDialogSmoothly(dialog);
+      if (typeof openDialogSmoothly === 'function') {
+        openDialogSmoothly(dialog);
+      } else if (!dialog.open) {
+        dialog.showModal();
+      }
       setActiveTab(defaultTab);
+      requestAnimationFrame(() => {
+        resizeMapCanvas();
+        startMapLoop();
+      });
     },
     sync() {
       renderAll();
