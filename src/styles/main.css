@@ -3215,14 +3215,16 @@ input[type='password']:focus {
     justify-content: center;
   }
 
-  /* Evenly distributed secondary links grid on phones */
+  /* Evenly distributed 4-column secondary links grid on phones */
   .editorial-rail__links {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: center;
-    justify-items: center;
-    gap: 4px;
+    align-items: stretch;
+    justify-items: stretch;
+    gap: 5px;
     width: 100%;
+    padding: 5px;
+    border-radius: 14px;
   }
 
   .editorial-rail__sep {
@@ -3231,11 +3233,19 @@ input[type='password']:focus {
 
   .editorial-rail__links .text-link {
     width: 100%;
+    min-height: 40px;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
+    gap: 2px;
     text-align: center;
-    font-size: 0.7rem;
-    padding: 6px 4px;
+    font-size: 0.66rem;
+    line-height: 1.15;
+    padding: 5px 3px;
     border-radius: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     background: color-mix(in srgb, var(--surface) 45%, transparent);
     border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   }
@@ -3250,4 +3260,9 @@ input[type='password']:focus {
   .drag-hint {
     display: none;
   }
+}
+
+.modal__inner {
+  max-height: 88dvh;
+  overflow-y: auto;
 }

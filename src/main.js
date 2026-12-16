@@ -1046,7 +1046,7 @@ function updateCopyAndSummary() {
 
   el.dragHintText.textContent = dict.dragHint;
   el.labelLeaveGift.textContent = visitor ? `Dejar regalo a ${visitor.name}` : dict.leaveGift;
-  el.labelCustomizeTree.textContent = currentUser ? dict.customizeTree : 'Decorar árbol (Regístrate)';
+  el.labelCustomizeTree.textContent = currentUser ? dict.customizeTree : 'Decorar';
   el.labelShareTree.textContent = dict.shareTree;
 
   if (el.btnCustomizeTree) {
@@ -2429,6 +2429,7 @@ function setAuthTab(tab) {
   if (el.authNameField) el.authNameField.hidden = activeAuthTab === 'login';
   if (el.authNameInput) el.authNameInput.required = activeAuthTab === 'register';
   if (el.authTermsWrap) el.authTermsWrap.hidden = activeAuthTab === 'login';
+  if (el.authAcceptTerms) el.authAcceptTerms.required = activeAuthTab === 'register';
   if (el.btnAuthSubmit) {
     el.btnAuthSubmit.textContent =
       activeAuthTab === 'register'
