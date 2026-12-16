@@ -490,7 +490,7 @@ export class TreeScene {
     const contactShadowMat = new THREE.MeshBasicMaterial({
       map: createSoftContactShadowTexture(),
       transparent: true,
-      opacity: 0.64,
+      opacity: 0.62,
       depthWrite: false,
     });
     const contactShadowGeom = new THREE.PlaneGeometry(0.76, 0.76);
@@ -500,10 +500,16 @@ export class TreeScene {
       const mesh = buildGiftMesh(gift);
       const pos = computeGiftPlacement(index, gifts.length);
 
-      // Soft radial contact shadow right beneath each grounded box on the crystal pedestal
-      const shadow = new THREE.Mesh(contactShadowGeom, contactShadowMat);
-      shadow.position.y = 0.004;
-      mesh.add(shadow);
+      if (pos.crowdScale && pos.crowdScale < 1) {
+        mesh.scale.multiplyScalar(pos.crowdScale);
+      }
+
+      // Soft radial contact shadow on ground-level boxes (skip on upper stacked tiers)
+      if (!pos.isStacked) {
+        const shadow = new THREE.Mesh(contactShadowGeom, contactShadowMat);
+        shadow.position.y = 0.004;
+        mesh.add(shadow);
+      }
 
       mesh.position.set(pos.x, pos.y, pos.z);
       mesh.rotation.y = pos.rotY;
@@ -515,6 +521,15 @@ export class TreeScene {
       if (newlyAddedId && gift.id === newlyAddedId) {
         this.focusGift(gift.id);
         this.spawnElfDelivery(gift.id, mesh, pos);
+      }
+    });
+
+    // Keep elves comfortably patrolling outside even 45+ gift rings!
+    const minElfRadius = gifts.length > 24 ? 2.74 : gifts.length > 10 ? 2.48 : 2.26;
+    this.livingElves.forEach((elf, i) => {
+      if (elf.radius < minElfRadius) {
+        elf.radius = minElfRadius + (i % 2) * 0.14;
+        elf.targetRadius = elf.radius;
       }
     });
   }
@@ -1631,9 +1646,11 @@ export class TreeScene {
         }
       }
 
-      // 3. Keep strictly outside lower snowy fir branches (r >= 1.58) & inside snowy clearing (r <= 2.54)
+      // 3. Keep strictly outside lower snowy fir branches & outer gift rings (even with 45+ gifts!)
       const rNow = Math.hypot(ex, ez) || 2.26;
-      const clampedR = THREE.MathUtils.clamp(rNow, 1.58, 2.54);
+      const minElfR = this.giftMeshes.size > 24 ? 2.66 : this.giftMeshes.size > 10 ? 2.38 : 1.58;
+      const maxElfR = this.giftMeshes.size > 24 ? 3.08 : 2.68;
+      const clampedR = THREE.MathUtils.clamp(rNow, minElfR, maxElfR);
       if (Math.abs(clampedR - rNow) > 0.001) {
         ex = (ex / rNow) * clampedR;
         ez = (ez / rNow) * clampedR;
@@ -1646,7 +1663,8 @@ export class TreeScene {
       e.root.position.z = ez;
       e.angle = Math.atan2(ez, ex);
       e.radius = clampedR;
-      if (e.targetRadius < 2.2) e.targetRadius = 2.24 + (i % 3) * 0.07;
+      const minTargetR = this.giftMeshes.size > 24 ? 2.74 : this.giftMeshes.size > 10 ? 2.48 : 2.24;
+      if (e.targetRadius < minTargetR) e.targetRadius = minTargetR + (i % 3) * 0.08;
       if ((e.state === 'walk' || e.state === 'run_to_greet') && Math.hypot(moveDx, moveDz) > 0.015) {
         desiredFacing = lerpAngle(desiredFacing, Math.atan2(moveDx, moveDz), 0.35);
       }

@@ -183,6 +183,19 @@
 
           <button
             type="button"
+            id="btn-refresh-app"
+            class="icon-btn"
+            aria-label="Actualizar aplicación y ver nuevas integraciones"
+            title="Actualizar app · Cargar nuevas mejoras"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             id="btn-help"
             class="icon-btn"
             aria-label="Cómo funciona"
@@ -551,6 +564,14 @@
 
       <!-- Tab 2: Internal Text-Only Real-Time Group Chat + @Mentions + Anonymous Gift Requests -->
       <div id="community-panel-requests" class="drawer__body community-body" hidden>
+        <div id="chat-guest-lock" class="empty-state-card" hidden>
+          <strong>🔒 Chat Grupal solo para participantes</strong>
+          <p style="margin:6px 0 12px">Sin iniciar sesión solo puedes ver los árboles de Navidad y las cajas de regalo. Ingresa o regístrate para leer y escribir en el Chat Grupal.</p>
+          <button type="button" id="btn-chat-guest-login" class="btn btn--primary btn--sm btn--full">
+            ✦ Iniciar sesión / Registrarme
+          </button>
+        </div>
+
         <form id="swap-request-form" class="swap-form" novalidate>
           <div class="chat-mode-header">
             <p class="option-group__label" style="margin:0">Chat Grupal (solo texto)</p>
@@ -779,6 +800,12 @@
         <p class="modal__desc">
           Tienes acceso total para supervisar todos los regalos (con remitente y contenido), moderar el Chat Grupal y banear o reactivar participantes.
         </p>
+
+        <div class="admin-section" style="margin-bottom:14px">
+          <button type="button" id="btn-admin-broadcast-refresh" class="btn btn--primary btn--full">
+            🔄 Actualizar app a todos los conectados ahora
+          </button>
+        </div>
 
         <div class="admin-section">
           <p class="option-group__label">Participantes registrados (<span id="admin-participants-count">0</span>)</p>

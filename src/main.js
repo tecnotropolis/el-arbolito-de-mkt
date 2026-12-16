@@ -364,10 +364,20 @@ const treeScene = new TreeScene(el.canvas, {
     }
   },
   onElfClick: (spec, quote) => {
+    if (!currentUser) {
+      showToast('👀 Inicia sesión o regístrate para interactuar. Sin sesión solo puedes ver los árboles y las cajas de regalo.', 4200);
+      return;
+    }
     sound.playElfDelivery();
     showToast(quote, 4600);
   },
   onGiftClick: (giftId) => {
+    if (!currentUser) {
+      sound.playRattle();
+      treeScene.wiggleGift(giftId);
+      openAuthModal('Inicia sesión o regístrate para interactuar. Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo.');
+      return;
+    }
     const visitor = getActiveParticipant();
     const gifts = visitor ? visitor.gifts : state.gifts;
     const gift = gifts.find((g) => g.id === giftId);
@@ -392,10 +402,6 @@ const treeScene = new TreeScene(el.canvas, {
       return;
     }
 
-    if (!currentUser) {
-      openAuthModal('Regístrate o ingresa para ver tus regalos.');
-      return;
-    }
     openGiftCard(gift, { forceAnonymousSender: false });
   },
 });
@@ -582,6 +588,10 @@ function renderReactionBar(gift) {
     btn.className = 'reaction-btn';
     btn.innerHTML = `<span>${emoji}</span><span class="num">${count}</span>`;
     btn.addEventListener('click', () => {
+      if (!currentUser) {
+        openAuthModal('Inicia sesión para interactuar con los regalos.');
+        return;
+      }
       gift.reactions = gift.reactions || {};
       gift.reactions[emoji] = (gift.reactions[emoji] || 0) + 1;
       TreeStore.save(state);
@@ -589,7 +599,7 @@ function renderReactionBar(gift) {
       renderReactionBar(gift);
       const targetId = visitingParticipantId || currentUser?.id;
       if (targetId) {
-        CommunityStore.reactGift(targetId, gift.id, emoji).catch(() => {});
+        CommunityStore.reactGift(targetId, gift.id, emoji, currentUser.id).catch(() => {});
       }
     });
     el.reactionBar.appendChild(btn);
@@ -979,6 +989,12 @@ function renderGiftPills() {
     });
     btn.addEventListener('click', () => {
       treeScene.focusGift(gift.id);
+      if (!currentUser) {
+        sound.playRattle();
+        treeScene.wiggleGift(gift.id);
+        showToast('👀 Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Inicia sesión para interactuar.', 4800);
+        return;
+      }
       if (visitor) {
         if (isLockedForVisitor) {
           sound.playRattle();
@@ -990,10 +1006,6 @@ function renderGiftPills() {
           return;
         }
         openGiftCard(gift, { forceAnonymousSender: true });
-        return;
-      }
-      if (!currentUser) {
-        openAuthModal('Regístrate o ingresa para ver tus regalos.');
         return;
       }
       openGiftCard(gift, { forceAnonymousSender: false });
@@ -1077,12 +1089,14 @@ function updateCopyAndSummary() {
   updateLiveClock();
 
   if (visitor) {
-    el.unlockCountdown.textContent = isPublicRevealOpen()
-      ? `🎁 Apertura navideña activa · Puedes ver el contenido de los regalos de ${visitor.name} (remitente siempre anónimo).`
-      : `🔒 Regalos secretos de ${visitor.name} · Su contenido abre el 25 dic · 10:00 AM (Hora de Venezuela), sin mostrar remitente.`;
+    el.unlockCountdown.textContent = !currentUser
+      ? `👀 Viendo ${visitor.treeName} (${displayedGifts.length} cajas de regalo) · Inicia sesión para interactuar o usar el Chat Grupal.`
+      : isPublicRevealOpen()
+        ? `🎁 Apertura navideña activa · Puedes ver el contenido de los regalos de ${visitor.name} (remitente siempre anónimo).`
+        : `🔒 Regalos secretos de ${visitor.name} · Su contenido abre el 25 dic · 10:00 AM (Hora de Venezuela), sin mostrar remitente.`;
   } else if (!currentUser) {
     el.unlockCountdown.textContent =
-      'Regístrate para decorar tu árbol, recibir 50 ❤️ de bienvenida y abrir tus regalos.';
+      '👀 Modo solo lectura · Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Ingresa para participar.';
   } else {
     el.unlockCountdown.textContent = isPublicRevealOpen()
       ? '🎄 ¡Feliz Navidad! Toca cualquiera de tus regalos (solo tú sabes quién los envió).'
@@ -1096,6 +1110,9 @@ function updateCopyAndSummary() {
 
   if (el.btnCustomizeTree) {
     el.btnCustomizeTree.hidden = Boolean(visitor);
+  }
+  if (el.btnVisitingAsk) {
+    el.btnVisitingAsk.hidden = !currentUser;
   }
   if (el.visitingBanner) {
     el.visitingBanner.hidden = !visitor;
@@ -1153,13 +1170,24 @@ function updateCopyAndSummary() {
 // Keep live countdown fresh every 30s
 setInterval(updateLiveClock, 30000);
 
-// Event Listeners
+// Event Listeners (strict read-only guest mode: without login users can ONLY view trees & gift boxes!)
+const GUEST_LOCK_MSG =
+  'Inicia sesión o regístrate para participar. Sin iniciar sesión solo puedes ver los árboles de Navidad y las cajas de regalo.';
+
 el.btnMagicSparkle?.addEventListener('click', () => {
+  if (!currentUser) {
+    openAuthModal(GUEST_LOCK_MSG);
+    return;
+  }
   treeScene.triggerMagicWave();
   sound.playPlaceGift();
 });
 
 document.getElementById('btn-summon-elf')?.addEventListener('click', () => {
+  if (!currentUser) {
+    openAuthModal(GUEST_LOCK_MSG);
+    return;
+  }
   treeScene.summonElfVisit();
   sound.playElfDelivery();
   showToast('🎅 ¡Un duende salió a saludar entre la nieve! ✨', 3400);
@@ -1169,8 +1197,8 @@ el.moodDots.forEach((dot) => {
   dot.addEventListener('click', () => {
     const mood = dot.dataset.mood;
     if (!mood) return;
-    if (!visitingParticipantId && !currentUser) {
-      openAuthModal('Regístrate para personalizar tu árbol y recibir 50 ❤️ de bienvenida.');
+    if (!currentUser) {
+      openAuthModal(GUEST_LOCK_MSG);
       return;
     }
     state.tree.atmosphere = mood;
@@ -1180,9 +1208,13 @@ el.moodDots.forEach((dot) => {
 
 el.btnLeaveGift.addEventListener('click', () => {
   sound.playSoftClick();
+  if (!currentUser) {
+    openAuthModal('Inicia sesión o regístrate para enviar tus 5 regalos navideños. Sin sesión solo puedes ver los árboles y cajas de regalo.');
+    return;
+  }
   const targetParticipant = getActiveParticipant() || getOwnParticipantRecord();
   if (!targetParticipant) {
-    openAuthModal('Crea tu árbol (o entra a Participantes para elegir un árbol) antes de dejar un regalo.');
+    openAuthModal('Crea tu árbol o elige un participante en "Participantes" antes de dejar un regalo.');
     return;
   }
   if (currentUser?.name && !el.giftSenderInput.value) {
@@ -1194,7 +1226,7 @@ el.btnLeaveGift.addEventListener('click', () => {
 el.btnCustomizeTree.addEventListener('click', () => {
   sound.playSoftClick();
   if (!currentUser) {
-    openAuthModal('Regístrate para decorar tu árbol y recibir 50 ❤️ de bienvenida.');
+    openAuthModal('Inicia sesión o regístrate para decorar tu árbol y recibir 50 ❤️ de bienvenida.');
     return;
   }
   openDrawer('tree');
@@ -1202,9 +1234,11 @@ el.btnCustomizeTree.addEventListener('click', () => {
 
 el.btnShareTree.addEventListener('click', () => {
   sound.playSoftClick();
-  const shareUrl = currentUser?.id
-    ? `${window.location.origin}/?tree=${encodeURIComponent(currentUser.id)}`
-    : window.location.origin;
+  if (!currentUser) {
+    openAuthModal(GUEST_LOCK_MSG);
+    return;
+  }
+  const shareUrl = `${window.location.origin}/?tree=${encodeURIComponent(currentUser.id)}`;
   el.shareUrlDisplay.textContent = shareUrl;
   el.shareDialog.showModal();
 });
@@ -1237,8 +1271,8 @@ document.addEventListener('keydown', (e) => {
 
 // Top bar toggles
 el.btnAtmosphere.addEventListener('click', () => {
-  if (!visitingParticipantId && !currentUser) {
-    openAuthModal('Regístrate para personalizar la atmósfera de tu árbol y recibir 50 ❤️.');
+  if (!currentUser) {
+    openAuthModal('Sin iniciar sesión solo puedes ver los árboles y las cajas de regalo. Regístrate o ingresa para personalizar y participar.');
     return;
   }
   const order = ['sunset_snow', 'velada', 'nordic', 'aurora'];
@@ -1795,7 +1829,16 @@ function renderCommunityUI() {
     el.liveReqBadge.hidden = pendingForMe === 0;
   }
   if (el.tabLiveLabel) el.tabLiveLabel.textContent = `Participantes (${totalCount})`;
-  if (el.tabRequestsLabel) el.tabRequestsLabel.textContent = `Chat Grupal (${chatList.length})`;
+  if (el.tabRequestsLabel) {
+    el.tabRequestsLabel.textContent = currentUser ? `Chat Grupal (${chatList.length})` : '🔒 Chat Grupal';
+  }
+
+  // Strictly lock Group Chat panel when user has NOT logged in!
+  const chatGuestLock = document.getElementById('chat-guest-lock');
+  const chatFeedSection = el.requestsList?.closest('.requests-section');
+  if (chatGuestLock) chatGuestLock.hidden = Boolean(currentUser);
+  if (el.swapForm) el.swapForm.hidden = !currentUser;
+  if (chatFeedSection) chatFeedSection.hidden = !currentUser;
 
   // Render searchable Participants list (ZERO demo/fake accounts!)
   if (el.participantsList) {
@@ -1824,7 +1867,7 @@ function renderCommunityUI() {
         const isViewing = isSelf ? visitingParticipantId === null : visitingParticipantId === p.id;
         const card = document.createElement('div');
         card.className = `participant-card${isViewing ? ' is-viewing' : ''}`;
-        const lockIcon = isSelf || isCurrentUserAdmin() || isPublicRevealOpen() ? '🎁' : '🔒';
+        const lockIcon = isSelf || isCurrentUserAdmin() || (currentUser && isPublicRevealOpen()) ? '🎁' : '🔒';
         card.innerHTML = `
           <div class="participant-card__top">
             <div class="participant-avatar" style="background:${getAvatarGradient(p.name)}">
@@ -1845,7 +1888,7 @@ function renderCommunityUI() {
               ${isViewing ? '✦ Viendo ahora' : isSelf ? 'Ver mi árbol' : 'Ver árbol 3D'}
             </button>
             ${
-              !isSelf
+              currentUser && !isSelf
                 ? '<button type="button" class="participant-btn js-ask-gift">💬 Pedir en Chat</button>'
                 : ''
             }
@@ -2440,8 +2483,18 @@ btnShopConfirmPay?.addEventListener('click', async () => {
   }
 });
 
+document.getElementById('btn-chat-guest-login')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  closeDrawers(true);
+  openAuthModal('Inicia sesión o regístrate para ver y escribir en el Chat Grupal.');
+});
+
 el.btnHeartsShop?.addEventListener('click', () => {
   sound.playSoftClick();
+  if (!currentUser) {
+    openAuthModal('Inicia sesión o regístrate para ver tus Corazones y usar la Boutique.');
+    return;
+  }
   if (activeDrawer === 'shop') {
     closeDrawers(true);
   } else {
@@ -2858,6 +2911,103 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   if (el.adminDialog?.open) renderAdminPanel();
 }
 
+let isRefreshingApp = false;
+
+async function performCleanAppRefresh({ reason = 'manual', message = '', delayMs = 450 } = {}) {
+  if (isRefreshingApp) return;
+  isRefreshingApp = true;
+
+  const refreshBtn = document.getElementById('btn-refresh-app');
+  if (refreshBtn) {
+    refreshBtn.classList.add('is-spinning');
+    refreshBtn.disabled = true;
+  }
+
+  const toastText =
+    message ||
+    (reason === 'new_deploy'
+      ? '✨ ¡Nueva mejora lista! Actualizando automáticamente para todos sin cerrar tu sesión…'
+      : reason === 'admin_broadcast'
+        ? '✨ ¡Nueva integración disponible! Actualizando la aplicación para todo el equipo…'
+        : '🔄 Actualizando Mi Árbol de Navidad con las últimas mejoras… Tu sesión se mantiene activa ✨');
+
+  showToast(toastText, 4000);
+
+  try {
+    // Clear stale static caches (never touches localStorage so session remains intact!)
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(
+        regs.map(async (reg) => {
+          try {
+            reg.waiting?.postMessage({ type: 'CLEAR_AND_SKIP_WAITING' });
+            await reg.update();
+          } catch {
+            // ignore
+          }
+        })
+      );
+    }
+  } catch {
+    // ignore cache clear issues
+  }
+
+  setTimeout(() => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('_r', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
+  }, delayMs);
+}
+
+// Clean up any _r cache-buster query param from URL bar after refresh
+try {
+  const cleanUrl = new URL(window.location.href);
+  if (cleanUrl.searchParams.has('_r')) {
+    cleanUrl.searchParams.delete('_r');
+    window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+  }
+} catch {
+  // ignore
+}
+
+document.getElementById('btn-refresh-app')?.addEventListener('click', () => {
+  sound.playSoftClick();
+  performCleanAppRefresh({ reason: 'manual', delayMs: 420 });
+});
+
+document.getElementById('btn-admin-broadcast-refresh')?.addEventListener('click', async () => {
+  if (!isCurrentUserAdmin() || !currentUser?.id) return;
+  sound.playSoftClick();
+  const btn = document.getElementById('btn-admin-broadcast-refresh');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await CommunityStore.broadcastRefresh(
+      currentUser.id,
+      '✨ ¡Nueva actualización del equipo lista! Refrescando la app automáticamente para todos…'
+    );
+    if (!res?.ok) {
+      showToast(res?.error || 'No se pudo enviar la actualización.', 4200);
+      return;
+    }
+    showToast(
+      `🚀 Actualización enviada en tiempo real a ${res.notifiedClients || 1} dispositivo(s) conectado(s).`,
+      4200
+    );
+  } catch {
+    showToast('Error de red al enviar la actualización.', 4000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+
 CommunityStore.initLiveSync(
   () => currentUser?.id || '',
   (fresh, meta) => {
@@ -2892,6 +3042,13 @@ CommunityStore.initLiveSync(
         );
       }
     }
+  },
+  (updateInfo) => {
+    performCleanAppRefresh({
+      reason: updateInfo?.reason || 'new_deploy',
+      message: updateInfo?.message || '',
+      delayMs: 1800,
+    });
   }
 );
 
@@ -2970,11 +3127,20 @@ document.getElementById('btn-install-app')?.addEventListener('click', async () =
 });
 
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !isRefreshingApp) {
+      performCleanAppRefresh({ reason: 'new_deploy', delayMs: 800 });
+    }
+    hadController = true;
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })
       .then((reg) => {
         reg.update().catch(() => {});
+        setInterval(() => reg.update().catch(() => {}), 60000);
       })
       .catch(() => {});
   });

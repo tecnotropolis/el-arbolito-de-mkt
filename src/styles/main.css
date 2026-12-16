@@ -503,6 +503,15 @@ html[data-atmosphere='aurora'] .editorial-scrim {
   color: var(--accent);
 }
 
+.icon-btn.is-spinning svg {
+  animation: arbol-spin 0.8s linear infinite;
+}
+
+@keyframes arbol-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .lang-select {
   padding: 0 12px;
   text-align: center;

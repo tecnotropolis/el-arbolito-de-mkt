@@ -1,7 +1,5 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-6';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-8';
 const CORE_ASSETS = [
-  './',
-  './index.html',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -33,6 +31,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_AND_SKIP_WAITING') {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .then(() => self.skipWaiting())
+    );
+  }
+});
+
 // Network-first strategy: every deploy updates Web + Android + iPhone apps automatically!
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -40,13 +49,18 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept real-time API or SSE event streams
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept real-time API, SSE event streams, or service worker updates
+  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('/sw.js')) return;
+
+  const isHtmlNav =
+    request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('.html');
 
   event.respondWith(
-    fetch(request)
+    fetch(isHtmlNav ? new Request(request, { cache: 'no-cache' }) : request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && !isHtmlNav) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }

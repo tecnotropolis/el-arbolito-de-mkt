@@ -368,29 +368,67 @@ export function buildGiftMesh(giftData) {
 }
 
 /**
- * ALL gifts sit grounded snugly in the snowy winter pavilion (r = 1.66..2.02),
- * strictly OUTSIDE the sculpted 3D snowy fir boughs (max r = 1.32) with front Chanel bows
- * facing outward so you admire every gold comet star charm as you orbit 360°!
+ * Computes a clean, zero-overlap multi-ring + stacked 3D layout under the tree so
+ * 10, 14, 25, 45, or even 75+ gift boxes are ALL clearly visible at the foot of the tree!
+ * Strictly outside the sculpted 3D snowy fir boughs (r >= 1.56), grounded on the snowy pavilion
+ * and stacked neatly into upper holiday tiers once ground rings fill up.
  */
+export function getGiftCrowdScale(total) {
+  if (total <= 10) return 1.0;
+  if (total <= 18) return 0.9;
+  if (total <= 30) return 0.8;
+  if (total <= 48) return 0.72;
+  return 0.65;
+}
+
 export function computeGiftPlacement(index, total) {
-  const innerMax = 9;
-  const isOuter = index >= innerMax;
-  const ringIndex = isOuter ? index - innerMax : index;
-  const ringCount = isOuter
-    ? Math.max(9, total - innerMax)
-    : Math.min(innerMax, Math.max(total, 6));
+  const crowdScale = getGiftCrowdScale(total);
 
-  const baseAngle = isOuter ? 0.34 : 0.16;
-  const angle = baseAngle + (ringIndex / ringCount) * Math.PI * 2;
+  // Concentric ground rings + neatly stacked upper tiers (holds 72 boxes before spiral crown!)
+  const tiers = [
+    { cap: 10, r: 1.58, y: 0.048, angleOffset: 0.14 }, // 0..9   (10 boxes — inner ground)
+    { cap: 14, r: 1.98, y: 0.048, angleOffset: 0.36 }, // 10..23 (14 boxes — middle ground)
+    { cap: 18, r: 2.38, y: 0.048, angleOffset: 0.08 }, // 24..41 (18 boxes — outer ground)
+    { cap: 12, r: 1.78, y: 0.048 + 0.37 * crowdScale, angleOffset: 0.25 }, // 42..53 (12 boxes — 2nd tier inner)
+    { cap: 16, r: 2.18, y: 0.048 + 0.35 * crowdScale, angleOffset: 0.45 }, // 54..69 (16 boxes — 2nd tier outer)
+  ];
 
-  const radius = isOuter ? 2.04 : 1.68 + (index % 2) * 0.17;
-  // Face the front Chanel bow & gleaming gold comet star charm outward toward the viewer!
-  const rotY = Math.atan2(Math.cos(angle), Math.sin(angle)) + ((index % 3) - 1) * 0.14;
+  let cursor = index;
+  for (let t = 0; t < tiers.length; t++) {
+    const tier = tiers[t];
+    if (cursor < tier.cap) {
+      const remainingBeforeThisTier = Math.max(0, total - (index - cursor));
+      const slotsInTier = Math.min(tier.cap, Math.max(remainingBeforeThisTier, t === 0 ? Math.min(total, 6) : tier.cap));
+      const angle = tier.angleOffset + (cursor / Math.max(1, slotsInTier)) * Math.PI * 2;
+      const radialJitter = (cursor % 2) * 0.055;
+      const radius = tier.r + radialJitter;
+      const rotY = Math.atan2(Math.cos(angle), Math.sin(angle)) + ((cursor % 3) - 1) * 0.14;
+      return {
+        x: Math.cos(angle) * radius,
+        y: tier.y,
+        z: Math.sin(angle) * radius,
+        rotY,
+        isStacked: tier.y > 0.1,
+        crowdScale,
+      };
+    }
+    cursor -= tier.cap;
+  }
+
+  // 70+ gifts: lush upper spiral crown tiers so EVERY box still shows cleanly!
+  const extraLayer = Math.floor(cursor / 14);
+  const slotInLayer = cursor % 14;
+  const angle = 0.2 + extraLayer * 0.42 + (slotInLayer / 14) * Math.PI * 2;
+  const radius = 1.92 + (slotInLayer % 2) * 0.24;
+  const y = 0.048 + (0.72 + extraLayer * 0.34) * crowdScale;
+  const rotY = Math.atan2(Math.cos(angle), Math.sin(angle)) + ((slotInLayer % 3) - 1) * 0.12;
 
   return {
     x: Math.cos(angle) * radius,
-    y: 0.048,
+    y,
     z: Math.sin(angle) * radius,
     rotY,
+    isStacked: true,
+    crowdScale,
   };
 }

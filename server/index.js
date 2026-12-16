@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -8,6 +9,21 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+function computeAppBuildVersion() {
+  try {
+    const indexPath = path.join(DIST_DIR, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      const content = fs.readFileSync(indexPath);
+      return `v-${crypto.createHash('sha256').update(content).digest('hex').slice(0, 12)}`;
+    }
+  } catch {
+    // fallback below
+  }
+  return `v-${Date.now().toString(36)}`;
+}
+
+const APP_BUILD_VERSION = (process.env.APP_BUILD_VERSION || '').trim() || computeAppBuildVersion();
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
@@ -313,15 +329,16 @@ function sanitizeGiftForViewer(gift, idx, { isOwnTree, isAdmin, isPublicRevealOp
 function buildSanitizedSnapshot(viewerId) {
   const isPublicRevealOpen = Date.now() >= PUBLIC_REVEAL_MS;
   const viewer = viewerId ? dbState.participants.find((p) => p.id === viewerId) : null;
+  const isLoggedIn = Boolean(viewer && !viewer.banned);
   const isAdmin = isUserAdmin(viewer);
 
-  // Regular members only see active (non-banned) participants; Admin sees everyone including banned
+  // Regular members & guests only see active (non-banned) participants; Admin sees everyone including banned
   const visibleList = isAdmin
     ? dbState.participants
     : dbState.participants.filter((p) => !p.banned);
 
   const participants = visibleList.map((p) => {
-    const isOwnTree = Boolean(viewerId && p.id === viewerId);
+    const isOwnTree = Boolean(isLoggedIn && p.id === viewer.id);
     const pIsAdmin = isUserAdmin(p);
     const sentCount = Number(p.giftsSentCount) || 0;
     return {
@@ -336,7 +353,12 @@ function buildSanitizedSnapshot(viewerId) {
       treeConfig: { ...BARE_TREE_CONFIG, ...(p.treeConfig || {}) },
       giftsCount: p.gifts.length,
       gifts: p.gifts.map((g, idx) =>
-        sanitizeGiftForViewer(g, idx, { isOwnTree, isAdmin, isPublicRevealOpen })
+        sanitizeGiftForViewer(g, idx, {
+          isOwnTree,
+          isAdmin,
+          // Guests without login can NEVER open gift contents — ONLY admire the 3D tree & wrapped gift boxes!
+          isPublicRevealOpen: isLoggedIn && isPublicRevealOpen,
+        })
       ),
       online: !p.banned,
       createdAt: p.createdAt,
@@ -353,15 +375,18 @@ function buildSanitizedSnapshot(viewerId) {
     };
   });
 
-  // Strip authorRole from chat messages so Marlitosea looks like a normal participant to everyone
-  const sanitizedChat = dbState.chat.slice(0, 120).map((m) => ({
-    ...m,
-    authorRole: 'member',
-  }));
+  // Guests without login CANNOT read Group Chat or Krampus Log!
+  const sanitizedChat = isLoggedIn
+    ? dbState.chat.slice(0, 120).map((m) => ({
+        ...m,
+        authorRole: 'member',
+      }))
+    : [];
 
   return {
     ok: true,
     version: dbState.version,
+    appVersion: APP_BUILD_VERSION,
     updatedAt: dbState.updatedAt,
     serverNow: new Date().toISOString(),
     revealAt: PUBLIC_REVEAL_ISO,
@@ -369,10 +394,10 @@ function buildSanitizedSnapshot(viewerId) {
     maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
-    viewerRole: isAdmin ? 'admin' : viewer ? 'member' : 'guest',
+    viewerRole: isAdmin ? 'admin' : isLoggedIn ? 'member' : 'guest',
     participants,
     chat: sanitizedChat,
-    krampusLog: (dbState.krampusLog || []).slice(0, 60),
+    krampusLog: isLoggedIn ? (dbState.krampusLog || []).slice(0, 60) : [],
   };
 }
 
@@ -404,6 +429,7 @@ function notifyAllClients(reason, extra = {}) {
   broadcastEvent('state_changed', {
     reason,
     version: dbState.version,
+    appVersion: APP_BUILD_VERSION,
     updatedAt: dbState.updatedAt,
     onlineClients: Math.max(1, sseClients.size),
     ...extra,
@@ -418,6 +444,7 @@ async function handleApi(req, res, url) {
     const payload = {
       status: 'ok',
       service: 'mi-arbol-de-navidad',
+      appVersion: APP_BUILD_VERSION,
       uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
       onlineClients: sseClients.size,
       participantsCount: dbState.participants.filter((p) => !p.banned).length,
@@ -437,6 +464,44 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  // 1B. Lightweight build version check for instant Web + Mobile auto-updates
+  if (pathname === '/api/version' && req.method === 'GET') {
+    sendJson(res, 200, {
+      ok: true,
+      appVersion: APP_BUILD_VERSION,
+      onlineClients: sseClients.size,
+      ts: new Date().toISOString(),
+    });
+    return;
+  }
+
+  // 1C. Admin-only real-time broadcast refresh to sync all connected users at once
+  if (pathname === '/api/admin/broadcast-refresh' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const admin = dbState.participants.find((p) => p.id === body.adminId);
+      if (!isUserAdmin(admin)) {
+        return sendJson(res, 403, { ok: false, error: 'Solo el administrador puede enviar actualizaciones globales.' });
+      }
+      const message = String(
+        body.message || '✨ ¡Nueva integración lista! Actualizando la app para todo el equipo...'
+      ).slice(0, 200);
+      broadcastEvent('app_refresh', {
+        appVersion: APP_BUILD_VERSION,
+        message,
+        ts: new Date().toISOString(),
+      });
+      sendJson(res, 200, {
+        ok: true,
+        notifiedClients: sseClients.size,
+        appVersion: APP_BUILD_VERSION,
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al enviar actualización' });
+    }
+    return;
+  }
+
   // 2. Real-time Server-Sent Events stream
   if (pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, {
@@ -452,6 +517,7 @@ async function handleApi(req, res, url) {
       `event: connected\ndata: ${JSON.stringify({
         onlineClients: sseClients.size,
         version: dbState.version,
+        appVersion: APP_BUILD_VERSION,
         revealAt: PUBLIC_REVEAL_ISO,
         isPublicRevealOpen: Date.now() >= PUBLIC_REVEAL_MS,
       })}\n\n`
@@ -779,10 +845,18 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 12. React to a gift
+  // 12. React to a gift (requires authenticated participant)
   if (pathname === '/api/gift/react' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
+      const actorId = String(body.actorId || body.viewerId || '').trim();
+      const actor = actorId ? dbState.participants.find((p) => p.id === actorId) : null;
+      if (!actor) {
+        return sendJson(res, 401, { ok: false, error: 'Inicia sesión para reaccionar a los regalos.' });
+      }
+      if (actor.banned) {
+        return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida por incumplir las normas de convivencia.' });
+      }
       const target = dbState.participants.find((p) => p.id === body.targetId);
       const gift = target?.gifts.find((g) => g.id === body.giftId);
       const emoji = String(body.emoji || '').slice(0, 8);

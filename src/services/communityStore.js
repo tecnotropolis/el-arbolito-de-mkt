@@ -124,11 +124,11 @@ export const CommunityStore = {
     return res.json();
   },
 
-  async reactGift(targetId, giftId, emoji) {
+  async reactGift(targetId, giftId, emoji, actorId = '') {
     const res = await fetch('./api/gift/react', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetId, giftId, emoji }),
+      body: JSON.stringify({ targetId, giftId, emoji, actorId }),
     });
     return res.json();
   },
@@ -160,27 +160,100 @@ export const CommunityStore = {
     return res.json();
   },
 
-  initLiveSync(getViewerId, onSync) {
+  async getAppVersion() {
+    try {
+      const res = await fetch(`./api/version?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  async broadcastRefresh(adminId, message = '') {
+    const res = await fetch('./api/admin/broadcast-refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, message }),
+    });
+    return res.json();
+  },
+
+  initLiveSync(getViewerId, onSync, onAppUpdate = null) {
     this._getViewerId = getViewerId;
     this._onStateUpdate = onSync;
+    this._onAppUpdate = onAppUpdate;
+    this._knownAppVersion = null;
+    this._updateTriggered = false;
+
+    const handleIncomingVersion = (incomingVersion, reason = 'new_deploy', message = '') => {
+      if (!incomingVersion) return;
+      if (!this._knownAppVersion) {
+        this._knownAppVersion = incomingVersion;
+        return;
+      }
+      if (incomingVersion !== this._knownAppVersion && !this._updateTriggered) {
+        this._updateTriggered = true;
+        if (this._onAppUpdate) {
+          this._onAppUpdate({ reason, appVersion: incomingVersion, message });
+        }
+      }
+    };
 
     const refresh = async (meta = null) => {
       const fresh = await this.pullState(this._getViewerId());
-      if (fresh && this._onStateUpdate) {
-        this._onStateUpdate(fresh, meta);
+      if (fresh) {
+        handleIncomingVersion(fresh.appVersion, 'new_deploy');
+        if (this._onStateUpdate) {
+          this._onStateUpdate(fresh, meta);
+        }
+      }
+    };
+
+    const checkVersionNow = async () => {
+      const info = await this.getAppVersion();
+      if (info?.appVersion) {
+        handleIncomingVersion(info.appVersion, 'new_deploy');
       }
     };
 
     // Hydrate immediately on boot
     refresh({ reason: 'boot' });
 
-    // Real-time Server-Sent Events stream with auto-reconnect
+    // Real-time Server-Sent Events stream with auto-reconnect + live deploy/refresh broadcast
     const connectSSE = () => {
       if (typeof EventSource === 'undefined') return;
       try {
         if (this._sse) this._sse.close();
         const es = new EventSource('./api/events');
         this._sse = es;
+
+        es.addEventListener('connected', (ev) => {
+          try {
+            const data = JSON.parse(ev.data);
+            handleIncomingVersion(data?.appVersion, 'new_deploy');
+          } catch {
+            // ignore
+          }
+        });
+
+        es.addEventListener('app_refresh', (ev) => {
+          if (this._updateTriggered) return;
+          this._updateTriggered = true;
+          let data = {};
+          try {
+            data = JSON.parse(ev.data) || {};
+          } catch {
+            // ignore
+          }
+          if (this._onAppUpdate) {
+            this._onAppUpdate({
+              reason: 'admin_broadcast',
+              appVersion: data.appVersion || this._knownAppVersion,
+              message: data.message || '',
+            });
+          }
+        });
 
         es.addEventListener('state_changed', (ev) => {
           let meta = null;
@@ -207,6 +280,19 @@ export const CommunityStore = {
     };
 
     connectSSE();
-    return { refresh };
+
+    // Background safety net for mobile PWAs coming back from sleep/background
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkVersionNow();
+          refresh({ reason: 'visibility' });
+        }
+      });
+    }
+    if (this._versionPollTimer) clearInterval(this._versionPollTimer);
+    this._versionPollTimer = setInterval(checkVersionNow, 45000);
+
+    return { refresh, checkVersionNow };
   },
 };
