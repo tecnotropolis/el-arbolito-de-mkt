@@ -11,6 +11,8 @@ const CORE_ASSETS = [
   './battle/kingdom_map_bg.jpg',
   './battle/castle_sprite.png',
   './battle/boss_dragon.png',
+  './battle/fire_dragon.png',
+  './battle/biplane.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -20,6 +20,8 @@ function loadMapImage(src) {
 const MAP_BG_IMG = loadMapImage('./battle/kingdom_map_bg.jpg');
 const CASTLE_SPRITE_IMG = loadMapImage('./battle/castle_sprite.png');
 const BOSS_DRAGON_IMG = loadMapImage('./battle/boss_dragon.png');
+const FIRE_DRAGON_IMG = loadMapImage('./battle/fire_dragon.png');
+const BIPLANE_IMG = loadMapImage('./battle/biplane.png');
 
 const FORMATIONS = [
   {
@@ -737,6 +739,30 @@ export function createChristmasBattleController({
     ctx.fillStyle = hp > 60 ? '#4ae67a' : hp > 30 ? '#f6be44' : '#ff4444';
     ctx.fillRect(bx, by, (barW * hp) / 100, barH);
 
+    // 9. Illustrated Battle Air Units (Fire Dragons & Medieval Biplanes) patrolling ONLY inside Battle Mode!
+    if (b.army.medieval_planes > 0 && BIPLANE_IMG.complete && BIPLANE_IMG.naturalWidth > 0) {
+      const pa = tSec * 1.35 + node.wx * 0.03;
+      const px = Math.cos(pa) * 46;
+      const py = -36 + Math.sin(pa) * 16;
+      const facingLeft = Math.sin(pa) > 0;
+      ctx.save();
+      ctx.translate(px, py);
+      if (facingLeft) ctx.scale(-1, 1);
+      ctx.drawImage(BIPLANE_IMG, -24, -17, 48, 34);
+      ctx.restore();
+    }
+    if (b.army.fire_dragons > 0 && FIRE_DRAGON_IMG.complete && FIRE_DRAGON_IMG.naturalWidth > 0) {
+      const da = -tSec * 1.05 + node.wy * 0.04;
+      const dx = Math.cos(da) * 52;
+      const dy = -42 + Math.sin(da) * 18;
+      const facingLeft = Math.sin(da) < 0;
+      ctx.save();
+      ctx.translate(dx, dy);
+      if (facingLeft) ctx.scale(-1, 1);
+      ctx.drawImage(FIRE_DRAGON_IMG, -28, -24, 56, 48);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -1004,19 +1030,34 @@ export function createChristmasBattleController({
         }
         if (dep.medieval_planes > 0 && marchT < 0.98) {
           const pt = lerpPt(marchT, 84);
-          ctx.font = '24px sans-serif';
-          ctx.fillText('✈️', pt.x, pt.y);
+          const dirRight = dst.wx >= src.wx;
+          if (BIPLANE_IMG.complete && BIPLANE_IMG.naturalWidth > 0) {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            if (!dirRight) ctx.scale(-1, 1);
+            ctx.drawImage(BIPLANE_IMG, -34, -24, 68, 48);
+            ctx.restore();
+          } else {
+            ctx.font = '24px sans-serif';
+            ctx.fillText('✈️', pt.x, pt.y);
+          }
           const rocketPt = lerpPt(Math.min(1, marchT + 0.14), 74);
           ctx.font = '15px sans-serif';
           ctx.fillText('🚀', rocketPt.x, rocketPt.y);
         }
         if (dep.fire_dragons > 0 && marchT < 0.98) {
           const pt = lerpPt(Math.max(0, marchT - 0.06), 60);
-          ctx.font = '26px sans-serif';
-          ctx.fillText('🐉', pt.x, pt.y);
-          const flamePt = lerpPt(Math.min(1, marchT + 0.09), 50);
-          ctx.font = '19px sans-serif';
-          ctx.fillText('🔥', flamePt.x, flamePt.y);
+          const dirRight = dst.wx >= src.wx;
+          if (FIRE_DRAGON_IMG.complete && FIRE_DRAGON_IMG.naturalWidth > 0) {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            if (!dirRight) ctx.scale(-1, 1);
+            ctx.drawImage(FIRE_DRAGON_IMG, -40, -34, 80, 68);
+            ctx.restore();
+          } else {
+            ctx.font = '26px sans-serif';
+            ctx.fillText('🐉', pt.x, pt.y);
+          }
         }
 
         // Defender Anti-Air & Ground Tower Counter-Fire!
