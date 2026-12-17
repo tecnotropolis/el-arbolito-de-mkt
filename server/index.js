@@ -1042,6 +1042,7 @@ async function handleApi(req, res, url) {
       if (existingEmail) {
         return sendJson(res, 409, {
           ok: false,
+          code: 'EMAIL_EXISTS',
           error: 'Ese correo (o un alias del mismo correo) ya tiene un perfil registrado. Prueba en "Ya tengo cuenta".',
         });
       }
@@ -1054,7 +1055,8 @@ async function handleApi(req, res, url) {
         if (existingDevice) {
           return sendJson(res, 409, {
             ok: false,
-            error: '🔒 Este teléfono o navegador ya tiene un perfil registrado. Solo se permite 1 cuenta por participante.',
+            code: 'DEVICE_EXISTS',
+            error: '🔒 Este teléfono o navegador ya tiene un perfil registrado. Inicia sesión en "Ya tengo cuenta".',
           });
         }
       }
@@ -1142,6 +1144,14 @@ async function handleApi(req, res, url) {
       const cleanEmail = String(body.email || '').trim().toLowerCase();
       const canonEmail = canonicalizeEmail(cleanEmail);
       const passHash = String(body.passHash || '').trim();
+      const candidateHashes = new Set();
+      if (passHash) candidateHashes.add(passHash);
+      if (Array.isArray(body.passHashes)) {
+        for (const h of body.passHashes.slice(0, 8)) {
+          const cleanH = String(h || '').trim();
+          if (cleanH) candidateHashes.add(cleanH);
+        }
+      }
 
       const participant = dbState.participants.find(
         (p) => p.email === cleanEmail || canonicalizeEmail(p.email) === canonEmail
@@ -1152,7 +1162,16 @@ async function handleApi(req, res, url) {
           error: 'No encontramos ese correo. Crea tu árbol en "Crear mi árbol" y recibe 50 ❤️.',
         });
       }
-      if (participant.passHash !== passHash) {
+      if (!candidateHashes.has(participant.passHash)) {
+        // Gmail dot / alias variation (e.g. isaacvm888@gmail.com vs isaac.vm888@gmail.com):
+        // Ask client to transparently re-hash using the exact stored registration email.
+        if (participant.email && participant.email !== cleanEmail && !body._retriedCanonical) {
+          return sendJson(res, 409, {
+            ok: false,
+            code: 'CANONICAL_EMAIL_RETRY',
+            retryEmail: participant.email,
+          });
+        }
         return sendJson(res, 401, { ok: false, error: 'Clave incorrecta. Intenta de nuevo.' });
       }
       if (participant.banned) {
@@ -1277,6 +1296,13 @@ async function handleApi(req, res, url) {
       if (participant.resetCode !== code) {
         return sendJson(res, 400, { ok: false, error: 'Código incorrecto. Verifica los 6 dígitos e intenta de nuevo.' });
       }
+      if (participant.email && participant.email !== cleanEmail && !body._retriedCanonical) {
+        return sendJson(res, 409, {
+          ok: false,
+          code: 'CANONICAL_EMAIL_RETRY',
+          retryEmail: participant.email,
+        });
+      }
 
       participant.passHash = newPassHash;
       participant.mustChangePassword = false;
@@ -1303,7 +1329,15 @@ async function handleApi(req, res, url) {
       if (!participant) return sendJson(res, 401, { ok: false, error: 'Sesión no válida.' });
       const currentPassHash = String(body.currentPassHash || '').trim();
       const newPassHash = String(body.newPassHash || '').trim();
-      if (participant.passHash !== currentPassHash) {
+      const currentCandidates = new Set();
+      if (currentPassHash) currentCandidates.add(currentPassHash);
+      if (Array.isArray(body.currentPassHashes)) {
+        for (const h of body.currentPassHashes.slice(0, 8)) {
+          const cleanH = String(h || '').trim();
+          if (cleanH) currentCandidates.add(cleanH);
+        }
+      }
+      if (!currentCandidates.has(participant.passHash)) {
         return sendJson(res, 401, { ok: false, error: 'La clave actual no coincide.' });
       }
       if (newPassHash.length < 6) {

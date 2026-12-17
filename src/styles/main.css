@@ -2825,6 +2825,40 @@ input[type='password']:focus {
   font-size: 0.75rem;
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  padding-right: 42px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.password-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
 
 
 
@@ -2847,7 +2881,7 @@ input[type='password']:focus {
 
 .participant-search-input {
   width: 100%;
-  padding: 9px 34px 9px 36px;
+  padding: 9px 34px 9px 38px;
   cursor: text;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -3256,10 +3290,31 @@ input[type='password']:focus {
     left: 10px;
     right: 10px;
     transform: none;
-    max-width: none;
+    max-width: calc(100vw - 20px);
     font-size: 0.68rem;
-    padding: 6px 10px;
+    padding: 7px 10px;
     gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 16px;
+  }
+
+  .visiting-banner__text {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    flex: 1 1 100%;
+    font-size: 0.7rem;
+  }
+
+  .defense-alert-banner {
+    top: calc(76px + env(safe-area-inset-top));
+    padding: 10px 12px;
+    gap: 9px;
+  }
+
+  .defense-alert-banner.is-below-visiting {
+    top: calc(168px + env(safe-area-inset-top));
   }
 
   /* Refined compact bottom dock leaving generous 3D stage for tree + star + elves */
@@ -5132,6 +5187,10 @@ dialog.modal.modal--battle {
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 28px rgba(82, 218, 255, 0.35);
   backdrop-filter: blur(14px);
   animation: defensePopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.defense-alert-banner.is-below-visiting {
+  top: 122px;
 }
 
 .defense-alert-banner[hidden] {

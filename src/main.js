@@ -337,6 +337,18 @@ function syncOwnStateFromCommunity() {
       visitingParticipantId = null;
       showToast('Tu solicitud de registro no fue aprobada.', 6000);
       return;
+    } else if (
+      !wasPending &&
+      community.viewerApprovalStatus === 'guest' &&
+      community.participants.length > 0 &&
+      !getOwnParticipantRecord()
+    ) {
+      // Recover cleanly from stale local session so user is never trapped in zombie logged-in state
+      AuthStore.logout();
+      currentUser = null;
+      visitingParticipantId = null;
+      showToast('🔑 Tu sesión anterior expiró. Toca «Ingresar» con tu correo y clave para continuar.', 5600);
+      return;
     }
   }
 
@@ -1514,16 +1526,24 @@ function renderTreeGarrisonPanel() {
 
   const isOwn = !visitor && Boolean(currentUser?.id && targetParticipant?.id === currentUser.id);
   const attacker = targetParticipant.battle?.conqueredBy?.name;
-  banner.className = 'defense-alert-banner is-critical';
+  banner.className = `defense-alert-banner is-critical${visitor ? ' is-below-visiting' : ''}`;
   banner.innerHTML = `
     <span class="defense-alert-banner__shield" aria-hidden="true">🔥</span>
     <div class="defense-alert-banner__copy">
       <strong>🔥😭 ${isOwn ? '¡TU ÁRBOL ESTÁ EN LLAMAS!' : `¡EL ÁRBOL DE ${targetParticipant.name.toUpperCase()} ESTÁ EN LLAMAS!`}</strong>
       <span>${attacker ? `Destruido en batalla por ${attacker} (0% HP) · ` : 'Territorio destruido (0% HP) · '}Los duendes están llorando por los adornos (sus regalos siguen intactos 🎁).</span>
     </div>
-    ${isOwn ? `<button type="button" class="garrison-btn garrison-btn--repair" id="btn-extinguish-tree" style="flex:0 0 auto;white-space:nowrap">🧯 Apagar (10 ❤️)</button>` : ''}
+    ${
+      isOwn
+        ? `<button type="button" class="garrison-btn garrison-btn--repair" id="btn-extinguish-tree" style="flex:0 0 auto;white-space:nowrap">🧯 Apagar (10 ❤️)</button>`
+        : `<button type="button" class="defense-alert-banner__close" id="btn-dismiss-fire-banner" aria-label="Ocultar aviso">✕</button>`
+    }
   `;
   banner.hidden = false;
+
+  banner.querySelector('#btn-dismiss-fire-banner')?.addEventListener('click', () => {
+    banner.hidden = true;
+  });
 
   banner.querySelector('#btn-extinguish-tree')?.addEventListener('click', async () => {
     if (!currentUser?.id) return;
@@ -3389,10 +3409,14 @@ function setAuthTab(tab) {
   if (el.authError) el.authError.hidden = true;
 }
 
+const btnAuthGoMyTree = document.getElementById('btn-auth-go-my-tree');
+
 function openAuthModal(customNotice = '') {
   if (el.btnAuthLogout) el.btnAuthLogout.hidden = !currentUser;
   if (btnOpenChangePass) btnOpenChangePass.hidden = !currentUser;
-  setAuthTab(currentUser ? 'login' : 'register');
+  if (btnAuthGoMyTree) btnAuthGoMyTree.hidden = !(currentUser && visitingParticipantId);
+  const preferLogin = Boolean(currentUser || AuthStore.hasPreviousAccount());
+  setAuthTab(preferLogin ? 'login' : 'register');
   if (customNotice && el.authError) {
     el.authError.textContent = customNotice;
     el.authError.hidden = false;
@@ -3403,6 +3427,24 @@ function openAuthModal(customNotice = '') {
   }
   el.authDialog?.showModal();
 }
+
+btnAuthGoMyTree?.addEventListener('click', () => {
+  sound.playSoftClick();
+  closeDialogSmoothly(el.authDialog);
+  switchToTreeView(null);
+});
+
+document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const inputId = btn.getAttribute('data-toggle-password');
+    const inp = inputId ? document.getElementById(inputId) : null;
+    if (!inp) return;
+    const revealing = inp.type === 'password';
+    inp.type = revealing ? 'text' : 'password';
+    btn.textContent = revealing ? '🙈' : '👁️';
+    btn.setAttribute('aria-pressed', String(revealing));
+  });
+});
 
 el.btnAccount?.addEventListener('click', () => {
   sound.playSoftClick();
@@ -3554,6 +3596,22 @@ el.authForm?.addEventListener('submit', async (e) => {
         : await AuthStore.login({ email, password, adminCode });
 
     if (!res.ok) {
+      if (
+        activeAuthTab === 'register' &&
+        (res.code === 'EMAIL_EXISTS' || res.code === 'DEVICE_EXISTS')
+      ) {
+        AuthStore.markHasAccount();
+        setAuthTab('login');
+        if (el.authError) {
+          el.authError.textContent =
+            res.code === 'EMAIL_EXISTS'
+              ? '✨ Ese correo ya tiene cuenta. Cambiamos a "Ya tengo cuenta": toca el botón para entrar a tu perfil.'
+              : '🔑 Este dispositivo ya tiene una cuenta registrada. Cambiamos a "Ya tengo cuenta" para que inicies sesión.';
+          el.authError.hidden = false;
+        }
+        sound.playSoftClick();
+        return;
+      }
       if (el.authError) {
         el.authError.textContent = res.error;
         el.authError.hidden = false;

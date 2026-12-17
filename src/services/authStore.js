@@ -1,16 +1,27 @@
 const SESSION_KEY = 'el_arbolito_session_prod_v1';
 const WALLET_KEY = 'el_arbolito_hearts_prod_v1';
 const ACTIVITY_KEY = 'el_arbolito_last_activity_prod_v1';
+const HAS_ACCOUNT_KEY = 'el_arbolito_has_account_v1';
 
 export const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
 export const INACTIVITY_WARNING_MS = 9 * 60 * 1000; // warn 1 minute before auto-logout
+
+function hashPasswordFnv(email, password) {
+  const payload = `arbolito-2026::${String(email || '').trim().toLowerCase()}::${String(password || '')}`;
+  let h = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    h ^= payload.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fnv-${(h >>> 0).toString(16)}`;
+}
 
 /**
  * SHA-256 password hash via Web Crypto (deterministic fallback when subtle is unavailable)
  * so raw passwords never leave the client in plain text.
  */
 export async function hashPassword(email, password) {
-  const payload = `arbolito-2026::${email.trim().toLowerCase()}::${password}`;
+  const payload = `arbolito-2026::${String(email || '').trim().toLowerCase()}::${String(password || '')}`;
   try {
     if (crypto?.subtle) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
@@ -21,12 +32,18 @@ export async function hashPassword(email, password) {
   } catch {
     // Fallback below
   }
-  let h = 2166136261;
-  for (let i = 0; i < payload.length; i++) {
-    h ^= payload.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+  return hashPasswordFnv(email, password);
+}
+
+async function buildPasswordHashCandidates(email, password) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const rawPass = String(password || '');
+  const trimmedPass = rawPass.trim();
+  const list = [await hashPassword(cleanEmail, rawPass), hashPasswordFnv(cleanEmail, rawPass)];
+  if (trimmedPass && trimmedPass !== rawPass) {
+    list.push(await hashPassword(cleanEmail, trimmedPass), hashPasswordFnv(cleanEmail, trimmedPass));
   }
-  return `fnv-${(h >>> 0).toString(16)}`;
+  return [...new Set(list.filter(Boolean))];
 }
 
 const DEVICE_ID_KEY = 'el_arbolito_device_id_v1';
@@ -86,6 +103,23 @@ export function getDeviceIdentity() {
 }
 
 export const AuthStore = {
+  hasPreviousAccount() {
+    try {
+      return localStorage.getItem(HAS_ACCOUNT_KEY) === '1' || readCookie(HAS_ACCOUNT_KEY) === '1';
+    } catch {
+      return readCookie(HAS_ACCOUNT_KEY) === '1';
+    }
+  },
+
+  markHasAccount() {
+    try {
+      localStorage.setItem(HAS_ACCOUNT_KEY, '1');
+      writeCookie(HAS_ACCOUNT_KEY, '1');
+    } catch {
+      writeCookie(HAS_ACCOUNT_KEY, '1');
+    }
+  },
+
   getLastActivity() {
     try {
       const raw = localStorage.getItem(ACTIVITY_KEY);
@@ -128,6 +162,7 @@ export const AuthStore = {
   saveSession(user) {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      this.markHasAccount();
       this.touchActivity();
     } catch {
       // ignore
@@ -169,7 +204,11 @@ export const AuthStore = {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        return { ok: false, error: data?.error || 'No se pudo completar el registro.' };
+        return {
+          ok: false,
+          code: data?.code || '',
+          error: data?.error || 'No se pudo completar el registro.',
+        };
       }
       this.saveSession(data.user);
       return { ok: true, pendingApproval: Boolean(data.pendingApproval), user: data.user, snapshot: data.snapshot };
@@ -185,19 +224,28 @@ export const AuthStore = {
       return { ok: false, error: 'Ingresa tu correo y clave.' };
     }
 
-    const passHash = await hashPassword(cleanEmail, cleanPass);
-
-    try {
+    const attemptLogin = async (targetEmail, isRetry = false) => {
+      const passHashes = await buildPasswordHashCandidates(targetEmail, cleanPass);
       const res = await fetch('./api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: cleanEmail,
-          passHash,
+          email: targetEmail,
+          passHash: passHashes[0],
+          passHashes,
           adminCode: String(adminCode || '').trim(),
+          _retriedCanonical: isRetry,
         }),
       });
       const data = await res.json();
+      return { res, data };
+    };
+
+    try {
+      let { res, data } = await attemptLogin(cleanEmail, false);
+      if (data?.code === 'CANONICAL_EMAIL_RETRY' && data.retryEmail) {
+        ({ res, data } = await attemptLogin(String(data.retryEmail).trim().toLowerCase(), true));
+      }
       if (!res.ok || !data.ok) {
         return { ok: false, error: data?.error || 'Correo o clave incorrectos.' };
       }
@@ -241,14 +289,28 @@ export const AuthStore = {
     if (cleanPass.length < 4) {
       return { ok: false, error: 'La nueva clave debe tener al menos 4 caracteres.' };
     }
-    const newPassHash = await hashPassword(cleanEmail, cleanPass);
-    try {
+
+    const attemptConfirm = async (targetEmail, isRetry = false) => {
+      const newPassHash = await hashPassword(targetEmail, cleanPass);
       const res = await fetch('./api/password/confirm-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, code: cleanCode, newPassHash }),
+        body: JSON.stringify({
+          email: targetEmail,
+          code: cleanCode,
+          newPassHash,
+          _retriedCanonical: isRetry,
+        }),
       });
       return await res.json();
+    };
+
+    try {
+      let data = await attemptConfirm(cleanEmail, false);
+      if (data?.code === 'CANONICAL_EMAIL_RETRY' && data.retryEmail) {
+        data = await attemptConfirm(String(data.retryEmail).trim().toLowerCase(), true);
+      }
+      return data;
     } catch {
       return { ok: false, error: 'Error de conexión al restablecer clave.' };
     }
@@ -259,13 +321,18 @@ export const AuthStore = {
     if (String(newPassword || '').length < 4) {
       return { ok: false, error: 'La nueva clave debe tener al menos 4 caracteres.' };
     }
-    const currentPassHash = await hashPassword(cleanEmail, String(currentPassword || ''));
+    const currentPassHashes = await buildPasswordHashCandidates(cleanEmail, String(currentPassword || ''));
     const newPassHash = await hashPassword(cleanEmail, String(newPassword || ''));
     try {
       const res = await fetch('./api/password/change', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, currentPassHash, newPassHash }),
+        body: JSON.stringify({
+          userId,
+          currentPassHash: currentPassHashes[0],
+          currentPassHashes,
+          newPassHash,
+        }),
       });
       return await res.json();
     } catch {

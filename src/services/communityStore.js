@@ -68,7 +68,8 @@ export const CommunityStore = {
         pendingResetCount: Number(snap.pendingResetCount) || 0,
         passwordResetRequests: Array.isArray(snap.passwordResetRequests) ? snap.passwordResetRequests : [],
         battleLog: Array.isArray(snap.battleLog) ? snap.battleLog : [],
-        gardenCooldownMs: Number(snap.gardenCooldownMs) || 6 * 60 * 60 * 1000,
+        gardenCooldownMs: Number(snap.gardenCooldownMs) || 1 * 60 * 60 * 1000,
+        latestBonusNotice: snap.latestBonusNotice || null,
       };
       this.save(normalized);
       return normalized;

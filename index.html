@@ -788,7 +788,10 @@
 
           <div class="field">
             <label for="auth-password" class="field__label">Clave</label>
-            <input type="password" id="auth-password" minlength="4" maxlength="64" required autocomplete="current-password" placeholder="Mínimo 4 caracteres" />
+            <div class="password-input-wrap">
+              <input type="password" id="auth-password" minlength="4" maxlength="64" required autocomplete="current-password" placeholder="Mínimo 4 caracteres" />
+              <button type="button" class="password-toggle-btn" data-toggle-password="auth-password" aria-label="Mostrar u ocultar clave" title="Mostrar u ocultar clave">👁️</button>
+            </div>
           </div>
 
           <div id="auth-forgot-wrap" style="text-align:right;margin-top:-6px" hidden>
@@ -808,6 +811,10 @@
 
           <button type="submit" id="btn-auth-submit" class="btn btn--primary btn--full">
             Crear mi árbol y recibir 50 ❤️ ✨
+          </button>
+
+          <button type="button" id="btn-auth-go-my-tree" class="btn btn--ghost btn--full" hidden>
+            🎄 Ir a Mi Árbol de Navidad
           </button>
 
           <button type="button" id="btn-open-change-pass" class="btn btn--ghost btn--full" hidden>
@@ -841,7 +848,10 @@
             </div>
             <div class="field">
               <label for="reset-new-password" class="field__label">Nueva clave</label>
-              <input type="password" id="reset-new-password" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+              <div class="password-input-wrap">
+                <input type="password" id="reset-new-password" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+                <button type="button" class="password-toggle-btn" data-toggle-password="reset-new-password" aria-label="Mostrar u ocultar nueva clave" title="Mostrar u ocultar nueva clave">👁️</button>
+              </div>
             </div>
             <button type="button" id="btn-reset-confirm" class="btn btn--primary btn--full">
               ✅ Guardar nueva clave
@@ -861,11 +871,17 @@
           </p>
           <div class="field">
             <label for="change-current-pass" class="field__label">Clave actual (o temporal)</label>
-            <input type="password" id="change-current-pass" minlength="4" maxlength="64" placeholder="Tu clave actual" />
+            <div class="password-input-wrap">
+              <input type="password" id="change-current-pass" minlength="4" maxlength="64" placeholder="Tu clave actual" />
+              <button type="button" class="password-toggle-btn" data-toggle-password="change-current-pass" aria-label="Mostrar u ocultar clave actual" title="Mostrar u ocultar clave actual">👁️</button>
+            </div>
           </div>
           <div class="field">
             <label for="change-new-pass" class="field__label">Nueva clave personal</label>
-            <input type="password" id="change-new-pass" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+            <div class="password-input-wrap">
+              <input type="password" id="change-new-pass" minlength="4" maxlength="64" placeholder="Mínimo 4 caracteres" />
+              <button type="button" class="password-toggle-btn" data-toggle-password="change-new-pass" aria-label="Mostrar u ocultar nueva clave" title="Mostrar u ocultar nueva clave">👁️</button>
+            </div>
           </div>
           <p id="change-pass-error" class="auth-error" hidden></p>
           <button type="button" id="btn-change-pass-submit" class="btn btn--primary btn--full">
