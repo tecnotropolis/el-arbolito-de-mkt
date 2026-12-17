@@ -2730,7 +2730,7 @@ function renderShopUI() {
       const empty = document.createElement('p');
       empty.className = 'drawer__sub';
       empty.textContent = currentUser
-        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones, Krampus (200 ❤️) o Súper Krampus (500 ❤️).'
+        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones, Krampus (500 ❤️) o Súper Krampus (1000 ❤️).'
         : 'Regístrate para recibir 50 ❤️ de bienvenida.';
       el.shopHistoryList.appendChild(empty);
     } else {

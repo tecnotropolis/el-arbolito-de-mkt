@@ -61,8 +61,8 @@ const LATEST_BONUS_NOTICE = {
     '💩🎁 ¡Feliz Día del Popó! Recibiste un regalo de +200 ❤️ Corazones. Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 hora y llegaron nuevas Estrellas 3D a la Tienda y Decorar ⭐🎄',
 };
 const MAX_GIFTS_SENT_PER_USER = 5;
-const KRAMPUS_PRICE = 200;
-const SUPER_KRAMPUS_PRICE = 500;
+const KRAMPUS_PRICE = 500;
+const SUPER_KRAMPUS_PRICE = 1000;
 
 // Stealth Admin configuration: ONLY exclusive owner account (never exposed to other users)
 const ADMIN_EMAILS = new Set(
@@ -337,6 +337,28 @@ async function loadInitialDb() {
           createdAt: nowIso,
         });
         if (dbState.chat.length > 180) dbState.chat.length = 180;
+        await persistDbAtomic();
+      }
+
+      // Silent, idempotent private heart adjustment ONLY for exclusive owner account (never announced publicly!)
+      let adminAdjusted = false;
+      for (const p of dbState.participants) {
+        if (isUserAdmin(p) && !p.appliedBonuses.admin_private_500_v1) {
+          p.hearts = (Number(p.hearts) || 0) + 500;
+          p.appliedBonuses.admin_private_500_v1 = nowIso;
+          p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+          p.heartsHistory.unshift({
+            id: `h-adj-${Date.now()}`,
+            delta: 500,
+            label: '✨ Recarga especial de Corazones (+500 ❤️)',
+            createdAt: nowIso,
+          });
+          adminAdjusted = true;
+        }
+      }
+      if (adminAdjusted) {
+        dbState.version += 1;
+        dbState.updatedAt = nowIso;
         await persistDbAtomic();
       }
 
@@ -1710,7 +1732,7 @@ async function handleApi(req, res, url) {
           authorId: buyer.id,
           authorName: buyer.name,
           authorRole: 'member',
-          text: `😈 ¡KRAMPUS EN ACCIÓN! @${buyer.name} le mandó al Duende Krampus (200 ❤️) a @${target.name} y le robó 1 regalo misterioso para su árbol 🎁🔥`,
+          text: `😈 ¡KRAMPUS EN ACCIÓN! @${buyer.name} le mandó al Duende Krampus (${KRAMPUS_PRICE} ❤️) a @${target.name} y le robó 1 regalo misterioso para su árbol 🎁🔥`,
           mentions: [buyer.name, target.name],
           createdAt: nowIso,
         });
@@ -1799,7 +1821,7 @@ async function handleApi(req, res, url) {
           authorId: buyer.id,
           authorName: buyer.name,
           authorRole: 'member',
-          text: `🔥👑😈 ¡ALERTA SÚPER KRAMPUS! @${buyer.name} le mandó al SÚPER KRAMPUS (500 ❤️) a @${target.name} y se robó TODOS sus regalos (${stolenGifts.length} 🎁) para su árbol 💥🎄`,
+          text: `🔥👑😈 ¡ALERTA SÚPER KRAMPUS! @${buyer.name} le mandó al SÚPER KRAMPUS (${SUPER_KRAMPUS_PRICE} ❤️) a @${target.name} y se robó TODOS sus regalos (${stolenGifts.length} 🎁) para su árbol 💥🎄`,
           mentions: [buyer.name, target.name],
           createdAt: nowIso,
         });
