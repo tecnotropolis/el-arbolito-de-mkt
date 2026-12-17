@@ -54,6 +54,13 @@ export class TreeScene {
     this.elvesGroup = new THREE.Group();
     this.battleGroup = new THREE.Group();
     this.battleFxGroup = new THREE.Group();
+    this.treeFireGroup = new THREE.Group();
+    this.treeFireGroup.visible = false;
+    this.isTreeDestroyed = false;
+    this.fireFlames = [];
+    this.fireSmoke = [];
+    this.fireEmbers = [];
+    this.cryBubbleTex = null;
     this.battleGarrisonKey = '';
     this.battleUnits3D = { aa: [], groundDef: [], siege: [], poop: [], planes: [], dragons: [] };
     this.activeDefenseBattle3D = null;
@@ -83,6 +90,7 @@ export class TreeScene {
 
     this.initRenderer();
     this.initSceneAndLights();
+    this.initTreeFireFX();
     this.initLivingElves();
     this.initAtmosphereParticles();
     this.initControls();
@@ -157,12 +165,18 @@ export class TreeScene {
     this.warmCoreLight.position.set(0, 1.75, 0.5);
     this.scene.add(this.warmCoreLight);
 
+    // Dramatic flickering orange firelight when a kingdom's tree is destroyed (0% HP!)
+    this.fireLight = new THREE.PointLight(0xff5e18, 0, 10, 1.4);
+    this.fireLight.position.set(0, 2.2, 0.65);
+    this.scene.add(this.fireLight);
+
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.giftsGroup);
     this.stageGroup.add(this.elvesGroup);
     this.stageGroup.add(this.battleGroup);
     this.stageGroup.add(this.battleFxGroup);
+    this.stageGroup.add(this.treeFireGroup);
 
     // Live floating 3D gift preview (shown only while customizing a new gift in "Dejar un regalo")
     this.previewGroup.visible = false;
@@ -1399,6 +1413,8 @@ export class TreeScene {
 
     // Animate all living movie-style articulated 3D elves + Boutique companions!
     this.updateLivingElves(dt, elapsed);
+    // Animate 3D Burning Tree Flames, Rising Smoke & Embers when kingdom HP === 0!
+    this.updateTreeFireFX(dt, elapsed);
     // Animate 3D Battle Garrison (AA turrets, ground cannons, siege knights, poop elves, planes, dragons) & live self-defense interception!
     this.updateBattle3D(dt, elapsed);
 
@@ -1408,12 +1424,251 @@ export class TreeScene {
     this.lastRenderMs = this.lastRenderAt - renderStart;
   }
 
+  initTreeFireFX() {
+    // 1. Painterly tapered fire-tongue CanvasTexture
+    const fc = document.createElement('canvas');
+    fc.width = 128;
+    fc.height = 160;
+    const fg = fc.getContext('2d');
+    const flameGrad = fg.createRadialGradient(64, 118, 6, 64, 96, 66);
+    flameGrad.addColorStop(0, 'rgba(255, 255, 224, 1)');
+    flameGrad.addColorStop(0.28, 'rgba(255, 214, 72, 0.96)');
+    flameGrad.addColorStop(0.58, 'rgba(255, 102, 22, 0.85)');
+    flameGrad.addColorStop(0.84, 'rgba(208, 28, 12, 0.42)');
+    flameGrad.addColorStop(1, 'rgba(120, 0, 0, 0)');
+    fg.fillStyle = flameGrad;
+    fg.beginPath();
+    fg.moveTo(64, 6);
+    fg.bezierCurveTo(106, 56, 120, 118, 92, 148);
+    fg.quadraticCurveTo(64, 162, 36, 148);
+    fg.bezierCurveTo(8, 118, 22, 56, 64, 6);
+    fg.closePath();
+    fg.fill();
+    const flameTex = new THREE.CanvasTexture(fc);
+
+    // 2. Soft dark billowing smoke puff CanvasTexture
+    const sc = document.createElement('canvas');
+    sc.width = 128;
+    sc.height = 128;
+    const sg = sc.getContext('2d');
+    const smokeGrad = sg.createRadialGradient(64, 64, 10, 64, 64, 58);
+    smokeGrad.addColorStop(0, 'rgba(42, 38, 44, 0.66)');
+    smokeGrad.addColorStop(0.55, 'rgba(56, 50, 58, 0.34)');
+    smokeGrad.addColorStop(1, 'rgba(30, 28, 34, 0)');
+    sg.fillStyle = smokeGrad;
+    sg.fillRect(0, 0, 128, 128);
+    const smokeTex = new THREE.CanvasTexture(sc);
+
+    // 3. Cute glossy floating 😭 crying bubble CanvasTexture for sobbing elves
+    const cc = document.createElement('canvas');
+    cc.width = 128;
+    cc.height = 128;
+    const cg = cc.getContext('2d');
+    cg.fillStyle = 'rgba(240, 248, 255, 0.94)';
+    cg.beginPath();
+    cg.arc(64, 56, 42, 0, Math.PI * 2);
+    cg.fill();
+    cg.beginPath();
+    cg.moveTo(52, 92);
+    cg.lineTo(64, 114);
+    cg.lineTo(76, 92);
+    cg.closePath();
+    cg.fill();
+    cg.strokeStyle = '#58c4ff';
+    cg.lineWidth = 4;
+    cg.stroke();
+    cg.font = '56px sans-serif';
+    cg.textAlign = 'center';
+    cg.textBaseline = 'middle';
+    cg.fillText('😭', 64, 58);
+    this.cryBubbleTex = new THREE.CanvasTexture(cc);
+
+    // Build 26 blazing 3D flame tongues wrapping the burning tree silhouette
+    const tiers = [
+      { y: 0.95, r: 1.08, count: 9, sx: 0.88, sy: 1.25 },
+      { y: 1.85, r: 0.82, count: 8, sx: 0.78, sy: 1.15 },
+      { y: 2.75, r: 0.52, count: 6, sx: 0.66, sy: 1.02 },
+      { y: 3.55, r: 0.24, count: 3, sx: 0.58, sy: 0.92 },
+    ];
+    tiers.forEach((tier, tIdx) => {
+      for (let k = 0; k < tier.count; k++) {
+        const ang = (k / tier.count) * Math.PI * 2 + tIdx * 0.45;
+        const mat = new THREE.SpriteMaterial({
+          map: flameTex,
+          color: k % 2 === 0 ? 0xffd27a : 0xff8c42,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const sp = new THREE.Sprite(mat);
+        const bx = Math.cos(ang) * tier.r;
+        const bz = Math.sin(ang) * tier.r;
+        sp.position.set(bx, tier.y, bz);
+        sp.scale.set(tier.sx, tier.sy, 1);
+        this.treeFireGroup.add(sp);
+        this.fireFlames.push({
+          sprite: sp,
+          baseX: bx,
+          baseY: tier.y,
+          baseZ: bz,
+          baseSX: tier.sx,
+          baseSY: tier.sy,
+          phase: Math.random() * Math.PI * 2,
+          speed: 7.5 + Math.random() * 5.5,
+        });
+      }
+    });
+
+    // Build 12 rising billowing smoke puffs
+    for (let i = 0; i < 12; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: smokeTex,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      this.treeFireGroup.add(sp);
+      this.fireSmoke.push({
+        sprite: sp,
+        age: (i / 12) * 3.6,
+        life: 3.6,
+        ang: (i / 12) * Math.PI * 2,
+        rad: 0.25 + (i % 4) * 0.2,
+      });
+    }
+
+    // Build 22 glowing rising fire embers
+    const emberGeo = new THREE.SphereGeometry(0.032, 6, 6);
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xffd466 });
+    for (let i = 0; i < 22; i++) {
+      const m = new THREE.Mesh(emberGeo, emberMat);
+      this.treeFireGroup.add(m);
+      this.fireEmbers.push({
+        mesh: m,
+        age: (i / 22) * 2.4,
+        life: 2.0 + (i % 4) * 0.35,
+        ang: (i * 1.9) % (Math.PI * 2),
+        rad: 0.35 + (i % 5) * 0.24,
+      });
+    }
+  }
+
+  setTreeDestroyed(destroyed) {
+    const next = Boolean(destroyed);
+    if (this.isTreeDestroyed === next) return;
+    this.isTreeDestroyed = next;
+    this.treeFireGroup.visible = next;
+    if (!next && this.fireLight) {
+      this.fireLight.intensity = 0;
+    }
+    // Hide crying teardrops & bubbles cleanly when fire is extinguished
+    for (const e of this.livingElves) {
+      if (e.tearRig) e.tearRig.visible = next;
+      if (e.cryBubble) e.cryBubble.visible = next;
+      if (!next && e.state === 'cry') {
+        e.state = 'celebrate';
+        e.stateTimer = 2.0;
+      }
+    }
+  }
+
+  updateTreeFireFX(dt, elapsed) {
+    if (!this.isTreeDestroyed || !this.treeFireGroup.visible) {
+      if (this.fireLight) this.fireLight.intensity = 0;
+      return;
+    }
+
+    // Flickering dramatic orange firelight across snow & crying elves
+    if (this.fireLight) {
+      this.fireLight.intensity = 4.2 + Math.sin(elapsed * 16.5) * 1.1 + Math.cos(elapsed * 27.3) * 0.65;
+    }
+
+    // Animate dancing blazing flames
+    for (let i = 0; i < this.fireFlames.length; i++) {
+      const f = this.fireFlames[i];
+      const flick = Math.sin(elapsed * f.speed + f.phase);
+      const flick2 = Math.cos(elapsed * (f.speed * 1.37) + f.phase);
+      f.sprite.position.set(
+        f.baseX + flick2 * 0.055,
+        f.baseY + Math.max(0, flick) * 0.14,
+        f.baseZ + flick * 0.055
+      );
+      f.sprite.scale.set(
+        f.baseSX * (0.86 + flick2 * 0.18),
+        f.baseSY * (0.82 + flick * 0.32),
+        1
+      );
+      f.sprite.material.opacity = 0.72 + Math.abs(flick) * 0.26;
+    }
+
+    // Animate rising billowing smoke
+    for (let i = 0; i < this.fireSmoke.length; i++) {
+      const sm = this.fireSmoke[i];
+      sm.age = (sm.age + dt) % sm.life;
+      const p = sm.age / sm.life;
+      const swirl = sm.ang + p * 1.2;
+      const r = sm.rad + p * 0.65;
+      sm.sprite.position.set(Math.cos(swirl) * r, 1.8 + p * 3.8, Math.sin(swirl) * r);
+      const sc = 0.75 + p * 2.1;
+      sm.sprite.scale.set(sc, sc, 1);
+      sm.sprite.material.opacity = Math.sin(p * Math.PI) * 0.56;
+    }
+
+    // Animate rising fire embers
+    for (let i = 0; i < this.fireEmbers.length; i++) {
+      const em = this.fireEmbers[i];
+      em.age = (em.age + dt) % em.life;
+      const p = em.age / em.life;
+      const a = em.ang + p * 2.4;
+      const r = em.rad * (1 - p * 0.25) + Math.sin(elapsed * 5 + i) * 0.12;
+      em.mesh.position.set(Math.cos(a) * r, 0.8 + p * 4.2, Math.sin(a) * r);
+      em.mesh.scale.setScalar(Math.max(0.15, (1 - p) * 1.15));
+    }
+  }
+
+  ensureElfCryVisuals(e) {
+    if (!e.tearRig && e.head) {
+      const tearRig = new THREE.Group();
+      const tearMat = new THREE.MeshBasicMaterial({ color: 0x62dcff, transparent: true, opacity: 0.92 });
+      const tearGeo = new THREE.SphereGeometry(0.017, 6, 6);
+      const drops = [];
+      for (let side of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          const drop = new THREE.Mesh(tearGeo, tearMat);
+          drop.scale.set(0.85, 1.35, 0.85);
+          tearRig.add(drop);
+          drops.push({ mesh: drop, side, phase: k / 3 });
+        }
+      }
+      tearRig.userData.drops = drops;
+      e.head.add(tearRig);
+      e.tearRig = tearRig;
+    }
+    if (!e.cryBubble && this.cryBubbleTex) {
+      const bubble = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.cryBubbleTex,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        })
+      );
+      bubble.position.set(0, 0.96, 0);
+      bubble.scale.set(0.42, 0.42, 1);
+      e.root.add(bubble);
+      e.cryBubble = bubble;
+    }
+  }
+
   /**
    * Movie-style articulated character animation & autonomous AI for all 3 resident 3D elves:
    * - Smooth bipedal stride (alternating legs, counter-swinging arms, hip bob, swaying hat pom-pom)
    * - Curious gift box inspection (walks up to a box, leans in, tilts head, taps bow with sparkles)
    * - Two-elf conversations (when near another elf, both turn to face each other, gesture & nod!)
    * - Warm waves & celebratory jumps when clicked, summoned, or after delivering a new 3D gift box!
+   * - Heartbroken crying & sobbing animation with 3D blue teardrops when the tree is burning (0% HP)!
    */
   updateLivingElves(dt, elapsed) {
     if (!this.livingElves.length) return;
@@ -1444,7 +1699,55 @@ export class TreeScene {
       let hopY = 0;
       let desiredFacing = e.facingY;
 
-      if (e.state === 'deliver_carry' && e.delivery) {
+      const isCryingNow =
+        this.isTreeDestroyed &&
+        e.state !== 'deliver_carry' &&
+        e.state !== 'deliver_place' &&
+        e.state !== 'krampus_steal';
+
+      if (isCryingNow) {
+        // Heartbroken sobbing pose: seated slumped on snow, rubbing eyes with BOTH hands, streaming 3D blue teardrops!
+        this.ensureElfCryVisuals(e);
+        if (e.tearRig) {
+          e.tearRig.visible = true;
+          const drops = e.tearRig.userData.drops || [];
+          for (let d = 0; d < drops.length; d++) {
+            const dr = drops[d];
+            const p = (elapsed * 1.45 + dr.phase + i * 0.27) % 1;
+            dr.mesh.position.set(
+              dr.side * (0.048 + p * 0.11),
+              0.02 + Math.sin(p * Math.PI) * 0.05 - p * 0.22,
+              0.085 + p * 0.14
+            );
+            dr.mesh.scale.setScalar(0.55 + Math.sin(p * Math.PI) * 0.75);
+          }
+        }
+        if (e.cryBubble) {
+          e.cryBubble.visible = true;
+          e.cryBubble.position.y = 0.94 + Math.sin(elapsed * 5.2 + i) * 0.05;
+        }
+        e.state = 'cry';
+        desiredFacing = Math.atan2(
+          this.camera.position.x - e.root.position.x,
+          this.camera.position.z - e.root.position.z
+        );
+        const sob = Math.sin(elapsed * 8.5 + i * 1.7);
+        hopY = -0.14 + Math.abs(sob) * 0.018;
+        lLegX = -1.28;
+        rLegX = -1.28;
+        // Both hands raised to eyes wiping tears back and forth!
+        lArmX = -1.92 + sob * 0.26;
+        rArmX = -1.92 - sob * 0.26;
+        lArmZ = -0.44;
+        rArmZ = 0.44;
+        torsoPitch = 0.22 + Math.abs(sob) * 0.09;
+        torsoRoll = Math.sin(elapsed * 4.2 + i) * 0.08;
+        headPitch = 0.26 + Math.abs(sob) * 0.1;
+        headYaw = Math.sin(elapsed * 3.8 + i * 2) * 0.24;
+        headRoll = Math.cos(elapsed * 4.2 + i) * 0.14;
+      } else if (e.state === 'deliver_carry' && e.delivery) {
+        if (e.tearRig) e.tearRig.visible = false;
+        if (e.cryBubble) e.cryBubble.visible = false;
         // Sprinting joyfully while holding the new 3D Chanel gift box with BOTH arms!
         const d = e.delivery;
         d.age += dt;

@@ -1490,15 +1490,58 @@ function showDefenseAlertBanner(battleRecord, { isDrill = false } = {}) {
 function renderTreeGarrisonPanel() {
   const panel = document.getElementById('tree-garrison-panel');
   const banner = document.getElementById('defense-alert-banner');
-  // Keep the main 3D Christmas tree clean & serene: battle troops and self-defense live ONLY in Battle Mode!
+  const visitor = getActiveParticipant();
+  const targetParticipant = visitor || getOwnParticipantRecord();
+
+  // Keep battle troops & self-defense turrets exclusively inside Battle Mode!
   treeScene.updateBattleGarrison(null);
   if (panel) {
     panel.hidden = true;
     panel.innerHTML = '';
   }
-  if (banner) {
+
+  // If the viewed kingdom was destroyed (0% HP), set the 3D tree ABLAZE and make all 3D elves cry!
+  const hp = typeof targetParticipant?.battle?.territoryHp === 'number' ? targetParticipant.battle.territoryHp : 100;
+  const isDestroyed = Boolean(targetParticipant && hp <= 0);
+  treeScene.setTreeDestroyed(isDestroyed);
+
+  if (!banner) return;
+  if (!isDestroyed) {
     banner.hidden = true;
+    banner.innerHTML = '';
+    return;
   }
+
+  const isOwn = !visitor && Boolean(currentUser?.id && targetParticipant?.id === currentUser.id);
+  const attacker = targetParticipant.battle?.conqueredBy?.name;
+  banner.className = 'defense-alert-banner is-critical';
+  banner.innerHTML = `
+    <span class="defense-alert-banner__shield" aria-hidden="true">🔥</span>
+    <div class="defense-alert-banner__copy">
+      <strong>🔥😭 ${isOwn ? '¡TU ÁRBOL ESTÁ EN LLAMAS!' : `¡EL ÁRBOL DE ${targetParticipant.name.toUpperCase()} ESTÁ EN LLAMAS!`}</strong>
+      <span>${attacker ? `Destruido en batalla por ${attacker} (0% HP) · ` : 'Territorio destruido (0% HP) · '}Los duendes están llorando por los adornos (sus regalos siguen intactos 🎁).</span>
+    </div>
+    ${isOwn ? `<button type="button" class="garrison-btn garrison-btn--repair" id="btn-extinguish-tree" style="flex:0 0 auto;white-space:nowrap">🧯 Apagar (10 ❤️)</button>` : ''}
+  `;
+  banner.hidden = false;
+
+  banner.querySelector('#btn-extinguish-tree')?.addEventListener('click', async () => {
+    if (!currentUser?.id) return;
+    sound.playSoftClick();
+    try {
+      const res = await CommunityStore.repairTerritory(currentUser.id);
+      if (!res?.ok) {
+        showToast(res?.error || 'Necesitas 10 ❤️ para apagar el fuego y reconstruir tu muralla.', 4000);
+        return;
+      }
+      if (res.snapshot) applyLiveSnapshot(res.snapshot);
+      sound.playSparkle();
+      treeScene.triggerMagicWave();
+      showToast('🧯✨ ¡Fuego apagado y muralla reconstruida al 100%! Tus duendes volvieron a sonreír 🎄', 4800);
+    } catch {
+      showToast('Error de red al apagar el fuego.', 3800);
+    }
+  });
 }
 
 // Keep live countdown fresh every 30s
