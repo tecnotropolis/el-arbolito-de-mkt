@@ -60,9 +60,28 @@ const LATEST_BONUS_NOTICE = {
   message:
     '💩🎁 ¡Feliz Día del Popó! Recibiste un regalo de +200 ❤️ Corazones. Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 hora y llegaron nuevas Estrellas 3D a la Tienda y Decorar ⭐🎄',
 };
-const MAX_GIFTS_SENT_PER_USER = 5;
+const MAX_GIFTS_PER_HOUR = 5;
+const GIFT_QUOTA_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
 const KRAMPUS_PRICE = 500;
 const SUPER_KRAMPUS_PRICE = 1000;
+
+function getHourlyGiftQuota(participant, now = Date.now()) {
+  const cutoff = now - GIFT_QUOTA_WINDOW_MS;
+  const recent = (Array.isArray(participant?.giftSentTimestamps) ? participant.giftSentTimestamps : [])
+    .map((ts) => Number(ts))
+    .filter((ts) => Number.isFinite(ts) && ts > cutoff)
+    .sort((a, b) => a - b);
+  const sentInWindow = recent.length;
+  const remaining = Math.max(0, MAX_GIFTS_PER_HOUR - sentInWindow);
+  const nextSlotAt = remaining === 0 && recent.length > 0 ? recent[0] + GIFT_QUOTA_WINDOW_MS : null;
+  return {
+    maxPerHour: MAX_GIFTS_PER_HOUR,
+    sentInWindow,
+    remaining,
+    nextSlotAt,
+    recentTimestamps: recent,
+  };
+}
 
 // Stealth Admin configuration: ONLY exclusive owner account (never exposed to other users)
 const ADMIN_EMAILS = new Set(
@@ -282,6 +301,7 @@ async function loadInitialDb() {
             ...p,
             role: isEmailAdmin(p.email) ? 'admin' : 'member',
             giftsSentCount: Number(p.giftsSentCount) || 0,
+            giftSentTimestamps: Array.isArray(p.giftSentTimestamps) ? p.giftSentTimestamps : [],
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             appliedBonuses: { ...(p.appliedBonuses || {}) },
             ownedToppers: Array.from(ownedSet),
@@ -764,10 +784,12 @@ function buildSanitizedSnapshot(viewerId) {
     ? dbState.participants
     : dbState.participants.filter((p) => !p.banned && isParticipantApproved(p));
 
+  const nowMs = Date.now();
   const participants = visibleList.map((p) => {
     const isOwnTree = Boolean(isApprovedViewer && p.id === viewer.id);
     const pIsAdmin = isUserAdmin(p);
     const sentCount = Number(p.giftsSentCount) || 0;
+    const giftQuota = getHourlyGiftQuota(p, nowMs);
     const approvalStatus = pIsAdmin ? 'approved' : p.approvalStatus || 'approved';
     return {
       id: p.id,
@@ -811,7 +833,10 @@ function buildSanitizedSnapshot(viewerId) {
             usedKrampus: Boolean(p.usedKrampus),
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             giftsSentCount: sentCount,
-            giftsRemaining: Math.max(0, MAX_GIFTS_SENT_PER_USER - sentCount),
+            giftsSentInHour: giftQuota.sentInWindow,
+            giftsRemaining: giftQuota.remaining,
+            nextGiftSlotAt: giftQuota.nextSlotAt,
+            giftSentTimestamps: giftQuota.recentTimestamps,
             mustChangePassword: Boolean(p.mustChangePassword),
           }
         : {}),
@@ -826,7 +851,6 @@ function buildSanitizedSnapshot(viewerId) {
       }))
     : [];
 
-  const nowMs = Date.now();
   const passwordResetRequests = isAdmin
     ? dbState.participants
         .filter((p) => !p.banned && p.resetCode && Number(p.resetCodeExpiresAt) > nowMs)
@@ -852,7 +876,9 @@ function buildSanitizedSnapshot(viewerId) {
     serverNow: new Date().toISOString(),
     revealAt: PUBLIC_REVEAL_ISO,
     isPublicRevealOpen: isApprovedViewer && isPublicRevealOpen,
-    maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
+    maxGiftsPerHour: MAX_GIFTS_PER_HOUR,
+    maxGiftsPerUser: MAX_GIFTS_PER_HOUR,
+    giftQuotaWindowMs: GIFT_QUOTA_WINDOW_MS,
     gardenCooldownMs: GARDEN_COOLDOWN_MS,
     latestBonusNotice: isApprovedViewer ? LATEST_BONUS_NOTICE : null,
     onlineClients: Math.max(1, sseClients.size),
@@ -1105,6 +1131,7 @@ async function handleApi(req, res, url) {
         usedKrampus: false,
         usedSuperKrampus: false,
         giftsSentCount: 0,
+        giftSentTimestamps: [],
         createdAt: nowIso,
       };
 
@@ -1563,7 +1590,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 11. Leave a gift on a participant's tree (max 5 gifts per sender across small +10 ❤️ & large +20 ❤️)
+  // 11. Leave a gift on a participant's tree (max 5 gift boxes per rolling hour across small +10 ❤️ & large +20 ❤️)
   if (pathname === '/api/gift' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -1572,7 +1599,7 @@ async function handleApi(req, res, url) {
       if (!senderUser) {
         return sendJson(res, 401, {
           ok: false,
-          error: 'Regístrate o ingresa primero para enviar tus 5 regalos navideños.',
+          error: 'Regístrate o ingresa primero para enviar hasta 5 cajas de regalo por hora.',
         });
       }
       if (senderUser.banned) {
@@ -1581,15 +1608,19 @@ async function handleApi(req, res, url) {
       if (!isParticipantApproved(senderUser)) {
         return sendJson(res, 403, {
           ok: false,
-          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás enviar tus 5 regalos.',
+          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás enviar hasta 5 cajas de regalo por hora.',
         });
       }
 
-      const sentSoFar = Number(senderUser.giftsSentCount) || 0;
-      if (sentSoFar >= MAX_GIFTS_SENT_PER_USER) {
+      const nowMs = Date.now();
+      const quota = getHourlyGiftQuota(senderUser, nowMs);
+      if (quota.remaining <= 0) {
+        const waitMin = Math.max(1, Math.ceil(((quota.nextSlotAt || nowMs + GIFT_QUOTA_WINDOW_MS) - nowMs) / 60000));
         return sendJson(res, 400, {
           ok: false,
-          error: `🎁 Ya enviaste tus ${MAX_GIFTS_SENT_PER_USER} regalos disponibles (${sentSoFar}/${MAX_GIFTS_SENT_PER_USER}). Cada participante puede enviar máximo ${MAX_GIFTS_SENT_PER_USER} regalos en total.`,
+          code: 'HOURLY_GIFT_LIMIT',
+          nextGiftSlotAt: quota.nextSlotAt,
+          error: `⏳ Ya enviaste tus ${MAX_GIFTS_PER_HOUR} cajas de regalo de esta hora (${quota.sentInWindow}/${MAX_GIFTS_PER_HOUR}). Podrás enviar otra en ${waitMin} min 🎁`,
         });
       }
 
@@ -1606,7 +1637,7 @@ async function handleApi(req, res, url) {
 
       const raw = body.gift || {};
       const gift = {
-        id: String(raw.id || `gift-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+        id: String(raw.id || `gift-${nowMs}-${Math.random().toString(36).slice(2, 6)}`),
         senderId: senderUser.id,
         sender: String(raw.sender || senderUser.name || 'Amigo Secreto').trim().slice(0, 60),
         category: String(raw.category || 'gratitude').slice(0, 30),
@@ -1618,16 +1649,18 @@ async function handleApi(req, res, url) {
         size: raw.size === 'large' ? 'large' : 'small',
         attachments: Array.isArray(raw.attachments) ? raw.attachments.slice(0, 4) : [],
         reactions: {},
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(nowMs).toISOString(),
       };
 
-      senderUser.giftsSentCount = sentSoFar + 1;
+      senderUser.giftsSentCount = (Number(senderUser.giftsSentCount) || 0) + 1;
+      senderUser.giftSentTimestamps = [...quota.recentTimestamps, nowMs];
+      const afterQuota = getHourlyGiftQuota(senderUser, nowMs);
       target.gifts.push(gift);
       const earned = getGiftHeartValue(gift);
       target.hearts = (Number(target.hearts) || 0) + earned;
       target.heartsHistory = target.heartsHistory || [];
       target.heartsHistory.unshift({
-        id: `h-gift-${Date.now()}`,
+        id: `h-gift-${nowMs}`,
         delta: earned,
         label: `Regalo ${gift.size === 'large' ? 'grande' : 'pequeño'} recibido (+${earned} ❤️)`,
         createdAt: gift.createdAt,
@@ -1639,7 +1672,10 @@ async function handleApi(req, res, url) {
         earnedHearts: earned,
         giftId: gift.id,
         giftsSentCount: senderUser.giftsSentCount,
-        giftsRemaining: Math.max(0, MAX_GIFTS_SENT_PER_USER - senderUser.giftsSentCount),
+        giftsSentInHour: afterQuota.sentInWindow,
+        giftsRemaining: afterQuota.remaining,
+        nextGiftSlotAt: afterQuota.nextSlotAt,
+        maxGiftsPerHour: MAX_GIFTS_PER_HOUR,
         snapshot: buildSanitizedSnapshot(senderUser.id),
       });
     } catch (err) {

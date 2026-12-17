@@ -324,7 +324,7 @@ function syncOwnStateFromCommunity() {
       sound.playElfDelivery();
       treeScene.triggerMagicWave();
       showToast(
-        '🎉 ¡Tu cuenta fue aprobada! Recibiste ❤️ +50 Corazones de bienvenida. Ya puedes decorar tu árbol, usar el Chat Grupal y enviar tus 5 regalos ✨',
+        '🎉 ¡Tu cuenta fue aprobada! Recibiste ❤️ +50 Corazones de bienvenida. Ya puedes decorar tu árbol, usar el Chat Grupal y enviar hasta 5 cajas de regalo por hora ✨',
         7500
       );
     } else if (community.viewerApprovalStatus === 'pending') {
@@ -372,20 +372,50 @@ function syncOwnStateFromCommunity() {
   TreeStore.save(state);
 
   if (typeof me.hearts === 'number') {
+    const timestamps = Array.isArray(me.giftSentTimestamps)
+      ? me.giftSentTimestamps.map((ts) => Number(ts)).filter((ts) => Number.isFinite(ts))
+      : [];
     heartsWallet = {
       balance: me.hearts,
       usedKrampus: Boolean(me.usedKrampus),
       usedSuperKrampus: Boolean(me.usedSuperKrampus),
       giftsSentCount: Number(me.giftsSentCount) || 0,
+      giftsSentInHour: Number(me.giftsSentInHour) || timestamps.length,
       giftsRemaining:
         typeof me.giftsRemaining === 'number'
           ? me.giftsRemaining
-          : Math.max(0, 5 - (Number(me.giftsSentCount) || 0)),
+          : Math.max(0, 5 - timestamps.length),
+      giftSentTimestamps: timestamps,
+      nextGiftSlotAt: Number(me.nextGiftSlotAt) || null,
       history: Array.isArray(me.heartsHistory) ? me.heartsHistory : heartsWallet.history,
     };
     HeartsStore.save(heartsWallet);
   }
   updateGiftQuotaBanner();
+}
+
+const GIFT_HOURLY_LIMIT = 5;
+const GIFT_HOURLY_WINDOW_MS = 60 * 60 * 1000;
+
+function getClientHourlyGiftQuota() {
+  const now = Date.now();
+  const cutoff = now - GIFT_HOURLY_WINDOW_MS;
+  const recent = (Array.isArray(heartsWallet.giftSentTimestamps) ? heartsWallet.giftSentTimestamps : [])
+    .map((ts) => Number(ts))
+    .filter((ts) => Number.isFinite(ts) && ts > cutoff)
+    .sort((a, b) => a - b);
+  const remaining = Math.max(0, GIFT_HOURLY_LIMIT - recent.length);
+  const nextSlotAt = remaining === 0 && recent.length > 0 ? recent[0] + GIFT_HOURLY_WINDOW_MS : null;
+  const waitMs = nextSlotAt ? Math.max(0, nextSlotAt - now) : 0;
+  return { remaining, sentInHour: recent.length, nextSlotAt, waitMs };
+}
+
+function formatGiftCooldown(waitMs) {
+  const totalSec = Math.max(1, Math.ceil(waitMs / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  if (min <= 0) return `${sec}s`;
+  return `${min}m ${String(sec).padStart(2, '0')}s`;
 }
 
 function updateGiftQuotaBanner() {
@@ -394,20 +424,16 @@ function updateGiftQuotaBanner() {
   if (!currentUser) {
     banner.className = 'gift-quota-banner';
     banner.innerHTML =
-      '🎁 Regístrate o ingresa para enviar hasta <strong>5 regalos</strong> (Pequeño +10 ❤️ · Grande +20 ❤️)';
+      '🎁 Regístrate o ingresa para enviar hasta <strong>5 cajas de regalo por hora</strong> (Pequeño +10 ❤️ · Grande +20 ❤️)';
     return;
   }
-  const remaining =
-    typeof heartsWallet.giftsRemaining === 'number'
-      ? heartsWallet.giftsRemaining
-      : Math.max(0, 5 - (Number(heartsWallet.giftsSentCount) || 0));
+  const { remaining, waitMs } = getClientHourlyGiftQuota();
   if (remaining <= 0) {
     banner.className = 'gift-quota-banner gift-quota-banner--empty';
-    banner.innerHTML =
-      '🎁 Ya enviaste tus <strong>5 de 5</strong> regalos disponibles. ¡Usa tus ❤️ Corazones en la Boutique!';
+    banner.innerHTML = `⏳ Ya enviaste tus <strong>5 de 5</strong> cajas de esta hora. Próxima caja disponible en <strong>${formatGiftCooldown(waitMs)}</strong> 🎁`;
   } else {
     banner.className = 'gift-quota-banner';
-    banner.innerHTML = `🎁 Te quedan <strong>${remaining} de 5</strong> regalos para enviar (Pequeño +10 ❤️ · Grande +20 ❤️)`;
+    banner.innerHTML = `🎁 Te quedan <strong>${remaining} de 5</strong> cajas de regalo en esta hora (Pequeño +10 ❤️ · Grande +20 ❤️)`;
   }
 }
 
@@ -1564,8 +1590,13 @@ function renderTreeGarrisonPanel() {
   });
 }
 
-// Keep live countdown fresh every 30s
+// Keep live countdown fresh every 30s & gift hourly quota banner live every 5s when open
 setInterval(updateLiveClock, 30000);
+setInterval(() => {
+  if (currentUser && activeDrawer === 'gift') {
+    updateGiftQuotaBanner();
+  }
+}, 5000);
 
 // Event Listeners (strict read-only guest & pending-approval mode: only view trees & gift boxes!)
 const GUEST_LOCK_MSG =
@@ -1610,11 +1641,12 @@ el.btnLeaveGift.addEventListener('click', () => {
   sound.playSoftClick();
   if (
     !ensureApprovedOrNotify(
-      'Inicia sesión o regístrate para enviar tus 5 regalos navideños. Sin sesión solo puedes ver los árboles y cajas de regalo.'
+      'Inicia sesión o regístrate para enviar hasta 5 cajas de regalo por hora. Sin sesión solo puedes ver los árboles y cajas de regalo.'
     )
   ) {
     return;
   }
+  updateGiftQuotaBanner();
   const activeTarget = getActiveParticipant();
   if (!activeTarget || activeTarget.id === currentUser.id) {
     const others = getOtherParticipants();
@@ -1941,16 +1973,17 @@ el.btnGiftSubmit.addEventListener('click', async () => {
   if (!el.giftStep2.reportValidity()) return;
 
   if (!currentUser?.id) {
-    openAuthModal('Regístrate o ingresa primero para enviar tus 5 regalos navideños.');
+    openAuthModal('Regístrate o ingresa primero para enviar hasta 5 cajas de regalo por hora.');
     return;
   }
 
-  const remaining =
-    typeof heartsWallet.giftsRemaining === 'number'
-      ? heartsWallet.giftsRemaining
-      : Math.max(0, 5 - (Number(heartsWallet.giftsSentCount) || 0));
-  if (remaining <= 0) {
-    showToast('🎁 Ya enviaste tus 5 regalos disponibles (5/5). ¡Disfruta usando tus Corazones en la Boutique!', 4800);
+  const quota = getClientHourlyGiftQuota();
+  if (quota.remaining <= 0) {
+    showToast(
+      `⏳ Ya enviaste tus 5 cajas de regalo de esta hora (5/5). Podrás enviar otra en ${formatGiftCooldown(quota.waitMs)} 🎁`,
+      5200
+    );
+    updateGiftQuotaBanner();
     return;
   }
 
@@ -1990,11 +2023,11 @@ el.btnGiftSubmit.addEventListener('click', async () => {
 
     sound.playElfDelivery();
     const earned = res.earnedHearts || getGiftHeartValue(newGift);
-    const left = typeof res.giftsRemaining === 'number' ? res.giftsRemaining : Math.max(0, remaining - 1);
+    const left = typeof res.giftsRemaining === 'number' ? res.giftsRemaining : Math.max(0, quota.remaining - 1);
     showToast(
       visitor
-        ? `🎅 ¡Un duende dejó tu regalo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ · Te quedan ${left}/5 regalos ✨`
-        : `🎅 ¡Un duende colocó tu regalo (+${earned} ❤️)! Te quedan ${left}/5 regalos para enviar ✨`,
+        ? `🎅 ¡Un duende dejó tu regalo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ · Te quedan ${left}/5 cajas esta hora ✨`
+        : `🎅 ¡Un duende colocó tu regalo (+${earned} ❤️)! Te quedan ${left}/5 cajas esta hora ✨`,
       5400
     );
   } catch {
