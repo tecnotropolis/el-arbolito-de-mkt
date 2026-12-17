@@ -1,62 +1,383 @@
 import * as THREE from 'three';
 import { createGlowTexture } from './textures.js';
 
-/**
- * Generates a woven Nordic Fair-Isle knit sweater texture on Canvas2D
- * so the 3D articulated elves have rich tactile textile detail.
- */
-function createKnitTexture(primaryHex, stripeHex, accentHex) {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
+const textureCache = new Map();
 
-  ctx.fillStyle = primaryHex;
+/**
+ * Generates high-resolution 256x256 procedural PBR Nordic Fair-Isle wool knit
+ * color + bump textures (real V-stitch rows, snowflakes, diamond bands & ribbing).
+ */
+function getNordicWoolTextures(primaryHex, stripeHex, accentHex) {
+  const key = `wool:${primaryHex}:${stripeHex}:${accentHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 256;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+
+  // Rich base wool with subtle vertical warmth gradient
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0, primaryHex);
+  baseGrad.addColorStop(0.5, primaryHex);
+  baseGrad.addColorStop(1, primaryHex);
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Nordic diamond & snowflake knit bands
-  ctx.fillStyle = stripeHex;
-  ctx.fillRect(0, 26, size, 16);
-  ctx.fillRect(0, 74, size, 12);
+  bctx.fillStyle = '#787878';
+  bctx.fillRect(0, 0, size, size);
 
-  ctx.fillStyle = accentHex;
-  for (let x = 4; x < size; x += 16) {
-    // Diamond motif
+  // Subtle darker heather mottling for realistic hand-dyed wool fiber look
+  for (let i = 0; i < 900; i++) {
+    const x = (i * 73) % size;
+    const y = (i * 137) % size;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Fair-Isle horizontal Nordic bands
+  const drawBand = (y, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, y, size, h);
+  };
+  drawBand(36, 4, accentHex);
+  drawBand(42, 34, stripeHex);
+  drawBand(78, 4, accentHex);
+
+  drawBand(144, 3, accentHex);
+  drawBand(150, 22, stripeHex);
+  drawBand(174, 3, accentHex);
+
+  // Crisp Nordic 8-point snowflakes & diamond motifs on upper band
+  ctx.fillStyle = primaryHex;
+  for (let x = 16; x < size; x += 32) {
+    const cy = 59;
+    // Snowflake cross + diagonals
+    ctx.fillRect(x - 2, cy - 11, 4, 22);
+    ctx.fillRect(x - 11, cy - 2, 22, 4);
+    ctx.fillRect(x - 7, cy - 7, 4, 4);
+    ctx.fillRect(x + 3, cy - 7, 4, 4);
+    ctx.fillRect(x - 7, cy + 3, 4, 4);
+    ctx.fillRect(x + 3, cy + 3, 4, 4);
+    // Gold center dot
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(x - 2, cy - 2, 4, 4);
+    ctx.fillStyle = primaryHex;
+  }
+
+  // Lower band Nordic zigzag chevrons
+  ctx.strokeStyle = primaryHex;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 0; x <= size; x += 16) {
+    const yy = x % 32 === 0 ? 155 : 167;
+    if (x === 0) ctx.moveTo(x, yy);
+    else ctx.lineTo(x, yy);
+  }
+  ctx.stroke();
+
+  // Real V-shaped knitted wool stitches across color AND bump map!
+  ctx.lineWidth = 1.1;
+  bctx.lineWidth = 1.4;
+  for (let y = 0; y < size; y += 6) {
+    for (let x = 0; x < size; x += 6) {
+      // Soft stitch shadow recess in color map
+      ctx.strokeStyle = 'rgba(0,0,0,0.11)';
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y + 1);
+      ctx.lineTo(x + 3, y + 5);
+      ctx.lineTo(x + 5, y + 1);
+      ctx.stroke();
+
+      // Raised knit loop highlight in bump map
+      bctx.strokeStyle = '#d8d8d8';
+      bctx.beginPath();
+      bctx.moveTo(x + 1, y + 1);
+      bctx.lineTo(x + 3, y + 5);
+      bctx.lineTo(x + 5, y + 1);
+      bctx.stroke();
+
+      bctx.fillStyle = '#323232';
+      bctx.fillRect(x, y, 1, 6);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 1.4);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 1.4);
+
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}
+
+/**
+ * Generates plush curly shearling wool/fur PBR color + bump textures.
+ */
+function getShearlingFurTextures() {
+  const key = 'shearling-fur';
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  const b = document.createElement('canvas');
+  b.width = size;
+  b.height = size;
+  const bctx = b.getContext('2d');
+
+  ctx.fillStyle = '#f5efe6';
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#686868';
+  bctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 53 + (i % 7) * 11) % size;
+    const y = (i * 89 + (i % 5) * 17) % size;
+    const r = 3 + (i % 5);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(220,208,192,0.45)' : 'rgba(255,253,249,0.72)';
     ctx.beginPath();
-    ctx.moveTo(x + 4, 28);
-    ctx.lineTo(x + 8, 34);
-    ctx.lineTo(x + 4, 40);
-    ctx.lineTo(x, 34);
-    ctx.closePath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Small stitches
-    ctx.fillRect(x + 2, 78, 4, 4);
+    bctx.fillStyle = i % 3 === 0 ? '#404040' : '#dcdcdc';
+    bctx.beginPath();
+    bctx.arc(x, y, r, 0, Math.PI * 2);
+    bctx.fill();
   }
 
-  // Subtle knit weave grain
-  ctx.fillStyle = 'rgba(0,0,0,0.08)';
-  for (let y = 0; y < size; y += 4) {
-    ctx.fillRect(0, y, size, 1);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}
+
+/**
+ * Generates silky combed hair/beard strand PBR color + bump textures.
+ */
+function getBeardHairTextures(baseHex = '#f5efe6') {
+  const key = `beard:${baseHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  const b = document.createElement('canvas');
+  b.width = size;
+  b.height = size;
+  const bctx = b.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#707070';
+  bctx.fillRect(0, 0, size, size);
+
+  for (let x = 0; x < size; x += 2) {
+    const shade = (x * 19) % 3;
+    ctx.strokeStyle =
+      shade === 0
+        ? 'rgba(0,0,0,0.09)'
+        : shade === 1
+          ? 'rgba(255,255,255,0.28)'
+          : 'rgba(180,165,148,0.12)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 3, size * 0.35, x - 3, size * 0.68, x, size);
+    ctx.stroke();
+
+    bctx.strokeStyle = shade === 0 ? '#3a3a3a' : '#e0e0e0';
+    bctx.lineWidth = 1.3;
+    bctx.beginPath();
+    bctx.moveTo(x, 0);
+    bctx.bezierCurveTo(x + 3, size * 0.35, x - 3, size * 0.68, x, size);
+    bctx.stroke();
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}
+
+/**
+ * Generates warm pebbled suede/leather texture + bump for winter boots and belt.
+ */
+function getLeatherTextures(baseHex = '#4b2d1d') {
+  const key = `leather:${baseHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  const b = document.createElement('canvas');
+  b.width = size;
+  b.height = size;
+  const bctx = b.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#787878';
+  bctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 47) % size;
+    const y = (i * 97) % size;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.08)' : 'rgba(255,220,185,0.06)';
+    ctx.fillRect(x, y, 2, 2);
+    bctx.fillStyle = i % 2 === 0 ? '#555555' : '#9c9c9c';
+    bctx.fillRect(x, y, 2, 2);
+  }
+
+  // Subtle stitched seam line
+  ctx.strokeStyle = 'rgba(232,196,138,0.42)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.25);
+  ctx.lineTo(size, size * 0.25);
+  ctx.moveTo(0, size * 0.75);
+  ctx.lineTo(size, size * 0.75);
+  ctx.stroke();
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const bundle = { map, bumpMap };
+  textureCache.set(key, bundle);
+  return bundle;
+}
+
+/**
+ * Helper to create an organic fluffy ring of overlapping shearling wool puffs
+ * (replaces smooth plastic-looking torus rings on hems, collars, and cuffs).
+ */
+function createFluffyFurRing(radius, puffRadius, puffCount, furMat) {
+  const group = new THREE.Group();
+  const baseGeo = new THREE.SphereGeometry(puffRadius, 10, 8);
+  for (let i = 0; i < puffCount; i++) {
+    const a = (i / puffCount) * Math.PI * 2;
+    const puff = new THREE.Mesh(baseGeo, furMat);
+    const jitter = 1 + Math.sin(i * 2.7) * 0.14;
+    puff.scale.set(1.18 * jitter, 0.92 * jitter, 1.1 * jitter);
+    puff.position.set(
+      Math.cos(a) * radius,
+      Math.sin(i * 3.1) * puffRadius * 0.14,
+      Math.sin(a) * radius
+    );
+    group.add(puff);
+  }
+  return group;
+}
+
+/**
+ * Builds a gracefully curved, tapered knitted hat tail TubeGeometry
+ * so the slouching hat stays 100% continuous and organic with zero cone seam!
+ */
+function createSlouchHatTailGeometry(curve, segments = 16, radialSegs = 12, startRadius = 0.056, endRadius = 0.012) {
+  const frames = curve.computeFrenetFrames(segments, false);
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const p = curve.getPointAt(t);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    // Smooth organic taper with slight knitted drape fold
+    const r = THREE.MathUtils.lerp(startRadius, endRadius, Math.pow(t, 0.85)) * (1 + Math.sin(t * Math.PI * 3) * 0.04);
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const u = j / radialSegs;
+      const theta = u * Math.PI * 2;
+      const sin = Math.sin(theta);
+      const cos = Math.cos(theta);
+      const vx = p.x + r * (cos * N.x + sin * B.x);
+      const vy = p.y + r * (cos * N.y + sin * B.y);
+      const vz = p.z + r * (cos * N.z + sin * B.z);
+      positions.push(vx, vy, vz);
+      uvs.push(u * 1.5, t * 2.2);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export const ELF_ROSTER = [
   {
     id: 'elf-noel',
     name: 'Noel',
-    coatHex: '#a82830',
+    coatHex: '#9c202a',
     stripeHex: '#f5ece0',
-    accentHex: '#e6c072',
-    hatHex: '#b42c34',
-    beardHex: '#f8f4ee',
+    accentHex: '#e0b764',
+    hatHex: '#a8232e',
+    mittenHex: '#8d1d26',
+    bootHex: '#523120',
+    beardHex: '#f7f2ea',
+    irisHex: 0x3b6e52,
     quotes: [
       '🎅 Noel: ¡Acomodé el lazo de esta caja para que brille con la nieve! ✨',
       '🎅 Noel: ¡Si giras el árbol 360°, siento el vientito helado en mi gorro!',
@@ -66,11 +387,14 @@ export const ELF_ROSTER = [
   {
     id: 'elf-nieve',
     name: 'Nieve',
-    coatHex: '#4f6d8c',
+    coatHex: '#3c5978',
     stripeHex: '#eef4fb',
-    accentHex: '#f2d492',
-    hatHex: '#3f5a78',
-    beardHex: '#ffffff',
+    accentHex: '#ebd08c',
+    hatHex: '#314c6b',
+    mittenHex: '#2f4966',
+    bootHex: '#463125',
+    beardHex: '#faf8f5',
+    irisHex: 0x3f78a8,
     quotes: [
       '❄️ Nieve: ¡Cada vez que tocas una rama caen destellos sobre nosotros! ✨',
       '❄️ Nieve: ¡Cuidamos todos los regalos del equipo hasta el gran día!',
@@ -80,11 +404,14 @@ export const ELF_ROSTER = [
   {
     id: 'elf-beto',
     name: 'Beto',
-    coatHex: '#2f5944',
+    coatHex: '#264d39',
     stripeHex: '#f3e8d4',
-    accentHex: '#e5b864',
-    hatHex: '#254836',
-    beardHex: '#f5efe6',
+    accentHex: '#deb25e',
+    hatHex: '#1f4230',
+    mittenHex: '#8c222b',
+    bootHex: '#4c2e1c',
+    beardHex: '#f3ece2',
+    irisHex: 0x7a522a,
     quotes: [
       '🎄 Beto: ¡Cuando dejas un regalo nuevo, salimos corriendo a entregarlo! 🎁',
       '🎄 Beto: ¡Hola! Estaba charlando con Noel sobre cuál caja es más elegante.',
@@ -94,57 +421,160 @@ export const ELF_ROSTER = [
 ];
 
 /**
- * Builds a true articulated, movie-style 3D Nordic Christmas Elf (~900 tris, 60fps friendly)
- * with independent legs, arms, head, expressive eyes, fluffy 3D beard, floppy knit hat + swaying pom-pom,
- * and a warm glowing pocket lantern — ready for bipedal walking, waving, chatting, inspecting & gift carrying!
+ * Builds a realistic, film-grade sculpted 3D Nordic Christmas Elf (~2,400 tris, 60fps friendly)
+ * with PBR knitted Fair-Isle wool + bump maps, fluffy shearling fur tufts, lush full back-of-head hair,
+ * multi-layered flowing sculpted beard, expressive layered eyes with irises & eyelids, pointed elf ears,
+ * seamless curved slouchy knit hat with holly & berry sprig, plush mittens with thumbs, suede snow boots,
+ * and a detailed miniature brass-framed glowing lantern!
  */
 export function buildArticulatedElf(spec) {
   const root = new THREE.Group();
   root.name = spec.id;
   root.userData.elfId = spec.id;
 
-  const knitTex = createKnitTexture(spec.coatHex, spec.stripeHex, spec.accentHex);
+  const coatWool = getNordicWoolTextures(spec.coatHex, spec.stripeHex, spec.accentHex);
+  const hatWool = getNordicWoolTextures(spec.hatHex, spec.stripeHex, spec.accentHex);
+  const furTex = getShearlingFurTextures();
+  const beardTex = getBeardHairTextures(spec.beardHex || '#f7f2ea');
+  const bootLeather = getLeatherTextures(spec.bootHex || '#4b2d1d');
+  const beltLeather = getLeatherTextures('#2c1a11');
 
-  const coatMat = new THREE.MeshLambertMaterial({ map: knitTex });
-  const hatMat = new THREE.MeshLambertMaterial({ color: spec.hatHex, map: knitTex });
-  const furMat = new THREE.MeshLambertMaterial({ color: 0xfbf7f2 });
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xf6c9ae });
-  const cheekMat = new THREE.MeshLambertMaterial({ color: 0xec9292 });
-  const bootMat = new THREE.MeshLambertMaterial({ color: 0x3b2418 });
-  const beltMat = new THREE.MeshLambertMaterial({ color: 0x261812 });
-  const goldMat = new THREE.MeshPhongMaterial({
-    color: 0xf2d082,
-    emissive: 0x5c3f0c,
-    emissiveIntensity: 0.35,
-    specular: 0xfff6dc,
-    shininess: 95,
+  const coatMat = new THREE.MeshStandardMaterial({
+    map: coatWool.map,
+    bumpMap: coatWool.bumpMap,
+    bumpScale: 0.018,
+    roughness: 0.88,
+    metalness: 0.02,
   });
-  const eyeMat = new THREE.MeshPhongMaterial({ color: 0x161218, specular: 0xffffff, shininess: 120 });
+  const hatMat = new THREE.MeshStandardMaterial({
+    map: hatWool.map,
+    bumpMap: hatWool.bumpMap,
+    bumpScale: 0.02,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const mittenMat = new THREE.MeshStandardMaterial({
+    color: spec.mittenHex || spec.coatHex,
+    bumpMap: coatWool.bumpMap,
+    bumpScale: 0.015,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+  const furMat = new THREE.MeshStandardMaterial({
+    map: furTex.map,
+    bumpMap: furTex.bumpMap,
+    bumpScale: 0.024,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xf4c5a8,
+    roughness: 0.62,
+    metalness: 0.0,
+  });
+  const noseMat = new THREE.MeshStandardMaterial({
+    color: 0xefa390,
+    roughness: 0.52,
+    metalness: 0.0,
+  });
+  const cheekMat = new THREE.MeshStandardMaterial({
+    color: 0xe68484,
+    roughness: 0.68,
+    metalness: 0.0,
+  });
+  const lipMat = new THREE.MeshStandardMaterial({
+    color: 0xc2615f,
+    roughness: 0.45,
+    metalness: 0.0,
+  });
+  const bootMat = new THREE.MeshStandardMaterial({
+    map: bootLeather.map,
+    bumpMap: bootLeather.bumpMap,
+    bumpScale: 0.014,
+    roughness: 0.64,
+    metalness: 0.06,
+  });
+  const soleMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1410,
+    roughness: 0.82,
+    metalness: 0.05,
+  });
+  const beltMat = new THREE.MeshStandardMaterial({
+    map: beltLeather.map,
+    bumpMap: beltLeather.bumpMap,
+    bumpScale: 0.012,
+    roughness: 0.48,
+    metalness: 0.1,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xe8c36c,
+    emissive: 0x4a3008,
+    emissiveIntensity: 0.22,
+    roughness: 0.24,
+    metalness: 0.86,
+  });
+  const beardMat = new THREE.MeshStandardMaterial({
+    map: beardTex.map,
+    bumpMap: beardTex.bumpMap,
+    bumpScale: 0.016,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xfcfaf7, roughness: 0.18, metalness: 0.0 });
+  const irisMat = new THREE.MeshStandardMaterial({
+    color: spec.irisHex || 0x3b6e52,
+    roughness: 0.16,
+    metalness: 0.1,
+  });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0e0c12, roughness: 0.08, metalness: 0.1 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const beardMat = new THREE.MeshLambertMaterial({ color: spec.beardHex });
+  const hollyLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e5c30, roughness: 0.34, metalness: 0.08 });
+  const hollyBerryMat = new THREE.MeshStandardMaterial({
+    color: 0xc91e28,
+    emissive: 0x3a0508,
+    emissiveIntensity: 0.2,
+    roughness: 0.2,
+    metalness: 0.05,
+  });
 
   // Articulated body container (bounces & leans during walk/hop/bow)
   const rig = new THREE.Group();
   root.add(rig);
 
-  // --- LEGS (hip pivots at y = 0.22 so feet touch y = 0 cleanly) ---
+  // --- LEGS & SUEDE WINTER SNOW BOOTS (hip pivots at y = 0.23 so soles rest cleanly at y = 0) ---
   const buildLeg = (xSign) => {
     const hip = new THREE.Group();
-    hip.position.set(xSign * 0.082, 0.22, 0);
+    hip.position.set(xSign * 0.078, 0.23, 0);
 
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.14, 8), coatMat);
+    // Tapered knitted wool stocking
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.14, 12), coatMat);
     leg.position.y = -0.07;
     hip.add(leg);
 
-    const boot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), bootMat);
-    boot.scale.set(0.88, 0.72, 1.38);
-    boot.position.set(0, -0.17, 0.025);
-    hip.add(boot);
+    // Fluffy shearling boot collar
+    const bootCuff = createFluffyFurRing(0.038, 0.019, 8, furMat);
+    bootCuff.position.y = -0.135;
+    hip.add(bootCuff);
 
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.014, 6, 10), furMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.y = -0.135;
-    hip.add(cuff);
+    // Sculpted suede boot upper + rounded toe box + thick rubber lug sole
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.045, 0.06, 12), bootMat);
+    bootShaft.position.set(0, -0.165, 0.004);
+    hip.add(bootShaft);
+
+    const toeBox = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), bootMat);
+    toeBox.scale.set(0.92, 0.72, 1.38);
+    toeBox.position.set(0, -0.188, 0.032);
+    hip.add(toeBox);
+
+    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.051, 0.022, 12), soleMat);
+    sole.scale.set(0.95, 1.0, 1.42);
+    sole.position.set(0, -0.214, 0.028);
+    hip.add(sole);
+
+    // Little gold boot buckle strap on outer ankle
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.016, 0.022), goldMat);
+    strap.position.set(xSign * 0.042, -0.168, 0.012);
+    hip.add(strap);
 
     rig.add(hip);
     return hip;
@@ -152,53 +582,99 @@ export function buildArticulatedElf(spec) {
   const leftLeg = buildLeg(-1);
   const rightLeg = buildLeg(1);
 
-  // --- TORSO (chubby cozy knitted Nordic coat) ---
+  // --- TORSO (plush pear-shaped sculpted wool winter coat via LatheGeometry) ---
   const torso = new THREE.Group();
-  torso.position.y = 0.2;
+  torso.position.y = 0.21;
   rig.add(torso);
 
-  const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.175, 0.34, 12), coatMat);
-  belly.position.y = 0.17;
+  const coatProfile = [
+    new THREE.Vector2(0.001, 0.0),
+    new THREE.Vector2(0.176, 0.008),
+    new THREE.Vector2(0.182, 0.045),
+    new THREE.Vector2(0.168, 0.105),
+    new THREE.Vector2(0.152, 0.145), // gentle waist cinch under belt
+    new THREE.Vector2(0.158, 0.215), // cozy rounded chest
+    new THREE.Vector2(0.145, 0.285),
+    new THREE.Vector2(0.118, 0.335),
+    new THREE.Vector2(0.088, 0.355),
+    new THREE.Vector2(0.001, 0.358),
+  ];
+  const belly = new THREE.Mesh(new THREE.LatheGeometry(coatProfile, 20), coatMat);
   torso.add(belly);
 
-  // Fluffy white coat hem trim
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.028, 6, 16), furMat);
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.015;
+  // Subtle vertical front placket + 3 antique-brass coat buttons
+  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.29, 0.016), furMat);
+  placket.position.set(0, 0.18, 0.152);
+  torso.add(placket);
+  [0.265, 0.205, 0.068].forEach((by, bi) => {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), goldMat);
+    btn.scale.set(1, 1, 0.55);
+    btn.position.set(0, by, bi === 2 ? 0.172 : 0.16);
+    torso.add(btn);
+  });
+
+  // Plush multi-puff shearling fur hem trim
+  const hem = createFluffyFurRing(0.178, 0.031, 18, furMat);
+  hem.position.y = 0.022;
   torso.add(hem);
 
-  // Leather belt + gleaming gold buckle
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.158, 0.045, 12), beltMat);
-  belt.position.y = 0.115;
+  // Textured brown leather belt + 3D hollow beveled antique-brass buckle + prong
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.162, 0.046, 20), beltMat);
+  belt.position.y = 0.132;
   torso.add(belt);
 
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.056, 0.024), goldMat);
-  buckle.position.set(0, 0.115, 0.152);
-  torso.add(buckle);
+  const buckleGroup = new THREE.Group();
+  buckleGroup.position.set(0, 0.132, 0.158);
+  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.012, 0.016), goldMat);
+  frameTop.position.y = 0.023;
+  const frameBot = frameTop.clone();
+  frameBot.position.y = -0.023;
+  const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.056, 0.016), goldMat);
+  frameL.position.x = -0.028;
+  const frameR = frameL.clone();
+  frameR.position.x = 0.028;
+  const prong = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.007, 0.014), goldMat);
+  prong.position.set(-0.008, 0, 0.005);
+  buckleGroup.add(frameTop, frameBot, frameL, frameR, prong);
+  torso.add(buckleGroup);
 
-  // Cozy collar scarf
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.028, 6, 14), furMat);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 0.335;
+  // Lush shearling collar scarf
+  const collar = createFluffyFurRing(0.118, 0.032, 14, furMat);
+  collar.position.y = 0.34;
   torso.add(collar);
 
-  // --- ARMS (shoulder pivots at y = 0.30 inside torso) ---
+  // --- SCULPTED ARMS + PLUSH SHEARLING CUFFS + MITTENS WITH THUMBS ---
   const buildArm = (xSign) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(xSign * 0.138, 0.305, 0);
+    shoulder.position.set(xSign * 0.148, 0.305, 0.006);
 
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.19, 8), coatMat);
-    sleeve.position.y = -0.085;
+    // Rounded knitted shoulder cap so arms blend smoothly into torso
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), coatMat);
+    shoulderCap.scale.set(1.05, 0.95, 1.0);
+    shoulder.add(shoulderCap);
+
+    // Gently tapered knitted sleeve
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.036, 0.185, 12), coatMat);
+    sleeve.position.set(xSign * 0.008, -0.088, 0.006);
+    sleeve.rotation.z = xSign * 0.08;
     shoulder.add(sleeve);
 
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.014, 6, 10), furMat);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.y = -0.175;
+    // Fluffy shearling wrist cuff
+    const cuff = createFluffyFurRing(0.036, 0.018, 8, furMat);
+    cuff.position.set(xSign * 0.014, -0.175, 0.01);
     shoulder.add(cuff);
 
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), bootMat);
-    mitten.position.y = -0.205;
+    // Sculpted cozy knitted mitten + distinct protruding thumb!
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), mittenMat);
+    mitten.scale.set(0.95, 1.12, 0.88);
+    mitten.position.set(xSign * 0.016, -0.214, 0.014);
     shoulder.add(mitten);
+
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mittenMat);
+    thumb.scale.set(0.85, 1.35, 0.85);
+    thumb.position.set(-xSign * 0.018 + xSign * 0.014, -0.206, 0.036);
+    thumb.rotation.z = xSign * 0.55;
+    shoulder.add(thumb);
 
     torso.add(shoulder);
     return shoulder;
@@ -206,20 +682,41 @@ export function buildArticulatedElf(spec) {
   const leftArm = buildArm(-1);
   const rightArm = buildArm(1);
 
-  // Tiny warm glowing winter lantern dangling gently from left hand (hidden when carrying a gift!)
+  // Miniature detailed antique-brass & glass winter lantern hanging from left mitten
   const lanternGroup = new THREE.Group();
-  lanternGroup.position.set(0, -0.24, 0.03);
-  const lanternGlass = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.036, 0),
-    new THREE.MeshBasicMaterial({ color: 0xffe49a })
+  lanternGroup.position.set(-0.016, -0.265, 0.028);
+
+  const lRing = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 12), goldMat);
+  lRing.position.y = 0.056;
+  const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.028, 6), goldMat);
+  lCap.position.y = 0.036;
+  const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.014, 6), goldMat);
+  lBase.position.y = -0.034;
+  const lGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.025, 0.056, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.9 })
   );
-  lanternGroup.add(lanternGlass);
+  const lCandle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.013, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  lCandle.position.y = -0.004;
+  lanternGroup.add(lRing, lCap, lBase, lGlass, lCandle);
+
+  // 4 thin brass lantern cage struts
+  for (let s = 0; s < 4; s++) {
+    const a = (s / 4) * Math.PI * 2 + Math.PI / 4;
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.058, 4), goldMat);
+    strut.position.set(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03);
+    lanternGroup.add(strut);
+  }
+
   const lanternHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createGlowTexture(),
       color: 0xffd678,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.65,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -230,88 +727,248 @@ export function buildArticulatedElf(spec) {
 
   // Anchor where the elf holds a real 3D gift box with both arms while delivering!
   const carryAnchor = new THREE.Group();
-  carryAnchor.position.set(0, 0.25, 0.24);
+  carryAnchor.position.set(0, 0.25, 0.245);
   torso.add(carryAnchor);
 
-  // --- HEAD (neck pivot at y = 0.35 inside torso) ---
+  // --- SCULPTED HEAD, EXPRESSIVE FACE, POINTED EARS & FULL BACK HAIR ---
   const head = new THREE.Group();
-  head.position.set(0, 0.355, 0);
+  head.position.set(0, 0.358, 0);
   torso.add(head);
 
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), skinMat);
+  // Warm sculpted head cranium
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 16), skinMat);
+  cranium.scale.set(1.02, 0.98, 0.98);
   cranium.position.y = 0.095;
   head.add(cranium);
 
-  // Cute round rosy nose
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), cheekMat);
-  nose.position.set(0, 0.088, 0.118);
+  // Full silky wavy hair wrapping the ENTIRE back & sides of head (ZERO bald head from behind!)
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.123, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.72),
+    beardMat
+  );
+  hairCap.position.set(0, 0.1, -0.012);
+  hairCap.rotation.x = -0.58;
+  head.add(hairCap);
+
+  // Flowing back & side hair locks curling softly over the shearling collar
+  for (let h = 0; h < 9; h++) {
+    const ang = Math.PI * 0.24 + (h / 8) * Math.PI * 1.52;
+    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.125, 8), beardMat);
+    lock.rotation.x = Math.PI + 0.16;
+    lock.rotation.z = Math.cos(ang) * 0.22;
+    lock.scale.set(1.05, 1.0, 0.72);
+    lock.position.set(Math.sin(ang) * 0.104, 0.042, Math.cos(ang) * 0.098 - 0.012);
+    head.add(lock);
+  }
+
+  // Adorable pointed elf ears peeking warmly out from under the knitted hat cuff
+  const addEar = (xSign) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.068, 8), skinMat);
+    ear.scale.set(0.65, 1.0, 0.55);
+    ear.position.set(xSign * 0.122, 0.1, 0.008);
+    ear.rotation.z = -xSign * 1.18;
+    ear.rotation.y = xSign * 0.22;
+    head.add(ear);
+  };
+  addEar(-1);
+  addEar(1);
+
+  // Cute plump rosy Nordic button nose
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), noseMat);
+  nose.scale.set(1.12, 0.92, 1.04);
+  nose.position.set(0, 0.088, 0.12);
   head.add(nose);
 
-  // Rosy winter cheeks
-  const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), cheekMat);
-  cheekL.scale.set(1.2, 0.8, 0.5);
-  cheekL.position.set(-0.068, 0.072, 0.095);
+  // Soft warm rosy winter cheeks
+  const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), cheekMat);
+  cheekL.scale.set(1.3, 0.82, 0.42);
+  cheekL.position.set(-0.064, 0.074, 0.096);
   const cheekR = cheekL.clone();
-  cheekR.position.x = 0.068;
+  cheekR.position.x = 0.064;
   head.add(cheekL, cheekR);
 
-  // Expressive glossy eyes with twinkling white catchlights
+  // Cheerful warm smiling mouth nestled right under the mustache
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), lipMat);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, 0.056, 0.106);
+  head.add(smile);
+
+  // Layered Pixar-style glossy eyes (sclera + colored iris + pupil + dual catchlights + eyelids + fluffy brows!)
   const addEye = (xSign) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), eyeMat);
-    eye.position.set(xSign * 0.044, 0.114, 0.105);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 5, 4), glintMat);
-    glint.position.set(xSign * 0.04 + 0.005, 0.12, 0.119);
-    head.add(eye, glint);
+    const eyeGroup = new THREE.Group();
+    eyeGroup.position.set(xSign * 0.044, 0.114, 0.096);
+    eyeGroup.rotation.y = xSign * 0.24;
+
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), scleraMat);
+    sclera.scale.set(1.0, 1.08, 0.72);
+    eyeGroup.add(sclera);
+
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 10, 8), irisMat);
+    iris.scale.set(1.0, 1.05, 0.55);
+    iris.position.set(0, 0, 0.011);
+    eyeGroup.add(iris);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 6), pupilMat);
+    pupil.scale.set(1.0, 1.05, 0.5);
+    pupil.position.set(0, 0, 0.0155);
+    eyeGroup.add(pupil);
+
+    // Dual twinkling catchlights for living warmth
+    const glintMain = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 6, 5), glintMat);
+    glintMain.position.set(0.0045, 0.0055, 0.0195);
+    const glintSub = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 5, 4), glintMat);
+    glintSub.position.set(-0.004, -0.004, 0.0188);
+    eyeGroup.add(glintMain, glintSub);
+
+    // Soft upper eyelid arch
+    const lid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0215, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.44),
+      skinMat
+    );
+    lid.scale.set(1.04, 1.08, 0.78);
+    lid.rotation.x = -0.18;
+    eyeGroup.add(lid);
+
+    // Expressive fluffy knitted/white eyebrow
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.024, 5, 8), beardMat);
+    brow.rotation.z = Math.PI / 2 - xSign * 0.16;
+    brow.position.set(0, 0.027, 0.012);
+    eyeGroup.add(brow);
+
+    head.add(eyeGroup);
   };
   addEye(-1);
   addEye(1);
 
-  // Fluffy sculpted Nordic beard + mustache
-  const beardMain = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.19, 10), beardMat);
-  beardMain.rotation.x = Math.PI;
-  beardMain.scale.set(1.05, 1.0, 0.78);
-  beardMain.position.set(0, -0.015, 0.078);
-  head.add(beardMain);
+  // --- MULTI-LAYERED FLOWING SILKY 3D BEARD (13 sculpted overlapping locks + lush parted mustache!) ---
+  const beardGroup = new THREE.Group();
+  head.add(beardGroup);
 
-  const mustacheL = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), beardMat);
-  mustacheL.scale.set(1.35, 0.65, 0.72);
-  mustacheL.position.set(-0.042, 0.052, 0.11);
-  mustacheL.rotation.z = 0.25;
-  const mustacheR = mustacheL.clone();
-  mustacheR.position.x = 0.042;
-  mustacheR.rotation.z = -0.25;
-  head.add(mustacheL, mustacheR);
+  const beardLocks = [
+    // Center full cascading waves
+    { x: 0, y: -0.035, z: 0.095, r: 0.068, h: 0.22, rx: -0.12, rz: 0, sx: 1.05, sz: 0.78 },
+    { x: -0.038, y: -0.024, z: 0.092, r: 0.052, h: 0.2, rx: -0.1, rz: 0.18, sx: 0.95, sz: 0.72 },
+    { x: 0.038, y: -0.024, z: 0.092, r: 0.052, h: 0.2, rx: -0.1, rz: -0.18, sx: 0.95, sz: 0.72 },
+    // Outer cheek cascades
+    { x: -0.072, y: 0.004, z: 0.072, r: 0.044, h: 0.165, rx: -0.04, rz: 0.34, sx: 0.9, sz: 0.72 },
+    { x: 0.072, y: 0.004, z: 0.072, r: 0.044, h: 0.165, rx: -0.04, rz: -0.34, sx: 0.9, sz: 0.72 },
+    // Secondary depth tufts for plush realistic silhouette
+    { x: -0.02, y: -0.055, z: 0.108, r: 0.036, h: 0.16, rx: -0.16, rz: 0.08, sx: 0.9, sz: 0.65 },
+    { x: 0.02, y: -0.055, z: 0.108, r: 0.036, h: 0.16, rx: -0.16, rz: -0.08, sx: 0.9, sz: 0.65 },
+    { x: -0.056, y: -0.032, z: 0.088, r: 0.032, h: 0.14, rx: -0.12, rz: 0.26, sx: 0.85, sz: 0.68 },
+    { x: 0.056, y: -0.032, z: 0.088, r: 0.032, h: 0.14, rx: -0.12, rz: -0.26, sx: 0.85, sz: 0.68 },
+  ];
+  beardLocks.forEach((lk) => {
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(lk.r, lk.h, 10), beardMat);
+    mesh.rotation.set(Math.PI + lk.rx, 0, lk.rz);
+    mesh.scale.set(lk.sx, 1.0, lk.sz);
+    mesh.position.set(lk.x, lk.y, lk.z);
+    beardGroup.add(mesh);
+  });
 
-  // --- KNITTED NORDIC CONE HAT + SWAYING TIP ---
-  const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.032, 7, 14), furMat);
-  hatTrim.rotation.x = Math.PI / 2;
-  hatTrim.position.set(0, 0.165, 0);
+  // Fluffy parted curved mustache with soft tapered tips
+  [-1, 1].forEach((xSign) => {
+    const stache = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), beardMat);
+    stache.scale.set(1.42, 0.66, 0.72);
+    stache.position.set(xSign * 0.044, 0.056, 0.114);
+    stache.rotation.z = -xSign * 0.28;
+    stache.rotation.y = xSign * 0.18;
+    beardGroup.add(stache);
+
+    const curl = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.055, 8), beardMat);
+    curl.position.set(xSign * 0.095, 0.045, 0.096);
+    curl.rotation.z = xSign * 1.12;
+    curl.rotation.x = 0.24;
+    beardGroup.add(curl);
+  });
+
+  // --- SEAMLESS CURVED FAIR-ISLE KNITTED HAT + HOLLY SPRIG + SWAYING SLOUCH TAIL ---
+  // Thick fluffy shearling brim hugging the brow and wrapping low over the back
+  const hatTrim = createFluffyFurRing(0.118, 0.033, 16, furMat);
+  hatTrim.position.set(0, 0.156, -0.008);
+  hatTrim.rotation.x = -0.16;
   head.add(hatTrim);
 
-  const hatBase = new THREE.Mesh(new THREE.ConeGeometry(0.112, 0.22, 10), hatMat);
-  hatBase.position.set(0, 0.265, -0.012);
-  hatBase.rotation.x = -0.14;
+  // Festive holly leaves + bright crimson winter berries tucked into the hat brim!
+  const hollyGroup = new THREE.Group();
+  hollyGroup.position.set(0.098, 0.164, 0.072);
+  hollyGroup.rotation.set(-0.15, 0.58, -0.2);
+  [
+    { rz: 0.45, rx: 0.1, x: -0.018, y: 0.016 },
+    { rz: -0.52, rx: 0.15, x: 0.02, y: 0.014 },
+    { rz: 0.04, rx: -0.18, x: 0.0, y: 0.028 },
+  ].forEach((lf) => {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 7, 6), hollyLeafMat);
+    leaf.scale.set(0.65, 1.45, 0.24);
+    leaf.position.set(lf.x, lf.y, 0);
+    leaf.rotation.set(lf.rx, 0, lf.rz);
+    hollyGroup.add(leaf);
+  });
+  [
+    [0, 0, 0.01],
+    [-0.012, -0.008, 0.012],
+    [0.012, -0.007, 0.011],
+  ].forEach(([bx, by, bz]) => {
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 6), hollyBerryMat);
+    berry.position.set(bx, by, bz);
+    hollyGroup.add(berry);
+  });
+  head.add(hollyGroup);
+
+  // Smooth sculpted lower knitted hat crown (pulled low over back of head!)
+  const hatCrownProfile = [
+    new THREE.Vector2(0.124, 0.0),
+    new THREE.Vector2(0.128, 0.03),
+    new THREE.Vector2(0.114, 0.085),
+    new THREE.Vector2(0.09, 0.14),
+    new THREE.Vector2(0.064, 0.185),
+    new THREE.Vector2(0.048, 0.21),
+  ];
+  const hatBase = new THREE.Mesh(new THREE.LatheGeometry(hatCrownProfile, 20), hatMat);
+  hatBase.position.set(0, 0.148, -0.01);
+  hatBase.rotation.x = -0.18;
   head.add(hatBase);
 
+  // Seamless rounded ball-joint inside hatTipPivot so swaying tail NEVER separates!
   const hatTipPivot = new THREE.Group();
-  hatTipPivot.position.set(0, 0.355, -0.025);
+  hatTipPivot.position.set(0, 0.342, -0.046);
   head.add(hatTipPivot);
 
-  const hatFlop = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.17, 8), hatMat);
-  hatFlop.position.set(0, 0.06, -0.045);
-  hatFlop.rotation.x = -0.78;
-  hatTipPivot.add(hatFlop);
+  const jointCap = new THREE.Mesh(new THREE.SphereGeometry(0.051, 12, 10), hatMat);
+  hatTipPivot.add(jointCap);
 
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), furMat);
-  pom.position.set(0, 0.105, -0.115);
-  hatTipPivot.add(pom);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.01, 0),
+    new THREE.Vector3(0.012, 0.068, -0.036),
+    new THREE.Vector3(0.034, 0.104, -0.105),
+    new THREE.Vector3(0.052, 0.068, -0.168),
+  ]);
+  const hatTail = new THREE.Mesh(createSlouchHatTailGeometry(tailCurve, 16, 12, 0.052, 0.013), hatMat);
+  hatTipPivot.add(hatTail);
+
+  // Fluffy multi-tuft fuzzy wool pom-pom at the drooping hat tip!
+  const pomGroup = new THREE.Group();
+  pomGroup.position.set(0.054, 0.062, -0.174);
+  const pomCore = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), furMat);
+  pomGroup.add(pomCore);
+  for (let p = 0; p < 7; p++) {
+    const pa = (p / 7) * Math.PI * 2;
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), furMat);
+    tuft.position.set(
+      Math.cos(pa) * 0.02,
+      Math.sin(p * 1.9) * 0.018,
+      Math.sin(pa) * 0.02
+    );
+    pomGroup.add(tuft);
+  }
+  hatTipPivot.add(pomGroup);
 
   // Invisible generous click target so users can easily click any elf to interact!
   const hitMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.24, 0.92, 10),
+    new THREE.CylinderGeometry(0.24, 0.24, 0.94, 10),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitMesh.position.y = 0.46;
+  hitMesh.position.y = 0.47;
   hitMesh.userData.elfId = spec.id;
   root.add(hitMesh);
 
@@ -320,8 +977,8 @@ export function buildArticulatedElf(spec) {
     if (obj.isMesh) obj.userData.elfId = spec.id;
   });
 
-  // Scale elves nicely beside the Chanel gift boxes (~0.78 world units tall — charming storybook scale!)
-  root.scale.setScalar(0.86);
+  // Scale elves nicely beside the Chanel gift boxes (~0.82 world units tall — charming storybook scale!)
+  root.scale.setScalar(0.88);
 
   return {
     root,
@@ -341,8 +998,8 @@ export function buildArticulatedElf(spec) {
 }
 
 /**
- * Builds the mischievous 3D Krampus Elf (200 ❤️ one-time heist character):
- * obsidian-crimson cloak, curved ivory-gold Krampus horns, glowing ember eyes,
+ * Builds the mischievous 3D Krampus Elf (500 ❤️ / 1000 ❤️ heist character):
+ * obsidian-crimson Nordic cloak, curved ivory-gold Krampus horns, glowing ember eyes,
  * and fiery red-amber sparks!
  */
 export function buildKrampusElf() {
@@ -353,25 +1010,30 @@ export function buildKrampusElf() {
     stripeHex: '#8a1820',
     accentHex: '#e6a84c',
     hatHex: '#3c0f16',
-    beardHex: '#2e2428',
+    mittenHex: '#1c0f12',
+    bootHex: '#1a1112',
+    beardHex: '#33292d',
+    irisHex: 0xff4518,
     quotes: [
       '😈 Krampus: ¡Jejeje! Ese regalo ahora tiene nuevo dueño... ¡a correr! 🔥',
     ],
   });
 
   // Curved Krampus horns protruding from head
-  const hornMat = new THREE.MeshPhongMaterial({
+  const hornMat = new THREE.MeshStandardMaterial({
     color: 0xd8b47c,
     emissive: 0x3b1808,
-    emissiveIntensity: 0.3,
-    specular: 0xffe8c2,
-    shininess: 85,
+    emissiveIntensity: 0.28,
+    roughness: 0.32,
+    metalness: 0.25,
   });
   const addHorn = (xSign) => {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.19, 8), hornMat);
-    horn.position.set(xSign * 0.085, 0.21, 0.02);
-    horn.rotation.z = -xSign * 0.48;
-    horn.rotation.x = -0.25;
+    const hornCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(xSign * 0.078, 0.175, 0.025),
+      new THREE.Vector3(xSign * 0.132, 0.245, 0.005),
+      new THREE.Vector3(xSign * 0.145, 0.325, -0.055),
+    ]);
+    const horn = new THREE.Mesh(createSlouchHatTailGeometry(hornCurve, 10, 8, 0.028, 0.006), hornMat);
     krampus.head.add(horn);
   };
   addHorn(-1);
@@ -380,8 +1042,8 @@ export function buildKrampusElf() {
   // Glowing mischievous ember eyes
   const emberMat = new THREE.MeshBasicMaterial({ color: 0xff5a28 });
   [-1, 1].forEach((xSign) => {
-    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), emberMat);
-    ember.position.set(xSign * 0.044, 0.112, 0.106);
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), emberMat);
+    ember.position.set(xSign * 0.044, 0.114, 0.114);
     krampus.head.add(ember);
   });
 
