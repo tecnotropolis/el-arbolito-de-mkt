@@ -314,6 +314,8 @@ function createTopperMesh(topperId) {
     metalness: 0.82,
     roughness: 0.14,
   });
+  let haloColor = 0xffe4a6;
+  let haloScale = 1.55;
 
   if (topperId === 'star') {
     const shape = new THREE.Shape();
@@ -339,12 +341,244 @@ function createTopperMesh(topperId) {
     geom.center();
     const starA = new THREE.Mesh(geom, goldMat);
     const starB = new THREE.Mesh(geom, goldMat);
-    starB.rotation.y = Math.PI / 2; // full 3D sculptural star from EVERY 360° angle!
+    starB.rotation.y = Math.PI / 2;
     group.add(starA, starB);
+  } else if (topperId === 'bethlehem') {
+    // Majestic elongated 8-ray North Star of Bethlehem + faceted diamond center + halo ring
+    const shape = new THREE.Shape();
+    const pts = [
+      [0, 0.34],
+      [0.036, 0.06],
+      [0.15, 0.14],
+      [0.055, 0.025],
+      [0.25, 0],
+      [0.055, -0.025],
+      [0.14, -0.15],
+      [0.036, -0.07],
+      [0, -0.40],
+      [-0.036, -0.07],
+      [-0.14, -0.15],
+      [-0.055, -0.025],
+      [-0.25, 0],
+      [-0.055, 0.025],
+      [-0.15, 0.14],
+      [-0.036, 0.06],
+    ];
+    pts.forEach(([x, y], idx) => {
+      if (idx === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    });
+    shape.closePath();
+    const geom = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    });
+    geom.center();
+    const planeA = new THREE.Mesh(geom, goldMat);
+    const planeB = new THREE.Mesh(geom, goldMat);
+    planeB.rotation.y = Math.PI / 2;
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.085, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4bd, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.08 })
+    );
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.011, 8, 28), goldMat);
+    group.add(planeA, planeB, core, ring);
+    haloColor = 0xfff0b2;
+    haloScale = 1.85;
+  } else if (topperId === 'snowflake_star') {
+    // 6-branched crystalline Arctic Polar Snowflake Star
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0xe6fbff,
+      emissive: 0x5ad8ff,
+      emissiveIntensity: 1.1,
+      metalness: 0.65,
+      roughness: 0.1,
+    });
+    for (let i = 0; i < 6; i++) {
+      const arm = new THREE.Group();
+      arm.rotation.z = (i / 6) * Math.PI * 2;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.30, 6), iceMat);
+      stem.position.y = 0.15;
+      arm.add(stem);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), iceMat);
+      tip.position.y = 0.30;
+      arm.add(tip);
+      [-1, 1].forEach((side) => {
+        const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.11, 5), iceMat);
+        twig.position.set(side * 0.042, 0.20, 0);
+        twig.rotation.z = -side * 0.72;
+        arm.add(twig);
+      });
+      group.add(arm);
+    }
+    const hexCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), iceMat);
+    group.add(hexCore);
+    haloColor = 0x8ce8ff;
+    haloScale = 1.7;
+  } else if (topperId === 'aurora_star') {
+    // Prismatic Galaxy Aurora Star with twin tilted glowing orbital rings!
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xe8fff8,
+      emissive: 0x52ffca,
+      emissiveIntensity: 1.25,
+      metalness: 0.7,
+      roughness: 0.12,
+    });
+    const ringCyan = new THREE.MeshStandardMaterial({
+      color: 0x72ffe0,
+      emissive: 0x20e8b8,
+      emissiveIntensity: 1.35,
+      metalness: 0.6,
+      roughness: 0.18,
+    });
+    const ringViolet = new THREE.MeshStandardMaterial({
+      color: 0xdca0ff,
+      emissive: 0x9c4cff,
+      emissiveIntensity: 1.3,
+      metalness: 0.6,
+      roughness: 0.18,
+    });
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 12; i++) {
+      const r = i % 2 === 0 ? 0.21 : 0.07;
+      const a = (i * Math.PI) / 6 + Math.PI / 2;
+      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    starShape.closePath();
+    const sGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.01, bevelSegments: 2 });
+    sGeo.center();
+    const sA = new THREE.Mesh(sGeo, coreMat);
+    const sB = new THREE.Mesh(sGeo, coreMat);
+    sB.rotation.y = Math.PI / 2;
+    const orbit1 = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.015, 8, 32), ringCyan);
+    orbit1.rotation.set(0.65, 0.35, 0.2);
+    const orbit2 = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.014, 8, 32), ringViolet);
+    orbit2.rotation.set(-0.72, -0.4, 0.85);
+    group.add(sA, sB, orbit1, orbit2);
+    haloColor = 0x7effe0;
+    haloScale = 1.85;
+  } else if (topperId === 'crown_star') {
+    // Royal Golden Crown studded with Ruby & Emerald gems + mini star crest!
+    const rubyMat = new THREE.MeshStandardMaterial({ color: 0xff3248, emissive: 0xd4142c, emissiveIntensity: 1.1, roughness: 0.12, metalness: 0.3 });
+    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x36ee88, emissive: 0x16a858, emissiveIntensity: 1.0, roughness: 0.12, metalness: 0.3 });
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.11, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xfbe29b, emissive: 0xd69624, emissiveIntensity: 0.75, metalness: 0.88, roughness: 0.18, side: THREE.DoubleSide }));
+    band.position.y = -0.05;
+    group.add(band);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 8, 22), goldMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.10;
+    group.add(rim);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.16, 5), goldMat);
+      prong.position.set(Math.cos(a) * 0.175, 0.075, Math.sin(a) * 0.175);
+      prong.rotation.z = -Math.cos(a) * 0.18;
+      prong.rotation.x = Math.sin(a) * 0.18;
+      group.add(prong);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), goldMat);
+      pearl.position.set(Math.cos(a) * 0.195, 0.16, Math.sin(a) * 0.195);
+      group.add(pearl);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), i % 2 === 0 ? rubyMat : emeraldMat);
+      gem.position.set(Math.cos(a) * 0.185, -0.05, Math.sin(a) * 0.185);
+      group.add(gem);
+    }
+    const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldMat);
+    crest.position.y = 0.21;
+    group.add(crest);
+    haloColor = 0xffd970;
+    haloScale = 1.75;
+  } else if (topperId === 'comet_star') {
+    // Blazing Shooting Comet Star with sweeping stardust tail & orbiting mini-stars!
+    const cometMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5d6,
+      emissive: 0xffa638,
+      emissiveIntensity: 1.25,
+      metalness: 0.75,
+      roughness: 0.12,
+    });
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.22 : 0.085;
+      const a = (i * Math.PI) / 5 + Math.PI / 2;
+      if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    shape.closePath();
+    const sGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.012, bevelSegments: 2 });
+    sGeo.center();
+    const headA = new THREE.Mesh(sGeo, cometMat);
+    const headB = new THREE.Mesh(sGeo, cometMat);
+    headB.rotation.y = Math.PI / 2;
+    headA.position.set(0.06, 0.06, 0);
+    headB.position.set(0.06, 0.06, 0);
+    group.add(headA, headB);
+
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.02, 0.04, 0),
+      new THREE.Vector3(-0.14, 0.02, 0.08),
+      new THREE.Vector3(-0.28, -0.10, -0.02),
+      new THREE.Vector3(-0.36, -0.24, -0.08),
+    ]);
+    const tailMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(tailCurve, 16, 0.028, 8, false),
+      new THREE.MeshStandardMaterial({ color: 0xffd288, emissive: 0xff7c28, emissiveIntensity: 1.15, transparent: true, opacity: 0.88 })
+    );
+    group.add(tailMesh);
+    [
+      [-0.18, 0.14, 0.06],
+      [-0.26, -0.02, -0.09],
+      [0.20, -0.10, 0.07],
+    ].forEach(([mx, my, mz]) => {
+      const mini = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), goldMat);
+      mini.position.set(mx, my, mz);
+      group.add(mini);
+    });
+    haloColor = 0xffc66e;
+    haloScale = 1.85;
+  } else if (topperId === 'angel_star') {
+    // Celestial Golden Christmas Angel with spread luminous wings & floating halo!
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0xfffaf0,
+      emissive: 0xffe4a8,
+      emissiveIntensity: 1.1,
+      metalness: 0.55,
+      roughness: 0.16,
+      side: THREE.DoubleSide,
+    });
+    const gown = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.30, 12), goldMat);
+    gown.position.y = -0.07;
+    group.add(gown);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), wingMat);
+    head.position.y = 0.13;
+    group.add(head);
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.011, 8, 22), goldMat);
+    haloRing.rotation.x = Math.PI / 2 - 0.15;
+    haloRing.position.y = 0.23;
+    group.add(haloRing);
+    [-1, 1].forEach((side) => {
+      const wShape = new THREE.Shape();
+      wShape.moveTo(0, 0.04);
+      wShape.quadraticCurveTo(side * 0.16, 0.19, side * 0.28, 0.13);
+      wShape.quadraticCurveTo(side * 0.24, -0.02, side * 0.14, -0.12);
+      wShape.quadraticCurveTo(side * 0.06, -0.06, 0, -0.04);
+      wShape.closePath();
+      const wGeo = new THREE.ExtrudeGeometry(wShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 });
+      const wing = new THREE.Mesh(wGeo, wingMat);
+      wing.position.set(side * 0.02, 0.02, -0.03);
+      wing.rotation.y = -side * 0.32;
+      group.add(wing);
+    });
+    haloColor = 0xfff2c6;
+    haloScale = 1.9;
   } else if (topperId === 'diamond') {
     const geom = new THREE.OctahedronGeometry(0.18, 0);
     geom.scale(0.78, 1.45, 0.78);
     group.add(new THREE.Mesh(geom, goldMat));
+    haloColor = 0xd6f4ff;
   } else if (topperId === 'heart') {
     const s = new THREE.Shape();
     s.moveTo(0, -0.15);
@@ -361,6 +595,7 @@ function createTopperMesh(topperId) {
     });
     geom.center();
     group.add(new THREE.Mesh(geom, goldMat));
+    haloColor = 0xffd0c0;
   } else if (topperId === 'moon') {
     const s = new THREE.Shape();
     s.absarc(0, 0, 0.2, 0.35, Math.PI * 2 - 0.35, false);
@@ -375,26 +610,39 @@ function createTopperMesh(topperId) {
     geom.center();
     group.add(new THREE.Mesh(geom, goldMat));
   } else {
-    group.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat));
+    // Upgraded sculpted 6-petal Golden Winter Flower!
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), goldMat);
+      petal.scale.set(0.62, 1.35, 0.42);
+      petal.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0);
+      petal.rotation.z = a - Math.PI / 2;
+      group.add(petal);
+    }
+    const center = new THREE.Mesh(
+      new THREE.SphereGeometry(0.068, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfff8e8, emissive: 0xffe49e, emissiveIntensity: 1.25 })
+    );
+    group.add(center);
   }
 
   const glowTex = createGlowTexture();
   const outerHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: glowTex,
-      color: 0xffe4a6,
+      color: haloColor,
       transparent: true,
       opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  outerHalo.scale.set(1.55, 1.55, 1);
+  outerHalo.scale.set(haloScale, haloScale, 1);
   outerHalo.name = 'topperHalo';
   group.add(outerHalo);
 
   const hitSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 8, 8),
+    new THREE.SphereGeometry(0.36, 8, 8),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   hitSphere.userData.treePart = 'topper';

@@ -3,7 +3,7 @@
  * Super-affordable Heart (❤️) prices so every participant can build armies,
  * defend their territory, and enjoy epic multiplayer territory battles!
  */
-export const GARDEN_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours
+export const GARDEN_COOLDOWN_MS = 1 * 60 * 60 * 1000; // 1 hour
 export const GARDEN_REWARD_HEARTS = 100;
 export const TERRITORY_REPAIR_COST = 10;
 

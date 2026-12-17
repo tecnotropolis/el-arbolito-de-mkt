@@ -1401,7 +1401,7 @@ export function createChristmasBattleController({
       const note = document.createElement('p');
       note.className = 'drawer__sub';
       note.style.marginTop = '8px';
-      note.textContent = 'Inicia sesión para formar tu ejército, cosechar +100 ❤️ cada 6h en el Jardín de Popó y asediar castillos enemigos.';
+      note.textContent = 'Inicia sesión para formar tu ejército, cosechar +100 ❤️ cada 1h en el Jardín de Popó y asediar castillos enemigos.';
       selectedCardEl.appendChild(note);
       return;
     }
@@ -1634,13 +1634,13 @@ export function createChristmasBattleController({
     if (!me) {
       gardenBoxEl.innerHTML = `
         <div class="garden-stage">💩🌱</div>
-        <h3>Jardín Mágico de Popó (+${GARDEN_REWARD_HEARTS} ❤️ cada 6h)</h3>
-        <p class="drawer__sub">Inicia sesión para sembrar popó diario en tu jardín y cosechar 100 Corazones cada 6 horas.</p>
+        <h3>Jardín Mágico de Popó (+${GARDEN_REWARD_HEARTS} ❤️ cada 1h)</h3>
+        <p class="drawer__sub">Inicia sesión para sembrar popó en tu jardín y cosechar 100 Corazones cada 1 hora.</p>
         <button type="button" class="btn btn--primary" id="btn-garden-login">✦ Ingresar</button>
       `;
       gardenBoxEl.querySelector('#btn-garden-login')?.addEventListener('click', () => {
         dialog.close();
-        openAuthModal?.('Inicia sesión para sembrar en tu Jardín de Popó (+100 ❤️ cada 6 horas).');
+        openAuthModal?.('Inicia sesión para sembrar en tu Jardín de Popó (+100 ❤️ cada 1 hora).');
       });
       return;
     }
@@ -1665,13 +1665,13 @@ export function createChristmasBattleController({
 
     gardenBoxEl.innerHTML = `
       <div class="garden-stage">${stageIcon}</div>
-      <h3 class="garden-title">Jardín Diario de Popó de ${me.name}</h3>
+      <h3 class="garden-title">Jardín de Popó de ${me.name}</h3>
       <p class="garden-status">${stageLabel}</p>
       <div class="garden-progress-track" aria-hidden="true">
         <div class="garden-progress-fill" style="width:${isReady ? 100 : pct}%"></div>
       </div>
       <div class="garden-meta">
-        <span>❤️ Recompensa: <strong>+${GARDEN_REWARD_HEARTS} Corazones</strong> cada 6 horas</span>
+        <span>❤️ Recompensa: <strong>+${GARDEN_REWARD_HEARTS} Corazones</strong> cada 1 hora</span>
         <span>🌾 Cosechas totales: <strong>${b.garden.harvestCount}</strong></span>
       </div>
       <button type="button" id="btn-garden-action" class="btn btn--primary btn--full" ${plantedAt && !isReady ? 'disabled' : ''}>

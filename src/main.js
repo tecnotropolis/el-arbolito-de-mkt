@@ -1056,18 +1056,46 @@ function renderTreePickers() {
         : '🚂 Incluye locomotora líder + 1 vagón inicial. Compra hasta 5 vagones extra en la Boutique de Corazones ❤️.';
   }
 
-  // Toppers
+  // Toppers (Estrellas 3D — a la venta tanto en la Tienda ❤️ como directamente aquí en Decorar!)
   el.topperGrid.innerHTML = '';
+  const myRecForToppers = getOwnParticipantRecord();
+  const ownedToppersSet = new Set(Array.isArray(myRecForToppers?.ownedToppers) ? myRecForToppers.ownedToppers : []);
+  if (state.tree.topper && state.tree.topper !== 'none') ownedToppersSet.add(state.tree.topper);
+
   TOPPERS.forEach((top) => {
+    const isFree = !top.price || top.price <= 0;
+    const isOwned = isFree || ownedToppersSet.has(top.id);
+    const isActive = state.tree.topper === top.id;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'option-card';
+    btn.className = `option-card option-card--star${!isOwned ? ' option-card--for-sale' : ''}`;
     btn.setAttribute('role', 'radio');
-    btn.setAttribute('aria-checked', String(state.tree.topper === top.id));
-    btn.innerHTML = `<span class="option-card__icon">${top.icon}</span><span class="option-card__title">${top.name[lang]}</span>`;
+    btn.setAttribute('aria-checked', String(isActive));
+    const badgeHtml = isFree
+      ? `<span class="option-card__tag">Gratis</span>`
+      : isActive
+        ? `<span class="option-card__tag option-card__tag--active">★ Activa</span>`
+        : isOwned
+          ? `<span class="option-card__tag option-card__tag--owned">✓ Tuya</span>`
+          : `<span class="option-card__tag option-card__tag--price">❤️ ${top.price}</span>`;
+    btn.innerHTML = `
+      <span class="option-card__icon">${top.icon}</span>
+      <span class="option-card__title">${top.name[lang]}</span>
+      ${badgeHtml}
+    `;
     btn.addEventListener('click', () => {
-      state.tree.topper = top.id;
-      applyThemeAndTree();
+      if (isOwned) {
+        sound.playSoftClick();
+        state.tree.topper = top.id;
+        applyThemeAndTree();
+        renderTreePickers();
+        return;
+      }
+      const shopItem = SHOP_ITEMS.find((it) => it.id === top.shopId || (it.effect?.type === 'topper' && it.effect?.value === top.id));
+      if (shopItem) {
+        sound.playSoftClick();
+        redeemShopItem(shopItem);
+      }
     });
     el.topperGrid.appendChild(btn);
   });
@@ -2597,7 +2625,7 @@ function renderShopUI() {
       battleBanner.innerHTML = `
         <div class="shop-battle-launcher__text">
           <strong>⚔️🗺️ Mapa de Batalla de Territorios</strong>
-          <span>Despliega tu ejército, ataca otros árboles y cosecha +100 ❤️ cada 6h en el Jardín de Popó.</span>
+          <span>Despliega tu ejército, ataca otros árboles y cosecha +100 ❤️ cada 1h en el Jardín de Popó.</span>
         </div>
         <div class="shop-battle-launcher__btns">
           <button type="button" class="btn btn--primary" id="btn-shop-open-battle-map">🗺️ Abrir Mapa de Batalla</button>
@@ -3635,11 +3663,27 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
     pendingResetCount: Number(fresh.pendingResetCount) || 0,
     passwordResetRequests: Array.isArray(fresh.passwordResetRequests) ? fresh.passwordResetRequests : [],
     battleLog: Array.isArray(fresh.battleLog) ? fresh.battleLog : [],
-    gardenCooldownMs: Number(fresh.gardenCooldownMs) || 6 * 60 * 60 * 1000,
+    gardenCooldownMs: Number(fresh.gardenCooldownMs) || 1 * 60 * 60 * 1000,
+    latestBonusNotice: fresh.latestBonusNotice || null,
   };
   CommunityStore.save(community);
   syncOwnStateFromCommunity();
   updateGiftQuotaBanner();
+
+  // Show one-time celebratory notification for global gift bonuses (e.g. Día del Popó +200 ❤️!)
+  if (currentUser?.id && community.latestBonusNotice?.id) {
+    const seenKey = `mi_arbol_seen_bonus_${currentUser.id}_${community.latestBonusNotice.id}`;
+    try {
+      if (!localStorage.getItem(seenKey)) {
+        localStorage.setItem(seenKey, '1');
+        sound.playSparkle();
+        treeScene.triggerMagicWave();
+        showToast(community.latestBonusNotice.message, 10500);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   // Handle ?tree=<participantId> deep links once participants hydrate
   if (!handledDeepLink) {
@@ -3662,6 +3706,7 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   treeScene.updateTree(displayedTree);
   treeScene.updateGifts(displayedGifts, animateNewGiftId);
   updateCopyAndSummary();
+  renderTreePickers();
   renderCommunityUI();
   renderShopUI();
   battleController?.sync?.();

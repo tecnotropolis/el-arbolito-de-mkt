@@ -12,12 +12,18 @@ export const GLAZES = [
 ];
 
 export const TOPPERS = [
-  { id: 'none', icon: '✕', name: { es: 'Sin estrella', en: 'No topper', pt: 'Sem estrela' } },
-  { id: 'star', icon: '★', name: { es: 'Estrella', en: 'Star', pt: 'Estrela' } },
-  { id: 'diamond', icon: '◆', name: { es: 'Diamante', en: 'Diamond', pt: 'Diamante' } },
-  { id: 'heart', icon: '♥', name: { es: 'Corazón', en: 'Heart', pt: 'Coração' } },
-  { id: 'moon', icon: '☾', name: { es: 'Luna', en: 'Moon', pt: 'Lua' } },
-  { id: 'flower', icon: '✿', name: { es: 'Flor', en: 'Flower', pt: 'Flor' } },
+  { id: 'none', icon: '✕', price: 0, name: { es: 'Sin estrella', en: 'No topper', pt: 'Sem estrela' } },
+  { id: 'star', icon: '⭐', price: 8, shopId: 'shop-topper-star', name: { es: 'Estrella Dorada', en: 'Golden Star', pt: 'Estrela Dourada' } },
+  { id: 'bethlehem', icon: '🌟', price: 12, shopId: 'shop-topper-bethlehem', name: { es: 'Estrella de Belén', en: 'Bethlehem Star', pt: 'Estrela de Belém' } },
+  { id: 'snowflake_star', icon: '❄️', price: 15, shopId: 'shop-topper-snowflake', name: { es: 'Estrella Polar', en: 'Polar Star', pt: 'Estrela Polar' } },
+  { id: 'aurora_star', icon: '🌠', price: 18, shopId: 'shop-topper-aurora', name: { es: 'Estrella Aurora', en: 'Aurora Star', pt: 'Estrela Aurora' } },
+  { id: 'crown_star', icon: '👑', price: 20, shopId: 'shop-topper-crown', name: { es: 'Corona Real', en: 'Royal Crown', pt: 'Coroa Real' } },
+  { id: 'comet_star', icon: '☄️', price: 22, shopId: 'shop-topper-comet', name: { es: 'Estrella Cometa', en: 'Comet Star', pt: 'Estrela Cometa' } },
+  { id: 'angel_star', icon: '👼', price: 25, shopId: 'shop-topper-angel', name: { es: 'Ángel Luminoso', en: 'Luminous Angel', pt: 'Anjo Luminoso' } },
+  { id: 'diamond', icon: '💎', price: 15, shopId: 'shop-topper-diamond', name: { es: 'Diamante Hielo', en: 'Ice Diamond', pt: 'Diamante Gelo' } },
+  { id: 'heart', icon: '💛', price: 10, shopId: 'shop-topper-heart', name: { es: 'Corazón Oro', en: 'Gold Heart', pt: 'Coração Ouro' } },
+  { id: 'moon', icon: '🌙', price: 10, shopId: 'shop-topper-moon', name: { es: 'Luna Nórdica', en: 'Nordic Moon', pt: 'Lua Nórdica' } },
+  { id: 'flower', icon: '✿', price: 8, shopId: 'shop-topper-flower', name: { es: 'Flor Invernal', en: 'Winter Flower', pt: 'Flor Invernal' } },
 ];
 
 export const LIGHT_MODES = [

@@ -5230,4 +5230,77 @@ dialog.modal.modal--battle {
   background: linear-gradient(155deg, rgba(20, 44, 74, 0.88), rgba(12, 24, 44, 0.92));
 }
 
+/* ============================================================================
+   DECORAR — STAR TOPPER SHOWCASE & CORAZONES PRICE BADGES
+   ============================================================================ */
+.card-grid--stars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.option-card--star {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px 6px;
+  text-align: center;
+  min-height: 82px;
+}
+
+.option-card--star .option-card__icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.option-card--star .option-card__title {
+  font-size: 0.72rem;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.option-card--for-sale {
+  border-color: rgba(244, 198, 92, 0.48);
+  background: linear-gradient(180deg, rgba(48, 34, 18, 0.56), rgba(20, 18, 28, 0.74));
+}
+
+.option-card--for-sale:hover {
+  border-color: rgba(255, 224, 132, 0.9);
+  box-shadow: 0 4px 14px rgba(244, 188, 68, 0.25);
+}
+
+.option-card__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.option-card__tag--price {
+  background: linear-gradient(135deg, #ffe28c, #d48c20);
+  color: #241204;
+  box-shadow: 0 2px 6px rgba(232, 168, 46, 0.35);
+}
+
+.option-card__tag--owned {
+  background: rgba(58, 206, 126, 0.22);
+  border: 1px solid rgba(92, 238, 158, 0.5);
+  color: #a6ffd0;
+}
+
+.option-card__tag--active {
+  background: rgba(255, 224, 120, 0.26);
+  border: 1px solid rgba(255, 228, 134, 0.8);
+  color: #fff3bc;
+}
+
+
 

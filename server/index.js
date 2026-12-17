@@ -48,7 +48,18 @@ const GLOBAL_BONUSES = [
     amount: 100,
     label: '⚔️👑 Bonus Lords Christmas Battle para todos (+100 ❤️)',
   },
+  {
+    id: 'bonus_200_dia_del_popo_v3',
+    amount: 200,
+    label: '💩🎁 ¡Feliz Día del Popó! Regalo especial para todos (+200 ❤️)',
+  },
 ];
+const LATEST_BONUS_NOTICE = {
+  id: 'bonus_200_dia_del_popo_v3',
+  title: '💩🎁 ¡Feliz Día del Popó! +200 Corazones ❤️',
+  message:
+    '💩🎁 ¡Feliz Día del Popó! Recibiste un regalo de +200 ❤️ Corazones. Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 hora y llegaron nuevas Estrellas 3D a la Tienda y Decorar ⭐🎄',
+};
 const MAX_GIFTS_SENT_PER_USER = 5;
 const KRAMPUS_PRICE = 200;
 const SUPER_KRAMPUS_PRICE = 500;
@@ -80,10 +91,10 @@ const BARE_TREE_CONFIG = {
   companions: [],
 };
 
-// Christmas Battle & Daily Poop Garden economy (authoritative server rules)
+// Christmas Battle & Daily Poop Garden economy (authoritative server rules: +100 ❤️ every 1 hour!)
 const GARDEN_COOLDOWN_MS = Math.max(
   1000,
-  Number(process.env.BATTLE_GARDEN_COOLDOWN_MS) || 6 * 60 * 60 * 1000
+  Number(process.env.BATTLE_GARDEN_COOLDOWN_MS) || 1 * 60 * 60 * 1000
 );
 const GARDEN_REWARD_HEARTS = 100;
 const TERRITORY_REPAIR_COST = 10;
@@ -263,13 +274,19 @@ async function loadInitialDb() {
         schemaVersion: 3,
         version: Number(parsed.version) || 1,
         updatedAt: parsed.updatedAt || new Date().toISOString(),
-        participants: parsed.participants.map((p) => ({
-          ...p,
-          role: isEmailAdmin(p.email) ? 'admin' : 'member',
-          giftsSentCount: Number(p.giftsSentCount) || 0,
-          usedSuperKrampus: Boolean(p.usedSuperKrampus),
-          appliedBonuses: { ...(p.appliedBonuses || {}) },
-        })),
+        participants: parsed.participants.map((p) => {
+          const curTop = p.treeConfig?.topper;
+          const ownedSet = new Set(Array.isArray(p.ownedToppers) ? p.ownedToppers : []);
+          if (curTop && curTop !== 'none') ownedSet.add(String(curTop));
+          return {
+            ...p,
+            role: isEmailAdmin(p.email) ? 'admin' : 'member',
+            giftsSentCount: Number(p.giftsSentCount) || 0,
+            usedSuperKrampus: Boolean(p.usedSuperKrampus),
+            appliedBonuses: { ...(p.appliedBonuses || {}) },
+            ownedToppers: Array.from(ownedSet),
+          };
+        }),
         chat: Array.isArray(parsed.chat) ? parsed.chat : [],
         krampusLog: Array.isArray(parsed.krampusLog) ? parsed.krampusLog : [],
         battleLog: Array.isArray(parsed.battleLog) ? parsed.battleLog : [],
@@ -304,9 +321,11 @@ async function loadInitialDb() {
       if (totalBonusGrants > 0) {
         dbState.version += 1;
         dbState.updatedAt = nowIso;
-        const msgText = newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
-          ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
-          : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
+        const msgText = newlyAppliedBonusIds.has('bonus_200_dia_del_popo_v3')
+          ? '💩🎁✨ ¡FELIZ DÍA DEL POPÓ! Todos los participantes recibieron un regalo especial de +200 Corazones ❤️. ¡Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 HORA y ya están a la venta las nuevas Estrellas 3D en la Tienda y en Decorar! ⭐🎄'
+          : newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
+            ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
+            : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
         dbState.chat.unshift({
           id: `chat-bonus-${Date.now()}`,
           type: 'system_notice',
@@ -766,6 +785,7 @@ function buildSanitizedSnapshot(viewerId) {
         ? {
             hearts: Number(p.hearts) || 0,
             heartsHistory: Array.isArray(p.heartsHistory) ? p.heartsHistory : [],
+            ownedToppers: Array.isArray(p.ownedToppers) ? p.ownedToppers : [],
             usedKrampus: Boolean(p.usedKrampus),
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             giftsSentCount: sentCount,
@@ -812,6 +832,7 @@ function buildSanitizedSnapshot(viewerId) {
     isPublicRevealOpen: isApprovedViewer && isPublicRevealOpen,
     maxGiftsPerUser: MAX_GIFTS_SENT_PER_USER,
     gardenCooldownMs: GARDEN_COOLDOWN_MS,
+    latestBonusNotice: isApprovedViewer ? LATEST_BONUS_NOTICE : null,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
     viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
@@ -1829,10 +1850,30 @@ async function handleApi(req, res, url) {
         }
       }
 
+      if (effect.type === 'topper') {
+        target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
+        const starVal = String(effect.value || '');
+        if (buyer.id === target.id && target.ownedToppers.includes(starVal)) {
+          target.treeConfig.topper = starVal;
+          notifyAllClients('tree_updated', { participantId: target.id });
+          return sendJson(res, 200, {
+            ok: true,
+            alreadyOwned: true,
+            snapshot: buildSanitizedSnapshot(buyer.id),
+          });
+        }
+      }
+
       buyer.hearts -= price;
       if (effect.type === 'baubles') target.treeConfig.baubles = effect.value;
       if (effect.type === 'lights') target.treeConfig.lights = effect.value;
-      if (effect.type === 'topper') target.treeConfig.topper = effect.value;
+      if (effect.type === 'topper') {
+        target.treeConfig.topper = effect.value;
+        target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
+        if (effect.value && effect.value !== 'none' && !target.ownedToppers.includes(effect.value)) {
+          target.ownedToppers.push(effect.value);
+        }
+      }
       if (effect.type === 'glaze') target.treeConfig.glaze = effect.value;
       if (effect.type === 'atmosphere') target.treeConfig.atmosphere = effect.value;
       if (effect.type === 'companion') {
@@ -2049,7 +2090,7 @@ async function handleApi(req, res, url) {
         }
         return sendJson(res, 400, {
           ok: false,
-          error: '🌱 Ya tienes popó sembrado creciendo en tu jardín. Espera a completar las 6 horas para cosechar +100 ❤️.',
+          error: '🌱 Ya tienes popó sembrado creciendo en tu jardín. Espera a completar 1 hora para cosechar +100 ❤️.',
         });
       }
       b.garden.plantedAt = now;
@@ -2058,7 +2099,7 @@ async function handleApi(req, res, url) {
         ok: true,
         plantedAt: now,
         readyAt: now + GARDEN_COOLDOWN_MS,
-        message: '💩🌱 ¡Popó sembrado en tu jardín navideño! En 6 horas podrás cosechar +100 ❤️.',
+        message: '💩🌱 ¡Popó sembrado en tu jardín navideño! En 1 hora podrás cosechar +100 ❤️.',
         snapshot: buildSanitizedSnapshot(user.id),
       });
     } catch (err) {
