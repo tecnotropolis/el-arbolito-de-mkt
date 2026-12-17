@@ -5193,6 +5193,12 @@ dialog.modal.modal--battle {
   top: 122px;
 }
 
+@media (max-width: 899px) {
+  .defense-alert-banner.is-below-visiting {
+    top: calc(184px + env(safe-area-inset-top));
+  }
+}
+
 .defense-alert-banner[hidden] {
   display: none;
 }
