@@ -735,56 +735,52 @@ export class TreeScene {
     this.houseEntries = [];
     if (clean.length === 0) return;
 
-    // Small, charming 3D cottages fixed along the distant snowy horizon (left & right behind the tree)
+    // Small, charming 3D cottages grounded directly on the snowy floor (y=0) behind the tree — NEVER floating!
     const slots = {
       cabin_nordic: {
         url: './houses/cabin_nordic.glb',
-        x: -3.95,
-        y: 0.24,
-        z: -6.2,
-        rotY: 0.26,
-        height: 1.08,
-        smokeOffset: [0.28, 0.96, 0.02],
-        glowY: 0.42,
+        x: -3.15,
+        y: -0.03,
+        z: -2.85,
+        rotY: 0.36,
+        height: 0.96,
+        smokeOffset: [0.24, 0.86, 0.02],
+        glowY: 0.38,
       },
       gingerbread_mansion: {
         url: './houses/gingerbread_mansion.glb',
-        x: -2.25,
-        y: 0.2,
-        z: -6.8,
-        rotY: 0.14,
-        height: 1.16,
-        smokeOffset: [0.18, 1.04, 0.02],
-        glowY: 0.46,
+        x: -1.85,
+        y: -0.03,
+        z: -3.75,
+        rotY: 0.18,
+        height: 0.92,
+        smokeOffset: [0.16, 0.84, 0.02],
+        glowY: 0.36,
       },
       victorian_manor: {
         url: './houses/victorian_manor.glb',
-        x: 2.35,
-        y: 0.2,
-        z: -6.7,
-        rotY: -0.15,
-        height: 1.18,
-        smokeOffset: [-0.1, 1.05, 0.02],
-        glowY: 0.48,
+        x: 2.05,
+        y: -0.03,
+        z: -3.55,
+        rotY: -0.22,
+        height: 0.96,
+        smokeOffset: [-0.08, 0.88, 0.02],
+        glowY: 0.38,
       },
       alpine_palace: {
         url: './houses/alpine_palace.glb',
-        x: 4.05,
-        y: 0.28,
-        z: -6.2,
-        rotY: -0.26,
-        height: 1.32,
-        smokeOffset: [0.24, 1.16, 0.02],
-        glowY: 0.54,
+        x: 3.35,
+        y: -0.03,
+        z: -2.75,
+        rotY: -0.38,
+        height: 1.08,
+        smokeOffset: [0.2, 0.96, 0.02],
+        glowY: 0.44,
       },
     };
 
     const glowTex = createGlowTexture();
-    const snowMoundMat = new THREE.MeshStandardMaterial({
-      color: 0xf0f6ff,
-      roughness: 0.88,
-      metalness: 0.02,
-    });
+    const shadowTex = createSoftContactShadowTexture();
 
     clean.forEach((houseId, idx) => {
       const slot = slots[houseId];
@@ -794,14 +790,23 @@ export class TreeScene {
       root.position.set(slot.x, slot.y, slot.z);
       root.rotation.y = slot.rotY;
 
-      // Delicate snow-drift foundation collar so the small cottage sits nestled in the winter background
-      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.94, 0.12, 16), snowMoundMat);
-      mound.position.y = 0.03;
-      mound.scale.set(1.12, 1, 0.72);
-      root.add(mound);
+      // Soft transparent snow-ambient contact shadow so the house integrates seamlessly into the snow floor (ZERO solid white disc!)
+      const contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(slot.height * 1.48, slot.height * 1.05),
+        new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          color: 0x3b4d6b,
+          transparent: true,
+          opacity: 0.52,
+          depthWrite: false,
+        })
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      contactShadow.position.y = 0.015;
+      root.add(contactShadow);
 
       const modelHolder = new THREE.Group();
-      modelHolder.position.y = 0.04;
+      modelHolder.position.y = 0.0;
       root.add(modelHolder);
 
       // Warm cozy amber window glow halo (intensifies dramatically at night!)
@@ -810,13 +815,13 @@ export class TreeScene {
           map: glowTex,
           color: 0xffc86b,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.24,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      winGlow.position.set(0, slot.glowY, 0.24);
-      winGlow.scale.set(1.15, 0.92, 1);
+      winGlow.position.set(0, slot.glowY, 0.2);
+      winGlow.scale.set(0.95, 0.76, 1);
       root.add(winGlow);
 
       // Soft rising 3D chimney smoke puffs scaled proportionally to small cottages
@@ -827,11 +832,11 @@ export class TreeScene {
             map: glowTex,
             color: 0xeef4ff,
             transparent: true,
-            opacity: 0.3,
+            opacity: 0.26,
             depthWrite: false,
           })
         );
-        puff.scale.set(0.14, 0.14, 1);
+        puff.scale.set(0.12, 0.12, 1);
         root.add(puff);
         smokePuffs.push({ mesh: puff, phase: (s / 4) + idx * 0.17 });
       }
