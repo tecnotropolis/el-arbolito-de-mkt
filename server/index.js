@@ -1272,12 +1272,11 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 2. Real-time Server-Sent Events stream
+  // 2. Real-time Server-Sent Events stream (HTTP/2 compliant — no forbidden Connection header!)
   if (pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     });
     res.flushHeaders?.();

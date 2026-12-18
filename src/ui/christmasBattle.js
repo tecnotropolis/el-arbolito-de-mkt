@@ -905,11 +905,15 @@ export function createChristmasBattleController({
     }
     setActiveTab('map');
     requestAnimationFrame(() => {
-      const m = ensureMap3D();
-      m?.resize();
-      syncMap3DState();
-      m?.playSupremeBoss(bossEvent);
-      startMapLoop();
+      try {
+        const m = ensureMap3D();
+        m?.resize();
+        syncMap3DState();
+        m?.playSupremeBoss(bossEvent);
+        startMapLoop();
+      } catch (err) {
+        console.warn('[BattleMap3D] boss animation warning:', err);
+      }
     });
   }
 
@@ -939,12 +943,16 @@ export function createChristmasBattleController({
       }
       setActiveTab(defaultTab);
       requestAnimationFrame(() => {
-        const m = ensureMap3D();
-        m?.resize();
-        syncMap3DState();
-        if (focusTerritoryId) m?.focusTerritory(focusTerritoryId);
-        else m?.resetView();
-        startMapLoop();
+        try {
+          const m = ensureMap3D();
+          m?.resize();
+          syncMap3DState();
+          if (focusTerritoryId) m?.focusTerritory(focusTerritoryId);
+          else m?.resetView();
+          startMapLoop();
+        } catch (err) {
+          console.warn('[BattleMap3D] open warning:', err);
+        }
       });
     },
     sync() {
