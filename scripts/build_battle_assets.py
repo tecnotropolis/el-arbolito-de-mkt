@@ -94,7 +94,7 @@ def extract_chroma_rgba(img_path, out_size=640):
     return square.resize((out_size, out_size), Image.LANCZOS)
 
 
-def build_relief_glb(front_rgba, back_rgba, out_glb, grid_res=72, depth_scale=0.38):
+def build_relief_glb(front_rgba, back_rgba, out_glb, grid_res=34, depth_scale=0.38):
     """Builds a solid, closed, front+back volumetric 3D citadel GLB with embedded JPEG texture."""
     # Combine front (left half) and back (right half) into one crisp atlas
     tex_w, tex_h = 1024, 512

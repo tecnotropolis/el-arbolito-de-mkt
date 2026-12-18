@@ -53,12 +53,17 @@ const GLOBAL_BONUSES = [
     amount: 200,
     label: '💩🎁 ¡Feliz Día del Popó! Regalo especial para todos (+200 ❤️)',
   },
+  {
+    id: 'bonus_500_lastetasdetikttok_v4',
+    amount: 500,
+    label: '🎁❤️ Bono de 500 corazones por lastetasdetikttok (+500 ❤️)',
+  },
 ];
 const LATEST_BONUS_NOTICE = {
-  id: 'notice_mega_update_v4',
-  title: '🎄✨ ¡Súper Actualización Navideña!',
+  id: 'notice_bonus_500_lastetasdetikttok_v5',
+  title: '🎁❤️ BONO DE 500 CORAZONES POR LASTETASDETIKTTOK',
   message:
-    '🏡 ¡Ya puedes comprar Casas 3D realistas en la Tienda! ☀️🌙 Ciclo Día/Noche cada 15 min · 🎅 Personajes con articulaciones fluidas · ⚔️ Mapa de Batalla 3D con Santas Zombis con Bazucas y Unicornios Carnívoros · 🏷️ ¡Nueva sección "Vender Regalos" para vender y comprar regalos sorpresa! 🎁',
+    '🎉✨ ¡Bono de 500 corazones por lastetasdetikttok! Todos los participantes acaban de recibir +500 ❤️ Corazones de regalo. ¡Disfrútalos en Casas 3D, en "Vender Regalos" o en el nuevo Mapa de Batalla 3D! 🎄⚔️',
   actionTab: 'houses',
 };
 const MAX_GIFTS_PER_HOUR = 5;
@@ -382,11 +387,13 @@ async function loadInitialDb() {
       if (totalBonusGrants > 0) {
         dbState.version += 1;
         dbState.updatedAt = nowIso;
-        const msgText = newlyAppliedBonusIds.has('bonus_200_dia_del_popo_v3')
-          ? '💩🎁✨ ¡FELIZ DÍA DEL POPÓ! Todos los participantes recibieron un regalo especial de +200 Corazones ❤️. ¡Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 HORA y ya están a la venta las nuevas Estrellas 3D en la Tienda y en Decorar! ⭐🎄'
-          : newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
-            ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
-            : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
+        const msgText = newlyAppliedBonusIds.has('bonus_500_lastetasdetikttok_v4')
+          ? '🎁❤️✨ ¡BONO DE 500 CORAZONES POR LASTETASDETIKTTOK! Todos los participantes acaban de recibir un bono especial de +500 Corazones ❤️. ¡Úsalos en Casas 3D, en "Vender Regalos" o en el nuevo Mapa de Batalla 3D! 🎄⚔️'
+          : newlyAppliedBonusIds.has('bonus_200_dia_del_popo_v3')
+            ? '💩🎁✨ ¡FELIZ DÍA DEL POPÓ! Todos los participantes recibieron un regalo especial de +200 Corazones ❤️. ¡Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 HORA y ya están a la venta las nuevas Estrellas 3D en la Tienda y en Decorar! ⭐🎄'
+            : newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
+              ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
+              : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
         dbState.chat.unshift({
           id: `chat-bonus-${Date.now()}`,
           type: 'system_notice',
@@ -444,6 +451,18 @@ async function loadInitialDb() {
               id: `h-adj2k-${Date.now()}`,
               delta: 2000,
               label: '✨ Recarga especial de Corazones (+2000 ❤️)',
+              createdAt: nowIso,
+            });
+            adminAdjusted = true;
+          }
+          if (!p.appliedBonuses.admin_private_700_v3) {
+            p.hearts = (Number(p.hearts) || 0) + 700;
+            p.appliedBonuses.admin_private_700_v3 = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-adj700-${Date.now()}`,
+              delta: 700,
+              label: '✨ Recarga especial de Corazones (+700 ❤️)',
               createdAt: nowIso,
             });
             adminAdjusted = true;

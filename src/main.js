@@ -3860,6 +3860,10 @@ function showMegaUpdateBannerIfNeeded(notice) {
   } catch {
     // ignore
   }
+  const badgeEl = el.megaUpdateBanner.querySelector('.mega-update-banner__badge');
+  if (badgeEl && notice.title) {
+    badgeEl.textContent = notice.title;
+  }
   el.megaUpdateBannerText.textContent = notice.message || '';
   el.megaUpdateBanner.hidden = false;
 }

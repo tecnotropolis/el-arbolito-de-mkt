@@ -67,7 +67,7 @@ def main():
         f_im, f_mask, f_aspect = crop_and_normalize(f_path, flip_x=False, tex_size=768)
         b_im, b_mask, b_aspect = crop_and_normalize(b_path, flip_x=True, tex_size=768)
 
-        mesh_data = build_volumetric_mesh(f_mask, f_aspect, cfg["max_depth"], grid_n=84)
+        mesh_data = build_volumetric_mesh(f_mask, f_aspect, cfg["max_depth"], grid_n=38)
         f_jpg = pil_to_jpeg_bytes(f_im, quality=90)
         b_jpg = pil_to_jpeg_bytes(b_im, quality=90)
 

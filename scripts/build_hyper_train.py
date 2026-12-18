@@ -113,7 +113,7 @@ def main():
         mask_im = Image.fromarray((crop_fg.astype(np.uint8) * 255)).resize((768, 512), Image.Resampling.BILINEAR)
         norm_mask = np.array(mask_im) > 127
 
-        mesh_data = build_volumetric_mesh(norm_mask, aspect, cfg["max_depth"], grid_n=80)
+        mesh_data = build_volumetric_mesh(norm_mask, aspect, cfg["max_depth"], grid_n=38)
         f_jpg = pil_to_jpeg_bytes(tex_f, quality=89)
         b_jpg = pil_to_jpeg_bytes(tex_b, quality=89)
 
