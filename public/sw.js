@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-30';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-31';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -8,8 +8,9 @@ const CORE_ASSETS = [
   './scenes/velada.jpg',
   './scenes/nordic.jpg',
   './scenes/aurora.jpg',
-  './battle/kingdom_map_bg.jpg',
-  './battle/castle_sprite.png',
+  './battle/kingdom_terrain_ue5.jpg',
+  './battle/kingdom_terrain_bump.jpg',
+  './battle/battle_sky_dome.jpg',
   './battle/boss_dragon.png',
   './battle/fire_dragon.png',
   './battle/biplane.png',

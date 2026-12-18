@@ -1,70 +1,124 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGlowTexture } from '../scene/textures.js';
 
-const WORLD_SPAN_X = 30;
-const WORLD_SPAN_Z = 18;
+function createSoftContactShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, 'rgba(6, 12, 24, 0.78)');
+  g.addColorStop(0.58, 'rgba(6, 12, 24, 0.36)');
+  g.addColorStop(1, 'rgba(6, 12, 24, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const WORLD_SPAN_X = 32;
+const WORLD_SPAN_Z = 18.5;
 
 const texLoader = new THREE.TextureLoader();
+const gltfLoader = new GLTFLoader();
 const texCache = new Map();
+const glbCache = new Map();
 
-function getCachedTexture(url) {
+function getCachedTexture(url, isColor = true) {
   if (!texCache.has(url)) {
     const tex = texLoader.load(url);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     texCache.set(url, tex);
   }
   return texCache.get(url);
 }
 
+function loadCachedGlb(url) {
+  if (!glbCache.has(url)) {
+    glbCache.set(
+      url,
+      new Promise((resolve, reject) => {
+        gltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+      })
+    );
+  }
+  return glbCache.get(url);
+}
+
 function createNameplateTexture(name, hp, level, isMe, isSelected, conqueredBy) {
   const c = document.createElement('canvas');
-  c.width = 320;
-  c.height = 104;
+  c.width = 340;
+  c.height = 112;
   const ctx = c.getContext('2d');
 
-  // Rounded dark glass banner
-  ctx.fillStyle = isSelected
-    ? 'rgba(34, 18, 10, 0.92)'
-    : isMe
-      ? 'rgba(14, 42, 34, 0.9)'
-      : 'rgba(12, 20, 34, 0.86)';
-  ctx.strokeStyle = isSelected ? '#ffd86b' : isMe ? '#59f2a8' : 'rgba(255,255,255,0.32)';
-  ctx.lineWidth = isSelected ? 4 : 2.5;
+  // Rich medieval gold-trimmed dark obsidian nameplate
+  const bgGrad = ctx.createLinearGradient(0, 8, 0, 100);
+  if (isSelected) {
+    bgGrad.addColorStop(0, 'rgba(56, 26, 12, 0.96)');
+    bgGrad.addColorStop(1, 'rgba(24, 12, 8, 0.94)');
+  } else if (isMe) {
+    bgGrad.addColorStop(0, 'rgba(14, 54, 38, 0.95)');
+    bgGrad.addColorStop(1, 'rgba(8, 28, 22, 0.93)');
+  } else {
+    bgGrad.addColorStop(0, 'rgba(18, 26, 44, 0.92)');
+    bgGrad.addColorStop(1, 'rgba(10, 14, 24, 0.9)');
+  }
+  ctx.fillStyle = bgGrad;
+  ctx.strokeStyle = isSelected ? '#ffe078' : isMe ? '#59f2a8' : 'rgba(255, 220, 152, 0.55)';
+  ctx.lineWidth = isSelected ? 4.5 : 2.8;
   ctx.beginPath();
-  ctx.roundRect(8, 8, 304, 88, 18);
+  ctx.roundRect(8, 8, 324, 96, 18);
   ctx.fill();
   ctx.stroke();
 
-  // Level badge pill
-  ctx.fillStyle = isMe ? '#1f8a5b' : '#b8322a';
+  // Level shield pill
+  const lvlGrad = ctx.createLinearGradient(18, 18, 18, 50);
+  if (isMe) {
+    lvlGrad.addColorStop(0, '#36c982');
+    lvlGrad.addColorStop(1, '#146b44');
+  } else {
+    lvlGrad.addColorStop(0, '#e84c3d');
+    lvlGrad.addColorStop(1, '#8c1b1b');
+  }
+  ctx.fillStyle = lvlGrad;
   ctx.beginPath();
-  ctx.roundRect(18, 18, 56, 30, 10);
+  ctx.roundRect(18, 18, 62, 32, 10);
   ctx.fill();
-  ctx.fillStyle = '#fff8e2';
-  ctx.font = '800 17px Inter, sans-serif';
+  ctx.strokeStyle = 'rgba(255,235,175,0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff9e6';
+  ctx.font = '800 17px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Nv.${level}`, 46, 33);
+  ctx.fillText(`Nv.${level}`, 49, 34);
 
   // Player name
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 22px Inter, sans-serif';
+  ctx.font = '800 22px Inter, system-ui, sans-serif';
   ctx.textAlign = 'left';
-  const label = (hp === 0 ? '🔥 ' : conqueredBy ? '🚩 ' : '') + String(name || 'Reino').slice(0, 15);
-  ctx.fillText(label, 84, 34);
+  const label = (hp === 0 ? '🔥 ' : conqueredBy ? '🚩 ' : isMe ? '👑 ' : '') + String(name || 'Reino').slice(0, 14);
+  ctx.fillText(label, 90, 35);
 
-  // HP Bar track + fill
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  // HP Bar track + glowing fill
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.roundRect(18, 58, 284, 24, 10);
+  ctx.roundRect(18, 60, 304, 28, 11);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
   const pct = Math.max(0, Math.min(100, hp)) / 100;
-  const barGrad = ctx.createLinearGradient(18, 0, 302, 0);
+  const barGrad = ctx.createLinearGradient(18, 0, 322, 0);
   if (hp > 60) {
-    barGrad.addColorStop(0, '#2dd47e');
-    barGrad.addColorStop(1, '#7cf7a6');
+    barGrad.addColorStop(0, '#22c55e');
+    barGrad.addColorStop(1, '#86efac');
   } else if (hp > 30) {
     barGrad.addColorStop(0, '#f59e0b');
     barGrad.addColorStop(1, '#fde047');
@@ -75,14 +129,16 @@ function createNameplateTexture(name, hp, level, isMe, isSelected, conqueredBy) 
   if (pct > 0) {
     ctx.fillStyle = barGrad;
     ctx.beginPath();
-    ctx.roundRect(18, 58, Math.max(16, 284 * pct), 24, 10);
+    ctx.roundRect(20, 62, Math.max(18, 300 * pct), 24, 9);
     ctx.fill();
   }
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 15px Inter, sans-serif';
+  ctx.font = '800 15px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(hp === 0 ? '0% HP · EN LLAMAS' : `${hp}% HP`, 160, 71);
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 4;
+  ctx.fillText(hp === 0 ? '🔥 0% HP · EN LLAMAS' : `${hp}% HP`, 170, 74);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -91,22 +147,74 @@ function createNameplateTexture(name, hp, level, isMe, isSelected, conqueredBy) 
 
 function createCalloutTexture(text, isWin) {
   const c = document.createElement('canvas');
-  c.width = 420;
-  c.height = 96;
+  c.width = 460;
+  c.height = 104;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = isWin ? 'rgba(130, 22, 16, 0.92)' : 'rgba(18, 66, 98, 0.92)';
-  ctx.strokeStyle = isWin ? '#ffd468' : '#7ae7ff';
-  ctx.lineWidth = 4;
+  const grad = ctx.createLinearGradient(0, 10, 0, 94);
+  if (isWin) {
+    grad.addColorStop(0, 'rgba(182, 34, 22, 0.96)');
+    grad.addColorStop(1, 'rgba(98, 12, 12, 0.96)');
+  } else {
+    grad.addColorStop(0, 'rgba(20, 88, 134, 0.96)');
+    grad.addColorStop(1, 'rgba(10, 42, 74, 0.96)');
+  }
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = isWin ? '#ffe078' : '#7ae7ff';
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
-  ctx.roundRect(8, 10, 404, 76, 18);
+  ctx.roundRect(8, 10, 444, 84, 20);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 24px Inter, sans-serif';
+  ctx.font = '900 26px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 210, 48);
+  ctx.shadowColor = 'rgba(0,0,0,0.75)';
+  ctx.shadowBlur = 6;
+  ctx.fillText(text, 230, 52);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRuneRingTexture(hexColor) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.translate(128, 128);
+
+  // Outer soft glow ring
+  const grad = ctx.createRadialGradient(0, 0, 84, 0, 0, 124);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.55, hexColor);
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 124, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp tactical dashed inner ring
+  ctx.strokeStyle = '#ffffff';
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 Compass ticks
+  ctx.setLineDash([]);
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 90, Math.sin(a) * 90);
+    ctx.lineTo(Math.cos(a) * 116, Math.sin(a) * 116);
+    ctx.stroke();
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -114,12 +222,12 @@ function createCalloutTexture(text, isWin) {
 }
 
 /**
- * True Interactive 3D Three.js Christmas Battle Kingdom Map:
- * - Sculpted 3D mountain-valley winter terrain + shimmering turquoise water bay
- * - Interactive 3D OrbitControls (360° rotate, 3D tilt, pan, zoom, raycast click castles)
- * - Detailed 3D fortresses + glowing Christmas trees + rotating emerald shields + burning flames at 0% HP
- * - Multi-wave realistic 3D invasion battles featuring Zombie Santa Bazooka hordes, Carnivorous Unicorns,
- *   Fire Dragons, Rocket Biplanes, Siege Troops, Poop Elves, and Defender Anti-Air/Ground flak counter-fire!
+ * AAA Unreal Engine 5 / Lords Mobile Interactive 3D Battle Kingdom Map:
+ * - Zero untextured procedural cones/boxes!
+ * - High-res sculpted 3D alpine terrain with UE5 diffuse + real micro-relief bump map
+ * - Full 360° golden sunset & northern lights panoramic winter sky dome
+ * - Volumetric 3D UE5 Medieval Christmas Citadels (.glb) with flickering torches, shields, & roaring 0% HP flames
+ * - Live patrolling Dragons & Rocket Biplanes, glowing animated siege warpath, and multi-wave 3D combat animations!
  */
 export class BattleMap3D {
   constructor(canvas, { onSelectTerritory, onCoordsChange } = {}) {
@@ -129,7 +237,12 @@ export class BattleMap3D {
 
     this.isMobile = window.matchMedia('(max-width: 780px)').matches;
     this.glowTex = createGlowTexture();
-    this.territories = new Map(); // id -> { group, pos, hitMesh, shield, fireGroup, labelSprite, metaKey }
+    this.contactShadowTex = createSoftContactShadowTexture();
+    this.selRingTex = createRuneRingTexture('rgba(255, 214, 96, 0.85)');
+    this.allyRingTex = createRuneRingTexture('rgba(74, 245, 166, 0.72)');
+    this.enemyRingTex = createRuneRingTexture('rgba(255, 108, 92, 0.55)');
+
+    this.territories = new Map();
     this.layoutCoords = new Map();
     this.selectedId = null;
     this.meId = null;
@@ -138,6 +251,7 @@ export class BattleMap3D {
     this.kingdomsGroup = new THREE.Group();
     this.ambientGroup = new THREE.Group();
     this.marchArcGroup = new THREE.Group();
+    this.marchChevrons = [];
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -148,7 +262,7 @@ export class BattleMap3D {
     this.shakeTime = 0;
 
     this.initScene();
-    this.buildTerrain();
+    this.buildSkyAndTerrain();
     this.bindEvents();
   }
 
@@ -161,36 +275,41 @@ export class BattleMap3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x162b46);
-    this.scene.fog = new THREE.FogExp2(0x1a3556, 0.017);
+    this.scene.background = new THREE.Color(0x16253e);
+    this.scene.fog = new THREE.FogExp2(0x213452, 0.0115);
 
-    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 140);
-    this.camera.position.set(0, 15.5, 19.5);
+    this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.25, 180);
+    this.camera.position.set(0, 14.2, 18.8);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
+    this.controls.dampingFactor = 0.075;
     this.controls.enablePan = true;
     this.controls.screenSpacePanning = false;
-    this.controls.minDistance = 8.5;
-    this.controls.maxDistance = 36;
+    this.controls.minDistance = 7.5;
+    this.controls.maxDistance = 32;
     this.controls.minPolarAngle = Math.PI * 0.14;
-    this.controls.maxPolarAngle = Math.PI * 0.43;
-    this.controls.target.set(0, 0.4, 0);
+    this.controls.maxPolarAngle = Math.PI * 0.41;
+    this.controls.target.set(0, 0.3, 0);
 
-    const hemi = new THREE.HemisphereLight(0xd9eeff, 0x2c4a38, 1.15);
+    // Rich cinematic 3-point alpine sunset lighting
+    const hemi = new THREE.HemisphereLight(0xdceeff, 0x3b4e64, 1.25);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff1d2, 2.05);
-    sun.position.set(14, 24, 12);
+    const sun = new THREE.DirectionalLight(0xffe8bf, 2.35);
+    sun.position.set(16, 22, 14);
     this.scene.add(sun);
 
-    const rim = new THREE.DirectionalLight(0x70c6ff, 0.75);
-    rim.position.set(-16, 12, -14);
-    this.scene.add(rim);
+    const auroraRim = new THREE.DirectionalLight(0x6ad4ff, 0.92);
+    auroraRim.position.set(-18, 12, -16);
+    this.scene.add(auroraRim);
+
+    const warmBounce = new THREE.PointLight(0xffae52, 1.4, 38, 1.6);
+    warmBounce.position.set(0, 4.5, 4);
+    this.scene.add(warmBounce);
 
     this.scene.add(this.kingdomsGroup);
     this.scene.add(this.ambientGroup);
@@ -198,82 +317,116 @@ export class BattleMap3D {
     this.scene.add(this.battleFxGroup);
   }
 
-  buildTerrain() {
-    // 1. Sculpted 3D Relief Island Terrain textured with painterly Lords Mobile Kingdom Map!
-    const geo = new THREE.PlaneGeometry(WORLD_SPAN_X + 10, WORLD_SPAN_Z + 10, 64, 42);
+  terrainHeightAt(x, z) {
+    // Dramatic natural alpine basin: flat sculpted snowy plateau in the middle, rising jagged peaks around outer rim
+    const nx = x / (WORLD_SPAN_X * 0.54);
+    const nz = z / (WORLD_SPAN_Z * 0.54);
+    const edgeDist = Math.max(Math.abs(nx), Math.abs(nz));
+    const rim = Math.max(0, edgeDist - 0.72);
+    const mountains =
+      Math.pow(rim, 1.65) * 6.4 *
+      (0.82 + 0.25 * Math.sin(x * 0.48 + z * 0.31) + 0.18 * Math.cos(x * 0.85 - z * 0.72));
+    const valleyRolls = Math.sin(x * 0.24) * Math.cos(z * 0.28) * 0.18;
+    return mountains + valleyRolls;
+  }
+
+  buildSkyAndTerrain() {
+    // 1. 360° Cinematic Unreal Engine 5 Winter Sunset + Aurora Sky Dome!
+    const skyTex = getCachedTexture('./battle/battle_sky_dome.jpg', true);
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(85, 36, 22),
+      new THREE.MeshBasicMaterial({
+        map: skyTex,
+        side: THREE.BackSide,
+        fog: false,
+      })
+    );
+    skyDome.position.y = 8;
+    this.scene.add(skyDome);
+
+    // 2. Ultra-HD Sculpted 3D Winter Kingdom Terrain with Real PBR Bump Relief!
+    const segX = this.isMobile ? 76 : 120;
+    const segZ = this.isMobile ? 48 : 76;
+    const geo = new THREE.PlaneGeometry(WORLD_SPAN_X + 14, WORLD_SPAN_Z + 12, segX, segZ);
     geo.rotateX(-Math.PI / 2);
+
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const edgeX = Math.max(0, (Math.abs(x) - 12.2) / 6.5);
-      const edgeZ = Math.max(0, (Math.abs(z) - 7.4) / 5.5);
-      const ridge = Math.pow(Math.max(edgeX, edgeZ), 1.8) * 3.2;
-      const rolling = Math.sin(x * 0.32) * Math.cos(z * 0.36) * 0.24;
-      pos.setY(i, ridge + rolling);
+      pos.setY(i, this.terrainHeightAt(x, z));
     }
     geo.computeVertexNormals();
 
-    const mapTex = getCachedTexture('./battle/kingdom_map_bg.jpg');
+    const diffTex = getCachedTexture('./battle/kingdom_terrain_ue5.jpg', true);
+    const bumpTex = getCachedTexture('./battle/kingdom_terrain_bump.jpg', false);
+
     const terrainMat = new THREE.MeshStandardMaterial({
-      map: mapTex,
-      roughness: 0.88,
-      metalness: 0.04,
+      map: diffTex,
+      bumpMap: bumpTex,
+      bumpScale: 0.46,
+      roughness: 0.82,
+      metalness: 0.08,
     });
     const terrain = new THREE.Mesh(geo, terrainMat);
-    terrain.position.y = -0.15;
+    terrain.position.y = -0.18;
     this.scene.add(terrain);
 
-    // 2. Decorative 3D Snow-Capped Mountain Peaks framing the Kingdom Horizon!
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4b5c70, roughness: 0.9 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf0f6ff, roughness: 0.82 });
-    const peakSpots = [
-      [-15.5, -9.8, 3.8],
-      [-10.2, -10.8, 4.4],
-      [-2.5, -11.4, 3.6],
-      [6.4, -11.2, 4.6],
-      [14.8, -10.2, 4.0],
-      [-16.4, 2.2, 3.3],
-      [16.6, 1.5, 3.5],
+    // 3. Subtle shimmering glacial mist layer hugging the outer peaks
+    const mistGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xffd28e,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    mistGlow.position.set(12, 12, -26);
+    mistGlow.scale.set(26, 14, 1);
+    this.ambientGroup.add(mistGlow);
+
+    // 4. Living Sky Patrol: 2 Swooping Fire/Frost Dragons + 2 Medieval Rocket Biplanes!
+    this.ambientFlyers = [];
+    const bossTex = getCachedTexture('./battle/boss_dragon.png', true);
+    const fireDragonTex = getCachedTexture('./battle/fire_dragon.png', true);
+    const biplaneTex = getCachedTexture('./battle/biplane.png', true);
+
+    const flyerSpecs = [
+      { tex: bossTex, cx: -6.8, cz: -3.5, rx: 4.8, rz: 2.8, y: 5.4, speed: 0.34, sc: [2.9, 2.3], phase: 0 },
+      { tex: fireDragonTex, cx: 7.4, cz: 2.6, rx: 4.4, rz: 2.6, y: 4.8, speed: -0.42, sc: [2.2, 1.85], phase: 2.1 },
+      { tex: biplaneTex, cx: 0.5, cz: -1.8, rx: 7.5, rz: 4.2, y: 6.1, speed: 0.52, sc: [1.75, 1.45], phase: 4.2 },
     ];
-    peakSpots.forEach(([px, pz, h]) => {
-      const peak = new THREE.Group();
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(h * 0.72, h, 7), rockMat);
-      cone.position.y = h * 0.5;
-      peak.add(cone);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(h * 0.36, h * 0.48, 7), snowMat);
-      cap.position.y = h * 0.78;
-      peak.add(cap);
-      peak.position.set(px, 0.2, pz);
-      this.ambientGroup.add(peak);
+    flyerSpecs.forEach((f) => {
+      const spr = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: f.tex, transparent: true, depthWrite: false })
+      );
+      spr.scale.set(f.sc[0], f.sc[1], 1);
+      this.ambientGroup.add(spr);
+
+      // Soft ground shadow underneath each flying dragon/biplane!
+      const shadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(f.sc[0] * 0.72, f.sc[0] * 0.5),
+        new THREE.MeshBasicMaterial({
+          map: this.contactShadowTex,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        })
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      this.ambientGroup.add(shadow);
+      this.ambientFlyers.push({ ...f, sprite: spr, shadow });
     });
 
-    // 3. Roaming 3D Frost Boss Dragons circling above the mountain ridges!
-    this.ambientDragons = [];
-    const bossTex = getCachedTexture('./battle/boss_dragon.png');
-    for (let i = 0; i < 2; i++) {
-      const spr = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: bossTex, transparent: true, depthWrite: false })
-      );
-      spr.scale.set(2.8, 2.2, 1);
-      this.ambientGroup.add(spr);
-      this.ambientDragons.push({
-        sprite: spr,
-        cx: i === 0 ? -7.5 : 8.2,
-        cz: i === 0 ? -5.2 : 3.6,
-        rx: 3.4,
-        rz: 2.2,
-        phase: i * Math.PI,
-      });
-    }
-
-    // 4. Subtle drifting snow particles across the 3D battlefield!
-    const pCount = this.isMobile ? 80 : 150;
+    // 5. Drifting Winter Snowflakes & Golden Embers across the 3D Valley!
+    const pCount = this.isMobile ? 110 : 220;
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 34;
-      pPos[i * 3 + 1] = Math.random() * 11 + 0.5;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 22;
+      pPos[i * 3] = (Math.random() - 0.5) * 36;
+      pPos[i * 3 + 1] = Math.random() * 12 + 0.4;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
@@ -281,61 +434,63 @@ export class BattleMap3D {
       snowGeo,
       new THREE.PointsMaterial({
         map: this.glowTex,
-        color: 0xffffff,
-        size: 0.26,
+        color: 0xf4f9ff,
+        size: 0.34,
         transparent: true,
-        opacity: 0.65,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.78,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       })
     );
-    this.scene.add(this.snowPoints);
+    this.ambientGroup.add(this.snowPoints);
   }
 
   bindEvents() {
-    this.canvas.addEventListener('pointerdown', (ev) => {
-      this.pointerDown = { x: ev.clientX, y: ev.clientY };
+    this._onPointerDown = (e) => {
+      this.pointerDown = { x: e.clientX, y: e.clientY };
       this.cameraGoalPos = null;
       this.cameraGoalTarget = null;
-    });
-    this.canvas.addEventListener('pointerup', (ev) => {
-      const dist = Math.hypot(ev.clientX - this.pointerDown.x, ev.clientY - this.pointerDown.y);
+    };
+    this._onPointerUp = (e) => {
+      const dist = Math.hypot(e.clientX - this.pointerDown.x, e.clientY - this.pointerDown.y);
       if (dist > 8) return;
       const rect = this.canvas.getBoundingClientRect();
-      this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      if (!rect.width || !rect.height) return;
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hitMeshes = [];
-      this.territories.forEach((t) => hitMeshes.push(t.hitMesh));
+      this.territories.forEach((t) => {
+        if (t.hitMesh) hitMeshes.push(t.hitMesh);
+      });
       const hits = this.raycaster.intersectObjects(hitMeshes, false);
       if (hits.length > 0) {
-        const id = hits[0].object.userData.territoryId;
-        if (id) {
-          this.onSelectTerritory(id);
-          this.focusTerritory(id);
+        const pid = hits[0].object.userData.participantId;
+        if (pid) {
+          this.focusTerritory(pid);
+          this.onSelectTerritory(pid);
         }
       }
-    });
+    };
+    this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.canvas.addEventListener('pointerup', this._onPointerUp);
   }
 
   resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(10, Math.floor(rect.width));
-    const h = Math.max(10, Math.floor(rect.height));
-    if (this._lastW === w && this._lastH === h) return;
-    this._lastW = w;
-    this._lastH = h;
+    if (!this.canvas) return;
+    const parent = this.canvas.parentElement;
+    const w = Math.max(300, parent ? parent.clientWidth : this.canvas.clientWidth || 640);
+    const h = Math.max(260, parent ? parent.clientHeight : this.canvas.clientHeight || 420);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
 
   zoomBy(factor) {
-    this.cameraGoalPos = null;
-    const offset = this.camera.position.clone().sub(this.controls.target);
-    const nextLen = THREE.MathUtils.clamp(offset.length() * factor, 8.5, 35);
-    offset.setLength(nextLen);
-    this.camera.position.copy(this.controls.target).add(offset);
+    const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+    const newLen = Math.max(7.5, Math.min(32, dir.length() / factor));
+    dir.setLength(newLen);
+    this.camera.position.copy(this.controls.target).add(dir);
   }
 
   toggleAutoOrbit() {
@@ -344,32 +499,29 @@ export class BattleMap3D {
   }
 
   resetView() {
-    this.cameraGoalTarget = new THREE.Vector3(0, 0.4, 0);
-    this.cameraGoalPos = new THREE.Vector3(0, 15.5, 19.5);
+    this.cameraGoalTarget = new THREE.Vector3(0, 0.3, 0);
+    this.cameraGoalPos = new THREE.Vector3(0, 14.2, 18.8);
   }
 
   focusTerritory(id) {
     const t = this.territories.get(id);
     if (!t) return;
-    this.cameraGoalTarget = new THREE.Vector3(t.pos.x, 0.6, t.pos.z);
-    this.cameraGoalPos = new THREE.Vector3(t.pos.x + 2.5, 9.8, t.pos.z + 11.5);
+    this.cameraGoalTarget = new THREE.Vector3(t.pos.x, 0.85, t.pos.z);
+    this.cameraGoalPos = new THREE.Vector3(t.pos.x + 2.2, 8.6, t.pos.z + 10.4);
   }
 
-  /**
-   * Computes scenic deterministic 3D coordinates for every participant kingdom across the island.
-   */
   computePositions(participants) {
     const n = participants.length;
     const map = new Map();
     if (n === 0) return map;
     if (n === 1) {
-      map.set(participants[0].id, new THREE.Vector3(0, 0.12, 0));
+      map.set(participants[0].id, new THREE.Vector3(0, this.terrainHeightAt(0, 0), 0));
       return map;
     }
-    const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(n * 1.45))));
+    const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(n * 1.42))));
     const rows = Math.ceil(n / cols);
-    const padX = 2.6;
-    const padZ = 2.4;
+    const padX = 4.2;
+    const padZ = 3.2;
     const spanX = WORLD_SPAN_X - padX * 2;
     const spanZ = WORLD_SPAN_Z - padZ * 2;
 
@@ -379,395 +531,410 @@ export class BattleMap3D {
       const inRow = r === rows - 1 ? n - r * cols : cols;
       const fracX = inRow === 1 ? 0.5 : c / (inRow - 1);
       const fracZ = rows === 1 ? 0.5 : r / (rows - 1);
-      const jitterX = Math.sin(idx * 2.7 + 0.5) * 0.7;
-      const jitterZ = Math.cos(idx * 3.1 + 1.2) * 0.55;
+      const jitterX = Math.sin(idx * 2.7 + 0.5) * 0.58;
+      const jitterZ = Math.cos(idx * 3.1 + 1.2) * 0.45;
       const x = -spanX / 2 + fracX * spanX + jitterX;
       const z = -spanZ / 2 + fracZ * spanZ + jitterZ;
-      map.set(p.id, new THREE.Vector3(x, 0.14, z));
+      const y = Math.max(-0.08, this.terrainHeightAt(x, z) - 0.14);
+      map.set(p.id, new THREE.Vector3(x, y, z));
     });
     return map;
   }
 
-  buildCastleMesh(isMe, hp) {
+  buildCitadelFortress(isMe, hp) {
     const g = new THREE.Group();
-    const stoneMat = new THREE.MeshStandardMaterial({
-      color: hp === 0 ? 0x3b3536 : 0xc8ccd6,
-      roughness: 0.78,
-      metalness: 0.12,
-    });
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: isMe ? 0x1c7d55 : 0x99252d,
-      roughness: 0.42,
-      metalness: 0.2,
-    });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xf4cc68,
-      metalness: 0.85,
-      roughness: 0.25,
-    });
 
-    // Raised fortified stone bastion plateau
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.72, 0.34, 8), stoneMat);
-    base.position.y = 0.17;
-    g.add(base);
-
-    // 4 Corner watchtowers with pointed festive spires
-    [
-      [-0.86, -0.78],
-      [0.86, -0.78],
-      [-0.86, 0.78],
-      [0.86, 0.78],
-    ].forEach(([tx, tz]) => {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.92, 8), stoneMat);
-      tower.position.set(tx, 0.64, tz);
-      g.add(tower);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 8), roofMat);
-      roof.position.set(tx, 1.32, tz);
-      g.add(roof);
-    });
-
-    // Connecting battlement walls
-    const wallNS = new THREE.BoxGeometry(1.72, 0.56, 0.18);
-    const wallEW = new THREE.BoxGeometry(0.18, 0.56, 1.56);
-    [
-      [0, 0.52, 0.78, wallNS],
-      [0, 0.52, -0.78, wallNS],
-      [0.86, 0.52, 0, wallEW],
-      [-0.86, 0.52, 0, wallEW],
-    ].forEach(([wx, wy, wz, geom]) => {
-      const w = new THREE.Mesh(geom, stoneMat);
-      w.position.set(wx, wy, wz);
-      g.add(w);
-    });
-
-    // Iconic painterly 3D Castle Citadel centerpiece sprite + miniature glowing Christmas Tree!
-    const castleSpr = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: getCachedTexture('./battle/castle_sprite.png'),
+    // Soft grounded ambient occlusion shadow directly on the snowy valley floor
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.85, 3.85),
+      new THREE.MeshBasicMaterial({
+        map: this.contactShadowTex,
         transparent: true,
+        opacity: 0.78,
         depthWrite: false,
       })
     );
-    castleSpr.scale.set(2.35, 2.35, 1);
-    castleSpr.position.set(0, 1.38, -0.1);
-    g.add(castleSpr);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.04;
+    g.add(shadow);
 
-    // Glowing miniature Christmas Tree standing inside the fortress courtyard
-    const treeMat = new THREE.MeshStandardMaterial({
-      color: hp === 0 ? 0x3b2c25 : 0x1c693d,
-      roughness: 0.72,
+    // Tactical medieval rune ground ring (rotates smoothly!)
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: isMe ? this.allyRingTex : this.enemyRingTex,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const miniTree = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.92, 8), treeMat);
-    miniTree.position.set(0, 0.92, 0.42);
-    g.add(miniTree);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
-    star.position.set(0, 1.44, 0.42);
-    g.add(star);
+    const runeRing = new THREE.Mesh(new THREE.PlaneGeometry(3.75, 3.75), ringMat);
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.07;
+    g.add(runeRing);
 
-    // Translucent 3D Emerald Protection Shield Dome (visible when HP > 0)
-    const shield = new THREE.Mesh(
-      new THREE.SphereGeometry(1.88, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
-      new THREE.MeshBasicMaterial({
-        color: isMe ? 0x4ff5b4 : 0x62d4ff,
+    // Hyper-realistic volumetric 3D Citadel .glb (royal emerald for ME, royal crimson for enemies!)
+    const modelHolder = new THREE.Group();
+    modelHolder.position.y = 0.05;
+    g.add(modelHolder);
+
+    const glbUrl = isMe ? './battle/citadel_ally.glb' : './battle/citadel_enemy.glb';
+    const citadelMats = [];
+    loadCachedGlb(glbUrl)
+      .then((tpl) => {
+        const clone = tpl.clone(true);
+        clone.scale.setScalar(2.75);
+        clone.traverse((child) => {
+          if (!child.isMesh) return;
+          if (child.material) {
+            const mat = child.material.clone();
+            if (mat.map) {
+              mat.map.colorSpace = THREE.SRGBColorSpace;
+              mat.map.anisotropy = 4;
+              mat.emissive = new THREE.Color(hp === 0 ? 0xff4c1a : 0xffdf9e);
+              mat.emissiveMap = mat.map;
+              mat.emissiveIntensity = hp === 0 ? 0.34 : 0.24;
+            }
+            if (hp === 0) {
+              mat.color.setHex(0x6b4b44);
+            }
+            mat.needsUpdate = true;
+            child.material = mat;
+            citadelMats.push(mat);
+          }
+        });
+        modelHolder.add(clone);
+      })
+      .catch(() => {
+        // Fallback crisp RGBA citadel billboard if GLB fails
+        const fb = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getCachedTexture(isMe ? './battle/citadel_ally.png' : './battle/citadel_enemy.png', true),
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        fb.scale.set(2.85, 2.85, 1);
+        fb.position.y = 1.38;
+        modelHolder.add(fb);
+      });
+
+    // Warm flickering castle torchlight halo
+    const torchGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: isMe ? 0x92ffd0 : 0xffbe5c,
         transparent: true,
-        opacity: hp > 0 ? 0.16 : 0,
+        opacity: 0.36,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    torchGlow.position.set(0, 1.15, 0.35);
+    torchGlow.scale.set(2.6, 2.1, 1);
+    g.add(torchGlow);
+
+    // Translucent 3D Energy Protection Dome (subtle shimmer when HP > 0)
+    const shield = new THREE.Mesh(
+      new THREE.SphereGeometry(1.72, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshBasicMaterial({
+        color: isMe ? 0x54ffb8 : 0x76d6ff,
+        transparent: true,
+        opacity: hp > 0 ? 0.11 : 0,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    shield.position.y = 0.1;
+    shield.position.y = 0.08;
     g.add(shield);
 
-    // Selection glowing ground ring
+    // Selected Target Golden Beacon Ring (pulses brightly when selected!)
     const selRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.75, 2.15, 32),
+      new THREE.PlaneGeometry(4.45, 4.45),
       new THREE.MeshBasicMaterial({
-        color: 0xffda6b,
+        map: this.selRingTex,
         transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
+        opacity: 0.95,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        side: THREE.DoubleSide,
       })
     );
     selRing.rotation.x = -Math.PI / 2;
-    selRing.position.y = 0.08;
+    selRing.position.y = 0.09;
+    selRing.visible = false;
     g.add(selRing);
 
-    // Burning flames when territory HP === 0!
+    // Roaring multi-layer animated 3D flames + smoke for 0% HP conquered kingdoms!
     const fireGroup = new THREE.Group();
     fireGroup.visible = hp === 0;
-    for (let f = 0; f < 5; f++) {
-      const fl = new THREE.Sprite(
+    const flameColors = [0xff4d0a, 0xff941a, 0xffdf4a, 0xff3b08, 0x2b1e1c];
+    for (let i = 0; i < 9; i++) {
+      const isSmoke = i >= 7;
+      const spr = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: this.glowTex,
-          color: f % 2 === 0 ? 0xff5a18 : 0xffcc42,
+          color: isSmoke ? 0x261d1c : flameColors[i % 4],
           transparent: true,
-          opacity: 0.88,
-          blending: THREE.AdditiveBlending,
+          opacity: isSmoke ? 0.62 : 0.88,
+          blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      const a = (f / 5) * Math.PI * 2;
-      fl.position.set(Math.cos(a) * 0.65, 0.9 + (f % 2) * 0.4, Math.sin(a) * 0.65);
-      fl.scale.set(1.25, 1.65, 1);
-      fireGroup.add(fl);
+      const ang = (i / 7) * Math.PI * 2;
+      const rad = isSmoke ? 0.2 : 0.52 + (i % 2) * 0.25;
+      spr.position.set(Math.cos(ang) * rad, isSmoke ? 2.2 : 0.7 + (i % 3) * 0.42, Math.sin(ang) * rad);
+      spr.scale.set(isSmoke ? 1.85 : 1.15, isSmoke ? 1.85 : 1.65, 1);
+      spr.userData = { baseY: spr.position.y, phase: i * 1.13, isSmoke };
+      fireGroup.add(spr);
     }
     g.add(fireGroup);
 
-    return { group: g, shield, selRing, fireGroup };
+    // Invisible generous raycast hit target for effortless mobile & desktop clicks
+    const hitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.85, 1.85, 2.8, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.position.y = 1.4;
+    g.add(hitMesh);
+
+    return { group: g, hitMesh, shield, selRing, runeRing, torchGlow, fireGroup, citadelMats };
   }
 
-  syncState({ participants = [], meId = null, selectedId = null, getBattle, getCastleLevel }) {
+  syncTerritories(participants, { meId, selectedId, computeMight }) {
     this.meId = meId;
     this.selectedId = selectedId;
-    const positions = this.computePositions(participants);
-    this.layoutCoords = positions;
+    const coords = this.computePositions(participants);
+    this.layoutCoords = coords;
 
     const validIds = new Set(participants.map((p) => p.id));
     for (const [id, entry] of this.territories.entries()) {
       if (!validIds.has(id)) {
-        this.kingdomsGroup.remove(entry.root);
+        this.kingdomsGroup.remove(entry.group);
         this.territories.delete(id);
       }
     }
 
     participants.forEach((p) => {
-      const b = getBattle(p);
-      const hp = b.territoryHp;
-      const lv = getCastleLevel(b);
+      const pos = coords.get(p.id) || new THREE.Vector3();
       const isMe = Boolean(meId && p.id === meId);
-      const isSel = selectedId === p.id;
-      const pos = positions.get(p.id) || new THREE.Vector3();
-      const metaKey = `${p.name}|${hp}|${lv}|${isMe}|${isSel}|${Boolean(b.conqueredBy)}`;
+      const isSelected = p.id === selectedId;
+      const hp = typeof p.battle?.territoryHp === 'number' ? p.battle.territoryHp : 100;
+      const might = computeMight ? computeMight(p) : 100;
+      const level = Math.max(1, Math.min(25, Math.floor(1 + might / 220 + (p.gifts?.length || 0) * 0.35)));
+      const conqueredBy = p.battle?.conqueredBy || '';
+      const metaKey = `${p.name}|${hp}|${level}|${isMe}|${isSelected}|${conqueredBy}`;
 
       let entry = this.territories.get(p.id);
-      if (!entry) {
-        const root = new THREE.Group();
-        const built = this.buildCastleMesh(isMe, hp);
-        root.add(built.group);
+      if (!entry || entry.isMe !== isMe) {
+        if (entry) this.kingdomsGroup.remove(entry.group);
+        const built = this.buildCitadelFortress(isMe, hp);
+        built.hitMesh.userData.participantId = p.id;
+        built.group.position.copy(pos);
 
-        const labelTex = createNameplateTexture(p.name, hp, lv, isMe, isSel, b.conqueredBy);
-        const labelSprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false })
+        const labelSpr = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: createNameplateTexture(p.name, hp, level, isMe, isSelected, conqueredBy),
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+          })
         );
-        labelSprite.scale.set(3.45, 1.12, 1);
-        labelSprite.position.set(0, 3.05, 0);
-        labelSprite.renderOrder = 20;
-        root.add(labelSprite);
+        labelSpr.position.set(0, 3.25, 0);
+        labelSpr.scale.set(3.4, 1.12, 1);
+        labelSpr.renderOrder = 20;
+        built.group.add(labelSpr);
 
-        const hitMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.9, 1.9, 3.2, 10),
-          new THREE.MeshBasicMaterial({ visible: false })
-        );
-        hitMesh.position.y = 1.4;
-        hitMesh.userData.territoryId = p.id;
-        root.add(hitMesh);
-
-        this.kingdomsGroup.add(root);
-        entry = {
-          root,
-          pos: pos.clone(),
-          hitMesh,
-          shield: built.shield,
-          selRing: built.selRing,
-          fireGroup: built.fireGroup,
-          labelSprite,
-          metaKey,
-          hp,
-        };
+        this.kingdomsGroup.add(built.group);
+        entry = { ...built, pos: pos.clone(), labelSprite: labelSpr, metaKey, hp, isMe };
         this.territories.set(p.id, entry);
+      } else {
+        entry.group.position.copy(pos);
+        entry.pos.copy(pos);
+        entry.hp = hp;
+        entry.shield.material.opacity = hp > 0 ? (isSelected ? 0.2 : 0.11) : 0;
+        entry.fireGroup.visible = hp === 0;
+        if (entry.metaKey !== metaKey) {
+          entry.metaKey = metaKey;
+          const oldMap = entry.labelSprite.material.map;
+          entry.labelSprite.material.map = createNameplateTexture(p.name, hp, level, isMe, isSelected, conqueredBy);
+          entry.labelSprite.material.needsUpdate = true;
+          oldMap?.dispose?.();
+        }
       }
-
-      entry.pos.copy(pos);
-      entry.root.position.copy(pos);
-      entry.hp = hp;
-      entry.fireGroup.visible = hp === 0;
-      entry.shield.material.opacity = hp > 0 ? (isSel ? 0.28 : 0.15) : 0;
-      entry.selRing.material.opacity = isSel ? 0.92 : isMe ? 0.45 : 0;
-      entry.selRing.material.color.setHex(isSel ? 0xffda6b : 0x56f5aa);
-
-      if (entry.metaKey !== metaKey) {
-        entry.metaKey = metaKey;
-        const oldMap = entry.labelSprite.material.map;
-        entry.labelSprite.material.map = createNameplateTexture(p.name, hp, lv, isMe, isSel, b.conqueredBy);
-        entry.labelSprite.material.needsUpdate = true;
-        if (oldMap) oldMap.dispose();
-      }
+      entry.selRing.visible = isSelected;
     });
 
-    this.rebuildPreviewMarchArc();
+    this.rebuildMarchArc();
   }
 
-  rebuildPreviewMarchArc() {
+  rebuildMarchArc() {
     while (this.marchArcGroup.children.length > 0) {
       this.marchArcGroup.remove(this.marchArcGroup.children[0]);
     }
+    this.marchChevrons = [];
     if (!this.meId || !this.selectedId || this.meId === this.selectedId) return;
-    const src = this.territories.get(this.meId)?.pos;
-    const dst = this.territories.get(this.selectedId)?.pos;
-    if (!src || !dst) return;
+    const from = this.territories.get(this.meId);
+    const to = this.territories.get(this.selectedId);
+    if (!from || !to) return;
 
-    const mid = src.clone().lerp(dst, 0.5);
-    mid.y += 2.6;
-    const curve = new THREE.QuadraticBezierCurve3(
-      src.clone().add(new THREE.Vector3(0, 0.9, 0)),
-      mid,
-      dst.clone().add(new THREE.Vector3(0, 0.9, 0))
+    const p0 = from.pos.clone().add(new THREE.Vector3(0, 0.7, 0));
+    const p2 = to.pos.clone().add(new THREE.Vector3(0, 0.7, 0));
+    const mid = p0.clone().lerp(p2, 0.5);
+    mid.y += Math.max(2.2, p0.distanceTo(p2) * 0.22);
+
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+    const pts = curve.getPoints(40);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(
+      geo,
+      new THREE.LineBasicMaterial({ color: 0xffd15c, transparent: true, opacity: 0.78 })
     );
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 28, 0.085, 6, false),
-      new THREE.MeshBasicMaterial({
-        color: 0x45e8ff,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    this.marchArcGroup.add(tube);
-  }
+    this.marchArcGroup.add(line);
 
-  /**
-   * Launches a realistic 6.2-second multi-stage 3D Invasion Battle between Attacker & Defender castles!
-   * Renders actual marching Zombie Santa Bazooka hordes firing 3D candy-cane missiles, charging
-   * Carnivorous Unicorns with crimson energy slashes, Fire Dragons, Rocket Biplanes, Siege Troops,
-   * Poop Elves, Defender Anti-Air Flak bursts, shockwave explosions, camera shake & 3D damage callout!
-   */
-  playBattle(battle) {
-    while (this.battleFxGroup.children.length > 0) {
-      this.battleFxGroup.remove(this.battleFxGroup.children[0]);
-    }
-    if (!battle) {
-      this.activeBattle = null;
-      return;
-    }
-
-    const srcPos = (this.territories.get(battle.attackerId)?.pos || new THREE.Vector3(-8, 0.2, 0)).clone();
-    const dstPos = (this.territories.get(battle.defenderId)?.pos || new THREE.Vector3(8, 0.2, 0)).clone();
-
-    // Frame camera cinematically to watch both kingdoms & the entire 3D invasion battlefield!
-    const mid = srcPos.clone().lerp(dstPos, 0.5);
-    const span = Math.max(10, srcPos.distanceTo(dstPos));
-    this.cameraGoalTarget = new THREE.Vector3(mid.x, 0.8, mid.z);
-    this.cameraGoalPos = new THREE.Vector3(mid.x, Math.min(18, span * 0.65 + 4), mid.z + Math.min(22, span * 0.95 + 6));
-
-    // Crimson 3D invasion trajectory arc
-    const arcMid = mid.clone();
-    arcMid.y += 3.2;
-    const invCurve = new THREE.QuadraticBezierCurve3(
-      srcPos.clone().add(new THREE.Vector3(0, 0.8, 0)),
-      arcMid,
-      dstPos.clone().add(new THREE.Vector3(0, 0.8, 0))
-    );
-    const invLine = new THREE.Mesh(
-      new THREE.TubeGeometry(invCurve, 32, 0.11, 6, false),
-      new THREE.MeshBasicMaterial({
-        color: 0xff3b2f,
-        transparent: true,
-        opacity: 0.75,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    this.battleFxGroup.add(invLine);
-
-    const dep = battle.deployed || {};
-    const squads = [];
-
-    const addSquad = (kind, count, texUrl, scale, yHeight, speedMult = 1) => {
-      const visibleCount = Math.min(5, Math.max(0, count));
-      if (visibleCount <= 0) return;
-      const mat = new THREE.SpriteMaterial({
-        map: getCachedTexture(texUrl),
-        transparent: true,
-        depthWrite: false,
-      });
-      for (let i = 0; i < visibleCount; i++) {
-        const spr = new THREE.Sprite(mat.clone());
-        spr.scale.set(scale, scale, 1);
-        this.battleFxGroup.add(spr);
-        squads.push({
-          kind,
-          sprite: spr,
-          laneOffset: (i - (visibleCount - 1) / 2) * 1.05,
-          delay: i * 0.045,
-          yHeight,
-          speedMult,
-          phase: i * 1.4,
-        });
-      }
-    };
-
-    // Spawn ALL attacking 3D squads!
-    addSquad('zombie_santa', dep.zombie_santas || 0, './battle/zombie_santa.png', 2.05, 1.0, 0.95);
-    addSquad('carnivore_unicorn', dep.carnivore_unicorns || 0, './battle/carnivore_unicorn.png', 2.25, 1.05, 1.22);
-    addSquad('fire_dragon', dep.fire_dragons || 0, './battle/fire_dragon.png', 2.65, 3.6, 1.08);
-    addSquad('biplane', dep.medieval_planes || 0, './battle/biplane.png', 2.15, 4.1, 1.16);
-
-    // Ground siege troops & poop elves represented by energetic glowing assault units
-    const extraGround = Math.min(4, Math.ceil(((dep.siege_troops || 0) + (dep.poop_elves || 0)) / 4));
-    for (let i = 0; i < extraGround; i++) {
-      const mesh = new THREE.Mesh(
-        new THREE.ConeGeometry(0.32, 0.85, 6),
-        new THREE.MeshStandardMaterial({
-          color: i % 2 === 0 ? 0xe03a3a : 0x7a5228,
-          emissive: i % 2 === 0 ? 0x6b1414 : 0x3b2810,
-        })
-      );
-      this.battleFxGroup.add(mesh);
-      squads.push({
-        kind: 'ground',
-        sprite: mesh,
-        laneOffset: (i - (extraGround - 1) / 2) * 0.95,
-        delay: 0.03 * i,
-        yHeight: 0.55,
-        speedMult: 1.0,
-        phase: i * 1.7,
-      });
-    }
-
-    // 3D Projectiles (Candy-Cane Bazooka Rockets, Dragon Fireballs, Crimson Unicorn Slashes, Defender Flak!)
-    const projectiles = [];
-    const rocketMat = new THREE.MeshBasicMaterial({ color: 0xff4632 });
-    const fireMat = new THREE.MeshBasicMaterial({ color: 0xffae28 });
-    const flakMat = new THREE.MeshBasicMaterial({ color: 0xffe978 });
-    const projCount = 14;
-    for (let p = 0; p < projCount; p++) {
-      const isFlak = p >= 10 && ((battle.defenderBefore?.anti_air || 0) + (battle.defenderBefore?.ground_defense || 0) > 0);
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(isFlak ? 0.18 : 0.22, 8, 6),
-        isFlak ? flakMat : p % 2 === 0 ? rocketMat : fireMat
-      );
-      const glow = new THREE.Sprite(
+    // Animated pulsing glowing war-march beads flowing continuously along the siege trajectory!
+    for (let i = 0; i < 8; i++) {
+      const bead = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: this.glowTex,
-          color: isFlak ? 0xfff08a : p % 2 === 0 ? 0xff4d36 : 0xffaa2b,
+          color: i % 2 === 0 ? 0xff4d36 : 0xffe066,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.92,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      glow.scale.set(1.1, 1.1, 1);
-      mesh.add(glow);
-      mesh.visible = false;
-      this.battleFxGroup.add(mesh);
-      projectiles.push({
-        mesh,
-        isFlak,
-        startT: 0.24 + (p % 6) * 0.085,
-        dur: 0.22,
-        arcH: isFlak ? 2.4 : 2.6 + (p % 3) * 0.9,
-        jitterX: (Math.random() - 0.5) * 1.4,
-        jitterZ: (Math.random() - 0.5) * 1.4,
-      });
+      bead.scale.set(0.68, 0.68, 1);
+      this.marchArcGroup.add(bead);
+      this.marchChevrons.push({ mesh: bead, curve, phase: i / 8 });
+    }
+  }
+
+  /**
+   * Epic Multi-Wave Realistic 3D Siege Animation with Zombie Santa Bazooka Hordes,
+   * Carnivorous Unicorns, Fire Dragons, Rocket Biplanes, AA Flak Counter-fire, & Shockwave!
+   */
+  playBattleAnimation({ attackerId, targetId, deployment = {}, report = {} }) {
+    const from = this.territories.get(attackerId);
+    const to = this.territories.get(targetId);
+    if (!from || !to) return;
+
+    this.clearBattleFx();
+
+    const mid = from.pos.clone().lerp(to.pos, 0.52);
+    const span = Math.max(8, from.pos.distanceTo(to.pos));
+    this.cameraGoalTarget = new THREE.Vector3(mid.x, 1.0, mid.z);
+    this.cameraGoalPos = new THREE.Vector3(mid.x + 2.5, 9.2 + span * 0.22, mid.z + 10.5 + span * 0.36);
+
+    const units = [];
+    const rockets = [];
+    const flakShots = [];
+    const particles = [];
+
+    const unitSprites = {
+      zombie_santas: { tex: './battle/zombie_santa.png', scale: 1.72, y: 0.95, air: false, firesBazooka: true },
+      carnivore_unicorns: { tex: './battle/carnivore_unicorn.png', scale: 1.82, y: 1.02, air: false, charges: true },
+      fire_dragons: { tex: './battle/fire_dragon.png', scale: 2.15, y: 3.15, air: true, firesFire: true },
+      medieval_planes: { tex: './battle/biplane.png', scale: 1.78, y: 4.1, air: true, firesBazooka: true },
+      ground_troops: { tex: './battle/zombie_santa.png', scale: 1.38, y: 0.8, air: false },
+      poop_elves: { tex: './battle/carnivore_unicorn.png', scale: 1.38, y: 0.85, air: false },
+    };
+
+    const orderedKeys = [
+      'zombie_santas',
+      'carnivore_unicorns',
+      'fire_dragons',
+      'medieval_planes',
+      'ground_troops',
+      'poop_elves',
+    ];
+
+    let spawnIndex = 0;
+    orderedKeys.forEach((key) => {
+      const qty = Math.max(0, Number(deployment[key]) || 0);
+      if (qty <= 0) return;
+      const spec = unitSprites[key];
+      const visualCount = Math.min(5, Math.max(1, Math.ceil(qty / 2)));
+      for (let i = 0; i < visualCount; i++) {
+        const spr = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getCachedTexture(spec.tex, true),
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        spr.scale.set(spec.scale, spec.scale, 1);
+        const lateral = ((spawnIndex % 5) - 2) * 0.92;
+        const perp = new THREE.Vector3(-(to.pos.z - from.pos.z), 0, to.pos.x - from.pos.x).normalize();
+        const startPos = from.pos.clone().addScaledVector(perp, lateral * 0.55);
+        startPos.y = spec.y;
+        const endPos = to.pos.clone().addScaledVector(perp, lateral * 0.45);
+        endPos.y = spec.air ? spec.y : 0.95;
+
+        spr.position.copy(startPos);
+        this.battleFxGroup.add(spr);
+
+        units.push({
+          sprite: spr,
+          startPos,
+          endPos,
+          delay: (spawnIndex % 4) * 0.14 + (spec.air ? 0.25 : 0),
+          duration: spec.air ? 1.55 : 1.95,
+          air: spec.air,
+          charges: Boolean(spec.charges),
+          firesBazooka: Boolean(spec.firesBazooka),
+          firesFire: Boolean(spec.firesFire),
+          fired: false,
+        });
+        spawnIndex++;
+      }
+    });
+
+    // Defender Anti-Air & Ground Defense Counter-fire Lasers/Flak!
+    const hadDefenses = (report.defensePower || 0) > 0;
+    if (hadDefenses) {
+      for (let f = 0; f < 10; f++) {
+        const shot = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.glowTex,
+            color: f % 2 === 0 ? 0x52f2ff : 0xffd452,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        shot.scale.set(0.68, 0.68, 1);
+        shot.visible = false;
+        this.battleFxGroup.add(shot);
+        flakShots.push({
+          mesh: shot,
+          delay: 0.42 + f * 0.16,
+          duration: 0.55,
+          start: to.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.55, (Math.random() - 0.5) * 1.4)),
+          end: from.pos.clone().lerp(to.pos, 0.45 + Math.random() * 0.38).add(new THREE.Vector3((Math.random() - 0.5) * 2.2, 1.2 + Math.random() * 2.8, (Math.random() - 0.5) * 2.2)),
+        });
+      }
     }
 
-    // Expanding 3D Shockwave Blast Ring + Fireball Dome on Defender Fortress!
-    const shockRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.4, 0.95, 32),
+    // Impact shockwave dome + glowing ground expansion ring
+    const shockDome = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 22, 14),
       new THREE.MeshBasicMaterial({
-        color: 0xff8a2b,
+        color: report.destroyed ? 0xff3b0f : 0xffaa2b,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    shockDome.position.copy(to.pos).add(new THREE.Vector3(0, 1.25, 0));
+    this.battleFxGroup.add(shockDome);
+
+    const shockRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 1.0, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe478,
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
@@ -776,192 +943,282 @@ export class BattleMap3D {
       })
     );
     shockRing.rotation.x = -Math.PI / 2;
-    shockRing.position.set(dstPos.x, 0.28, dstPos.z);
+    shockRing.position.copy(to.pos).add(new THREE.Vector3(0, 0.16, 0));
     this.battleFxGroup.add(shockRing);
 
-    const blastGlow = new THREE.Sprite(
+    const calloutText = report.destroyed
+      ? '💥 ¡REINO DESTRUIDO! 🔥'
+      : report.attackerWon
+        ? `⚔️ ¡IMPACTO -${report.hpDamage || 0}% HP!`
+        : '🛡️ ¡DEFENSA RESISTIÓ!';
+    const callout = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: this.glowTex,
-        color: 0xff6b22,
+        map: createCalloutTexture(calloutText, Boolean(report.attackerWon)),
         transparent: true,
         opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+      })
+    );
+    callout.position.copy(to.pos).add(new THREE.Vector3(0, 4.3, 0));
+    callout.scale.set(4.5, 1.04, 1);
+    callout.renderOrder = 30;
+    this.battleFxGroup.add(callout);
+
+    this.activeBattle = {
+      elapsed: 0,
+      duration: 4.5,
+      targetPos: to.pos.clone(),
+      units,
+      rockets,
+      flakShots,
+      particles,
+      shockDome,
+      shockRing,
+      callout,
+      impacted: false,
+    };
+  }
+
+  spawnRocket(startPos, targetPos, isFire) {
+    const mesh = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: isFire ? 0xff6b1a : 0xffe45c,
+        transparent: true,
+        opacity: 0.96,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    blastGlow.position.set(dstPos.x, 1.6, dstPos.z);
-    blastGlow.scale.set(4.5, 4.5, 1);
-    this.battleFxGroup.add(blastGlow);
-
-    // Floating 3D Battle Result Callout Banner above defender castle
-    const calloutText = battle.treeStripped
-      ? `💥 0% HP · ¡ÁRBOL EN LLAMAS!`
-      : battle.attackerWon
-        ? `🏆 -${battle.hpDamage}% HP · ¡CONQUISTADO!`
-        : `🛡️ -${battle.hpDamage}% HP · ¡RESISTIÓ!`;
-    const calloutSpr = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: createCalloutTexture(calloutText, battle.attackerWon),
-        transparent: true,
-        depthTest: false,
-        opacity: 0,
-      })
-    );
-    calloutSpr.scale.set(5.4, 1.25, 1);
-    calloutSpr.position.set(dstPos.x, 4.4, dstPos.z);
-    calloutSpr.renderOrder = 30;
-    this.battleFxGroup.add(calloutSpr);
-
-    this.activeBattle = {
-      battle,
-      srcPos,
-      dstPos,
-      squads,
-      projectiles,
-      shockRing,
-      blastGlow,
-      calloutSpr,
-      startMs: performance.now(),
-      durationMs: 6200,
+    mesh.scale.set(isFire ? 0.95 : 0.78, isFire ? 0.95 : 0.78, 1);
+    mesh.position.copy(startPos);
+    this.battleFxGroup.add(mesh);
+    return {
+      mesh,
+      start: startPos.clone(),
+      end: targetPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.1, 1.05 + Math.random() * 0.9, (Math.random() - 0.5) * 1.1)),
+      elapsed: 0,
+      duration: 0.62,
     };
   }
 
-  renderFrame(nowMs) {
-    this.resize();
-    const tSec = nowMs * 0.001;
+  spawnExplosionParticles(pos, count = 28) {
+    const colors = [0xff4b12, 0xff9d1a, 0xffe66b, 0xff280a];
+    for (let i = 0; i < count; i++) {
+      const spr = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.glowTex,
+          color: colors[i % colors.length],
+          transparent: true,
+          opacity: 0.94,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      spr.scale.set(0.75 + Math.random() * 0.6, 0.75 + Math.random() * 0.6, 1);
+      spr.position.copy(pos).add(new THREE.Vector3(0, 1.1, 0));
+      this.battleFxGroup.add(spr);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2.4 + Math.random() * 5.2;
+      this.activeBattle.particles.push({
+        mesh: spr,
+        vel: new THREE.Vector3(Math.cos(ang) * spd, 2.8 + Math.random() * 4.8, Math.sin(ang) * spd),
+        life: 0,
+        maxLife: 0.85 + Math.random() * 0.65,
+      });
+    }
+  }
 
-    // Smooth cinematic camera glide to focused kingdom or battle arena
+  clearBattleFx() {
+    while (this.battleFxGroup.children.length > 0) {
+      this.battleFxGroup.remove(this.battleFxGroup.children[0]);
+    }
+    this.activeBattle = null;
+  }
+
+  update(dt, elapsed) {
+    // 1. Smooth cinematic camera glide
     if (this.cameraGoalPos && this.cameraGoalTarget) {
-      this.camera.position.lerp(this.cameraGoalPos, 0.08);
-      this.controls.target.lerp(this.cameraGoalTarget, 0.08);
-      if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.15) {
+      const lerpAmt = Math.min(1, dt * 4.2);
+      this.camera.position.lerp(this.cameraGoalPos, lerpAmt);
+      this.controls.target.lerp(this.cameraGoalTarget, lerpAmt);
+      if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.14) {
         this.cameraGoalPos = null;
         this.cameraGoalTarget = null;
       }
     }
 
-    this.controls.autoRotate = this.autoOrbit && !this.activeBattle;
-    this.controls.autoRotateSpeed = 0.75;
-    this.controls.update();
-
-    // Emit live map coordinates for the HUD badge
-    const tx = Math.round(320 + this.controls.target.x * 12);
-    const ty = Math.round(880 + this.controls.target.z * 12);
-    this.onCoordsChange(tx, ty);
-
-    // Animate roaming Frost Boss Dragons + snow drift + castle shields & burning ruins
-    this.ambientDragons.forEach((d, idx) => {
-      const a = tSec * 0.45 + d.phase;
-      d.sprite.position.set(
-        d.cx + Math.cos(a) * d.rx,
-        3.6 + Math.sin(tSec * 2.4 + idx) * 0.35,
-        d.cz + Math.sin(a) * d.rz
-      );
-    });
-
-    if (this.snowPoints) {
-      const attr = this.snowPoints.geometry.attributes.position;
-      for (let i = 0; i < attr.count; i++) {
-        let y = attr.getY(i) - 0.025;
-        if (y < 0.2) y = 11.5;
-        attr.setY(i, y);
-      }
-      attr.needsUpdate = true;
+    if (this.autoOrbit && !this.cameraGoalPos) {
+      const offset = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.24);
+      this.camera.position.copy(this.controls.target).add(offset);
     }
 
-    this.territories.forEach((entry, id) => {
-      entry.shield.rotation.y = tSec * 0.4;
-      if (entry.fireGroup.visible) {
-        entry.fireGroup.children.forEach((fl, fi) => {
-          fl.scale.y = 1.4 + Math.sin(tSec * 9 + fi * 1.3) * 0.35;
-          fl.position.y = 0.85 + Math.abs(Math.sin(tSec * 6 + fi)) * 0.35;
-        });
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+      const amp = this.shakeTime * 0.42;
+      this.camera.position.x += (Math.random() - 0.5) * amp;
+      this.camera.position.y += (Math.random() - 0.5) * amp * 0.6;
+    }
+
+    this.controls.update();
+
+    const cx = Math.round(258 + this.controls.target.x * 16);
+    const cz = Math.round(980 + this.controls.target.z * 16);
+    if (cx !== this._lastCoordX || cz !== this._lastCoordZ) {
+      this._lastCoordX = cx;
+      this._lastCoordZ = cz;
+      this.onCoordsChange(cx, cz);
+    }
+
+    // 2. Animate sky patrolling dragons & rocket biplanes + ground shadows
+    this.ambientFlyers.forEach((f, i) => {
+      const a = elapsed * f.speed + f.phase;
+      const fx = f.cx + Math.cos(a) * f.rx;
+      const fz = f.cz + Math.sin(a) * f.rz;
+      const fy = f.y + Math.sin(elapsed * 2.1 + i * 1.4) * 0.48;
+      f.sprite.position.set(fx, fy, fz);
+      f.shadow.position.set(fx, Math.max(-0.05, this.terrainHeightAt(fx, fz) + 0.08), fz);
+    });
+
+    // 3. Animate drifting snow & embers
+    if (this.snowPoints) {
+      const arr = this.snowPoints.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i] += Math.sin(elapsed * 0.7 + i) * dt * 0.28;
+        arr[i + 1] -= dt * 0.85;
+        if (arr[i + 1] < 0.2) arr[i + 1] = 12.2;
       }
-      if (id === this.selectedId) {
-        const s = 1 + Math.sin(tSec * 5) * 0.06;
-        entry.selRing.scale.set(s, s, 1);
+      this.snowPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // 4. Animate glowing warpath chevrons toward selected target
+    this.marchChevrons.forEach((c) => {
+      const t = (elapsed * 0.42 + c.phase) % 1;
+      c.mesh.position.copy(c.curve.getPoint(t));
+      c.mesh.material.opacity = Math.sin(t * Math.PI) * 0.95;
+    });
+
+    // 5. Animate every citadel's rune ring, flickering torchlight, shield shimmer, and 0% HP flames!
+    this.territories.forEach((t, id) => {
+      if (t.runeRing) t.runeRing.rotation.z = elapsed * (t.isMe ? 0.32 : -0.22);
+      if (t.torchGlow) {
+        const flick = 0.86 + Math.sin(elapsed * 5.2 + t.pos.x) * 0.14;
+        t.torchGlow.material.opacity = (t.hp === 0 ? 0.55 : 0.34) * flick;
+      }
+      if (t.selRing?.visible) {
+        t.selRing.rotation.z = -elapsed * 0.75;
+        const pulse = 1 + Math.sin(elapsed * 4.8) * 0.07;
+        t.selRing.scale.set(pulse, pulse, 1);
+      }
+      if (t.fireGroup?.visible) {
+        t.fireGroup.children.forEach((spr) => {
+          const { baseY, phase, isSmoke } = spr.userData;
+          if (isSmoke) {
+            const p = (elapsed * 0.45 + phase) % 1;
+            spr.position.y = baseY + p * 1.9;
+            const sc = 1.4 + p * 1.6;
+            spr.scale.set(sc, sc, 1);
+            spr.material.opacity = Math.sin(p * Math.PI) * 0.58;
+          } else {
+            spr.position.y = baseY + Math.sin(elapsed * 9.5 + phase) * 0.24;
+            const sc = 1.05 + Math.sin(elapsed * 12 + phase) * 0.22;
+            spr.scale.set(sc * 1.1, sc * 1.65, 1);
+          }
+        });
       }
     });
 
-    // Update Active Multi-Stage 3D Invasion Battle Choreography!
+    // 6. Active multi-wave 3D siege choreography
     if (this.activeBattle) {
-      const ab = this.activeBattle;
-      const p = (nowMs - ab.startMs) / ab.durationMs;
-      if (p >= 1) {
-        while (this.battleFxGroup.children.length > 0) {
-          this.battleFxGroup.remove(this.battleFxGroup.children[0]);
+      const b = this.activeBattle;
+      b.elapsed += dt;
+
+      b.units.forEach((u) => {
+        const localT = (b.elapsed - u.delay) / u.duration;
+        if (localT < 0) {
+          u.sprite.visible = false;
+          return;
         }
-        this.activeBattle = null;
-      } else {
-        const dir = ab.dstPos.clone().sub(ab.srcPos);
-        const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-
-        // 1. Move attacking 3D squads along formation lanes with energetic bob/charge/flight
-        ab.squads.forEach((sq) => {
-          const lp = THREE.MathUtils.clamp((p - sq.delay) * 1.45 * sq.speedMult, 0, 0.94);
-          const pos = ab.srcPos.clone().lerp(ab.dstPos, lp);
-          pos.addScaledVector(perp, sq.laneOffset * Math.sin(lp * Math.PI));
-          const bounce =
-            sq.kind === 'carnivore_unicorn'
-              ? Math.abs(Math.sin(tSec * 14 + sq.phase)) * 0.65
-              : sq.kind === 'zombie_santa'
-                ? Math.abs(Math.sin(tSec * 9 + sq.phase)) * 0.32
-                : Math.sin(tSec * 6 + sq.phase) * 0.35;
-          pos.y = sq.yHeight + bounce;
-          sq.sprite.position.copy(pos);
-          // Fade out cleanly near end of battle
-          if (sq.sprite.material && typeof sq.sprite.material.opacity === 'number') {
-            sq.sprite.material.opacity = p > 0.82 ? Math.max(0, 1 - (p - 0.82) / 0.16) : 1;
-          }
-        });
-
-        // 2. Parabolic 3D Bazooka Rockets, Dragon Fireballs & Defender Anti-Air Flak!
-        ab.projectiles.forEach((pr) => {
-          const pp = (p - pr.startT) / pr.dur;
-          if (pp < 0 || pp > 1) {
-            pr.mesh.visible = false;
-            return;
-          }
-          pr.mesh.visible = true;
-          const from = pr.isFlak ? ab.dstPos : ab.srcPos;
-          const to = pr.isFlak ? ab.srcPos.clone().lerp(ab.dstPos, 0.52) : ab.dstPos;
-          const cur = from.clone().lerp(to, pp);
-          cur.x += pr.jitterX * Math.sin(pp * Math.PI);
-          cur.z += pr.jitterZ * Math.sin(pp * Math.PI);
-          cur.y = 0.8 + Math.sin(pp * Math.PI) * pr.arcH;
-          pr.mesh.position.copy(cur);
-        });
-
-        // 3. Climactic Siege Shockwave Ring + Fireball Dome + Camera Shake!
-        if (p > 0.44 && p < 0.88) {
-          const sp = (p - 0.44) / 0.44;
-          const ringScale = 0.6 + sp * 4.8;
-          ab.shockRing.scale.set(ringScale, ringScale, 1);
-          ab.shockRing.material.opacity = Math.sin(sp * Math.PI) * 0.92;
-          ab.blastGlow.material.opacity = Math.sin(sp * Math.PI) * 0.95;
-          const bSc = 2.8 + Math.sin(sp * Math.PI) * 3.8;
-          ab.blastGlow.scale.set(bSc, bSc, 1);
-
-          // Dramatic camera impact rumble!
-          if (p < 0.72) {
-            const amp = Math.sin(((p - 0.44) / 0.28) * Math.PI) * 0.24;
-            this.camera.position.x += Math.sin(nowMs * 0.08) * amp;
-            this.camera.position.y += Math.cos(nowMs * 0.1) * amp * 0.7;
-          }
+        u.sprite.visible = true;
+        const p = Math.min(1, localT);
+        u.sprite.position.lerpVectors(u.startPos, u.endPos, p);
+        if (u.air) {
+          u.sprite.position.y += Math.sin(p * Math.PI) * 1.55;
+        } else if (u.charges) {
+          u.sprite.position.y += Math.abs(Math.sin(p * Math.PI * 10)) * 0.55;
         } else {
-          ab.shockRing.material.opacity = 0;
-          ab.blastGlow.material.opacity = 0;
+          u.sprite.position.y += Math.abs(Math.sin(p * Math.PI * 8)) * 0.26;
         }
 
-        // 4. Floating 3D Result Callout
-        if (p > 0.56) {
-          const cp = Math.min(1, (p - 0.56) / 0.14);
-          ab.calloutSpr.material.opacity = p > 0.9 ? Math.max(0, 1 - (p - 0.9) / 0.1) : cp;
-          ab.calloutSpr.position.y = 4.2 + cp * 0.95;
+        if ((u.firesBazooka || u.firesFire) && !u.fired && p > 0.34) {
+          u.fired = true;
+          b.rockets.push(this.spawnRocket(u.sprite.position, b.targetPos, u.firesFire));
         }
+        if (p >= 1) {
+          u.sprite.material.opacity = Math.max(0, 1 - (localT - 1) * 2.6);
+        }
+      });
+
+      b.rockets.forEach((r) => {
+        r.elapsed += dt;
+        const p = Math.min(1, r.elapsed / r.duration);
+        r.mesh.position.lerpVectors(r.start, r.end, p);
+        r.mesh.position.y += Math.sin(p * Math.PI) * 2.1;
+        r.mesh.material.opacity = p < 1 ? 0.96 : 0;
+      });
+
+      b.flakShots.forEach((f) => {
+        const lt = (b.elapsed - f.delay) / f.duration;
+        if (lt < 0 || lt > 1) {
+          f.mesh.visible = false;
+          return;
+        }
+        f.mesh.visible = true;
+        f.mesh.position.lerpVectors(f.start, f.end, lt);
+      });
+
+      if (!b.impacted && b.elapsed >= 1.55) {
+        b.impacted = true;
+        this.shakeTime = 0.72;
+        this.spawnExplosionParticles(b.targetPos, 32);
+      }
+
+      if (b.impacted) {
+        const ip = Math.min(1, (b.elapsed - 1.55) / 1.25);
+        const domeSc = 0.6 + ip * 4.4;
+        b.shockDome.scale.setScalar(domeSc);
+        b.shockDome.material.opacity = Math.max(0, (1 - ip) * 0.72);
+
+        const ringSc = 0.8 + ip * 5.6;
+        b.shockRing.scale.set(ringSc, ringSc, 1);
+        b.shockRing.material.opacity = Math.max(0, (1 - ip) * 0.92);
+
+        b.callout.material.opacity = ip < 0.16 ? ip / 0.16 : b.elapsed > 3.6 ? Math.max(0, 1 - (b.elapsed - 3.6) / 0.85) : 1;
+        b.callout.position.y = b.targetPos.y + 4.2 + ip * 0.95;
+      }
+
+      b.particles.forEach((pt) => {
+        pt.life += dt;
+        const k = Math.min(1, pt.life / pt.maxLife);
+        pt.vel.y -= 9.8 * dt;
+        pt.mesh.position.addScaledVector(pt.vel, dt);
+        pt.mesh.material.opacity = Math.max(0, 1 - k);
+      });
+
+      if (b.elapsed >= b.duration) {
+        this.clearBattleFx();
       }
     }
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.canvas.removeEventListener('pointerup', this._onPointerUp);
+    this.controls.dispose();
+    this.renderer.dispose();
   }
 }

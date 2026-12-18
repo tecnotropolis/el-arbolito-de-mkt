@@ -195,10 +195,10 @@ export class TreeScene {
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.giftsGroup);
     this.stageGroup.add(this.elvesGroup);
-    this.stageGroup.add(this.housesGroup);
     this.stageGroup.add(this.battleGroup);
     this.stageGroup.add(this.battleFxGroup);
     this.stageGroup.add(this.treeFireGroup);
+    this.scene.add(this.housesGroup);
     this.scene.add(this.celestialGroup);
 
     // Live floating 3D gift preview (shown only while customizing a new gift in "Dejar un regalo")
@@ -735,38 +735,47 @@ export class TreeScene {
     this.houseEntries = [];
     if (clean.length === 0) return;
 
+    // Small, charming 3D cottages fixed along the distant snowy horizon (left & right behind the tree)
     const slots = {
       cabin_nordic: {
         url: './houses/cabin_nordic.glb',
-        angle: -2.26,
-        radius: 5.55,
-        height: 2.35,
-        smokeOffset: [0.68, 2.28, 0.05],
-        glowY: 0.92,
+        x: -3.95,
+        y: 0.24,
+        z: -6.2,
+        rotY: 0.26,
+        height: 1.08,
+        smokeOffset: [0.28, 0.96, 0.02],
+        glowY: 0.42,
       },
       gingerbread_mansion: {
         url: './houses/gingerbread_mansion.glb',
-        angle: -0.86,
-        radius: 5.7,
-        height: 2.75,
-        smokeOffset: [0.42, 2.45, 0.05],
-        glowY: 1.05,
+        x: -2.25,
+        y: 0.2,
+        z: -6.8,
+        rotY: 0.14,
+        height: 1.16,
+        smokeOffset: [0.18, 1.04, 0.02],
+        glowY: 0.46,
       },
       victorian_manor: {
         url: './houses/victorian_manor.glb',
-        angle: 2.66,
-        radius: 6.0,
-        height: 2.85,
-        smokeOffset: [-0.24, 2.45, 0.05],
-        glowY: 1.08,
+        x: 2.35,
+        y: 0.2,
+        z: -6.7,
+        rotY: -0.15,
+        height: 1.18,
+        smokeOffset: [-0.1, 1.05, 0.02],
+        glowY: 0.48,
       },
       alpine_palace: {
         url: './houses/alpine_palace.glb',
-        angle: -1.56,
-        radius: 6.45,
-        height: 3.35,
-        smokeOffset: [0.58, 2.75, 0.05],
-        glowY: 1.25,
+        x: 4.05,
+        y: 0.28,
+        z: -6.2,
+        rotY: -0.26,
+        height: 1.32,
+        smokeOffset: [0.24, 1.16, 0.02],
+        glowY: 0.54,
       },
     };
 
@@ -782,20 +791,17 @@ export class TreeScene {
       if (!slot) return;
 
       const root = new THREE.Group();
-      const hx = Math.cos(slot.angle) * slot.radius;
-      const hz = Math.sin(slot.angle) * slot.radius;
-      root.position.set(hx, 0.0, hz);
-      // Face cleanly inward toward the Christmas tree so the front facade greets the viewer!
-      root.rotation.y = Math.atan2(-hx, -hz);
+      root.position.set(slot.x, slot.y, slot.z);
+      root.rotation.y = slot.rotY;
 
-      // Soft snow-drift foundation collar so the house sits nestled IN the winter snow
-      const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.05, 0.24, 18), snowMoundMat);
-      mound.position.y = 0.06;
+      // Delicate snow-drift foundation collar so the small cottage sits nestled in the winter background
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.94, 0.12, 16), snowMoundMat);
+      mound.position.y = 0.03;
       mound.scale.set(1.12, 1, 0.72);
       root.add(mound);
 
       const modelHolder = new THREE.Group();
-      modelHolder.position.y = 0.08;
+      modelHolder.position.y = 0.04;
       root.add(modelHolder);
 
       // Warm cozy amber window glow halo (intensifies dramatically at night!)
@@ -804,16 +810,16 @@ export class TreeScene {
           map: glowTex,
           color: 0xffc86b,
           transparent: true,
-          opacity: 0.32,
+          opacity: 0.28,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      winGlow.position.set(0, slot.glowY, 0.42);
-      winGlow.scale.set(2.8, 2.2, 1);
+      winGlow.position.set(0, slot.glowY, 0.24);
+      winGlow.scale.set(1.15, 0.92, 1);
       root.add(winGlow);
 
-      // Soft rising 3D chimney smoke puffs!
+      // Soft rising 3D chimney smoke puffs scaled proportionally to small cottages
       const smokePuffs = [];
       for (let s = 0; s < 4; s++) {
         const puff = new THREE.Sprite(
@@ -821,11 +827,11 @@ export class TreeScene {
             map: glowTex,
             color: 0xeef4ff,
             transparent: true,
-            opacity: 0.35,
+            opacity: 0.3,
             depthWrite: false,
           })
         );
-        puff.scale.set(0.32, 0.32, 1);
+        puff.scale.set(0.14, 0.14, 1);
         root.add(puff);
         smokePuffs.push({ mesh: puff, phase: (s / 4) + idx * 0.17 });
       }
@@ -886,27 +892,27 @@ export class TreeScene {
       const h = this.houseEntries[i];
       // Cozy amber window glow pulses gently and blooms brightly at Night!
       const flicker = 0.92 + Math.sin(elapsed * 2.4 + i * 1.9) * 0.08;
-      h.winGlow.material.opacity = (0.24 + n * 0.62) * flicker;
-      const glowSc = 2.6 + n * 1.1;
+      h.winGlow.material.opacity = (0.22 + n * 0.58) * flicker;
+      const glowSc = 1.15 + n * 0.48;
       h.winGlow.scale.set(glowSc, glowSc * 0.78, 1);
 
       // Keep house facades warmly legible at night while glowing golden from inside
-      const targetEmissive = 0.22 + n * 0.26;
+      const targetEmissive = 0.22 + n * 0.28;
       for (let m = 0; m < h.mats.length; m++) {
         h.mats[m].emissiveIntensity = targetEmissive;
       }
 
-      // Lazy rising winter chimney smoke puffs
+      // Lazy rising winter chimney smoke puffs scaled for small background cottages
       const [ox, oy, oz] = h.smokeOrigin;
       for (let s = 0; s < h.smokePuffs.length; s++) {
         const sp = h.smokePuffs[s];
         const p = (elapsed * 0.22 + sp.phase) % 1;
         sp.mesh.position.set(
-          ox + Math.sin(p * 4 + i) * 0.24 + p * 0.35,
-          oy + p * 1.45,
-          oz + Math.cos(p * 3 + i) * 0.14
+          ox + Math.sin(p * 4 + i) * 0.1 + p * 0.16,
+          oy + p * 0.68,
+          oz + Math.cos(p * 3 + i) * 0.06
         );
-        const sc = 0.28 + p * 0.85;
+        const sc = 0.13 + p * 0.36;
         sp.mesh.scale.set(sc, sc, 1);
         sp.mesh.material.opacity = Math.sin(p * Math.PI) * (0.42 - n * 0.14);
       }
