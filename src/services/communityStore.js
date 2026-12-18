@@ -21,6 +21,7 @@ export const CommunityStore = {
         return {
           participants: Array.isArray(parsed.participants) ? parsed.participants : [],
           chat: Array.isArray(parsed.chat) ? parsed.chat : [],
+          giftMarket: Array.isArray(parsed.giftMarket) ? parsed.giftMarket : [],
           revealAt: parsed.revealAt || PUBLIC_REVEAL_ISO,
           isPublicRevealOpen: Boolean(parsed.isPublicRevealOpen),
           onlineClients: Number(parsed.onlineClients) || 1,
@@ -32,6 +33,7 @@ export const CommunityStore = {
     return {
       participants: [],
       chat: [],
+      giftMarket: [],
       revealAt: PUBLIC_REVEAL_ISO,
       isPublicRevealOpen: Date.now() >= Date.parse(PUBLIC_REVEAL_ISO),
       onlineClients: 1,
@@ -57,6 +59,7 @@ export const CommunityStore = {
         participants: Array.isArray(snap.participants) ? snap.participants : [],
         chat: Array.isArray(snap.chat) ? snap.chat : [],
         krampusLog: Array.isArray(snap.krampusLog) ? snap.krampusLog : [],
+        giftMarket: Array.isArray(snap.giftMarket) ? snap.giftMarket : [],
         appVersion: snap.appVersion || '',
         revealAt: snap.revealAt || PUBLIC_REVEAL_ISO,
         isPublicRevealOpen: Boolean(snap.isPublicRevealOpen),
@@ -246,6 +249,42 @@ export const CommunityStore = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ attackerId, targetId, deployment, formation }),
+    });
+    return res.json();
+  },
+
+  async createMarketListing(payload) {
+    const res = await fetch('./api/market/list', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async cancelMarketListing(sellerId, listingId) {
+    const res = await fetch('./api/market/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sellerId, listingId }),
+    });
+    return res.json();
+  },
+
+  async buyMarketListing(buyerId, listingId, mode = 'store', targetParticipantId = '') {
+    const res = await fetch('./api/market/buy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ buyerId, listingId, mode, targetParticipantId }),
+    });
+    return res.json();
+  },
+
+  async sendInventoryGift(ownerId, inventoryGiftId, targetParticipantId) {
+    const res = await fetch('./api/market/inventory/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ownerId, inventoryGiftId, targetParticipantId }),
     });
     return res.json();
   },

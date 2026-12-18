@@ -55,10 +55,11 @@ const GLOBAL_BONUSES = [
   },
 ];
 const LATEST_BONUS_NOTICE = {
-  id: 'bonus_200_dia_del_popo_v3',
-  title: '💩🎁 ¡Feliz Día del Popó! +200 Corazones ❤️',
+  id: 'notice_mega_update_v4',
+  title: '🎄✨ ¡Súper Actualización Navideña!',
   message:
-    '💩🎁 ¡Feliz Día del Popó! Recibiste un regalo de +200 ❤️ Corazones. Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 hora y llegaron nuevas Estrellas 3D a la Tienda y Decorar ⭐🎄',
+    '🏡 ¡Ya puedes comprar Casas 3D realistas en la Tienda! ☀️🌙 Ciclo Día/Noche cada 15 min · 🎅 Personajes con articulaciones fluidas · ⚔️ Mapa de Batalla 3D con Santas Zombis con Bazucas y Unicornios Carnívoros · 🏷️ ¡Nueva sección "Vender Regalos" para vender y comprar regalos sorpresa! 🎁',
+  actionTab: 'houses',
 };
 const MAX_GIFTS_PER_HOUR = 5;
 const GIFT_QUOTA_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
@@ -108,6 +109,7 @@ const BARE_TREE_CONFIG = {
   trainEnabled: false,
   extraTrainWagons: 0,
   companions: [],
+  houses: [],
 };
 
 // Christmas Battle & Daily Poop Garden economy (authoritative server rules: +100 ❤️ every 1 hour!)
@@ -167,6 +169,30 @@ const BATTLE_UNITS_SERVER = {
     atk: 26,
     hp: 18,
   },
+  zombie_santas: {
+    key: 'zombie_santas',
+    role: 'attack',
+    domain: 'ground',
+    icon: '🎅',
+    name: '5 Horda de Santas Zombis con Bazucas',
+    shortName: 'Santas Zombis Bazuca',
+    packSize: 5,
+    price: 25,
+    atk: 14,
+    hp: 9,
+  },
+  carnivore_unicorns: {
+    key: 'carnivore_unicorns',
+    role: 'attack',
+    domain: 'ground',
+    icon: '🦄',
+    name: '4 Unicornios Carnívoros Come-Humanos',
+    shortName: 'Unicornios Carnívoros',
+    packSize: 4,
+    price: 28,
+    atk: 18,
+    hp: 11,
+  },
   anti_air: {
     key: 'anti_air',
     role: 'defense',
@@ -204,6 +230,8 @@ function ensureBattleState(participant) {
   b.army = {
     siege_troops: Math.max(0, Math.floor(Number(b.army.siege_troops) || 0)),
     poop_elves: Math.max(0, Math.floor(Number(b.army.poop_elves) || 0)),
+    zombie_santas: Math.max(0, Math.floor(Number(b.army.zombie_santas) || 0)),
+    carnivore_unicorns: Math.max(0, Math.floor(Number(b.army.carnivore_unicorns) || 0)),
     medieval_planes: Math.max(0, Math.floor(Number(b.army.medieval_planes) || 0)),
     fire_dragons: Math.max(0, Math.floor(Number(b.army.fire_dragons) || 0)),
   };
@@ -273,6 +301,9 @@ let dbState = {
   participants: [],
   chat: [],
   krampusLog: [],
+  battleLog: [],
+  giftMarket: [],
+  announcementsSent: {},
 };
 
 let persistQueue = Promise.resolve();
@@ -299,6 +330,10 @@ async function loadInitialDb() {
           const curTop = p.treeConfig?.topper;
           const ownedSet = new Set(Array.isArray(p.ownedToppers) ? p.ownedToppers : []);
           if (curTop && curTop !== 'none') ownedSet.add(String(curTop));
+          const ownedHousesSet = new Set(Array.isArray(p.ownedHouses) ? p.ownedHouses : []);
+          if (Array.isArray(p.treeConfig?.houses)) {
+            p.treeConfig.houses.forEach((h) => ownedHousesSet.add(String(h)));
+          }
           return {
             ...p,
             role: isEmailAdmin(p.email) ? 'admin' : 'member',
@@ -307,11 +342,15 @@ async function loadInitialDb() {
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             appliedBonuses: { ...(p.appliedBonuses || {}) },
             ownedToppers: Array.from(ownedSet),
+            ownedHouses: Array.from(ownedHousesSet),
+            inventoryGifts: Array.isArray(p.inventoryGifts) ? p.inventoryGifts : [],
           };
         }),
         chat: Array.isArray(parsed.chat) ? parsed.chat : [],
         krampusLog: Array.isArray(parsed.krampusLog) ? parsed.krampusLog : [],
         battleLog: Array.isArray(parsed.battleLog) ? parsed.battleLog : [],
+        giftMarket: Array.isArray(parsed.giftMarket) ? parsed.giftMarket : [],
+        announcementsSent: { ...(parsed.announcementsSent || {}) },
       };
 
       // Idempotent one-time global heart bonuses for ALL existing participants
@@ -355,6 +394,25 @@ async function loadInitialDb() {
           authorName: 'Mi Árbol de Navidad',
           authorRole: 'system',
           text: msgText,
+          mentions: [],
+          createdAt: nowIso,
+        });
+        if (dbState.chat.length > 180) dbState.chat.length = 180;
+        await persistDbAtomic();
+      }
+
+      // One-time system announcement for the new 3D Houses, Day/Night, 3D Battle Map, New Units & Vender Regalos!
+      if (!dbState.announcementsSent.mega_update_v4) {
+        dbState.announcementsSent.mega_update_v4 = nowIso;
+        dbState.version += 1;
+        dbState.updatedAt = nowIso;
+        dbState.chat.unshift({
+          id: `chat-update-v4-${Date.now()}`,
+          type: 'system_notice',
+          authorId: 'system',
+          authorName: 'Mi Árbol de Navidad',
+          authorRole: 'system',
+          text: '🏡✨ ¡SÚPER ACTUALIZACIÓN NAVIDEÑA! Ya puedes comprar Casas 3D realistas en la Tienda de Corazones para el fondo de tu árbol, disfrutar del ciclo Día/Noche cada 15 min ☀️🌙, Tren Navideño mejorado 🚂, personajes articulados 🎅, Mapa de Batalla 3D con Santas Zombis con Bazucas y Unicornios Carnívoros ⚔️🦄, y la nueva sección "Vender Regalos" 🏷️🎁',
           mentions: [],
           createdAt: nowIso,
         });
@@ -846,6 +904,24 @@ function buildSanitizedSnapshot(viewerId) {
             hearts: Number(p.hearts) || 0,
             heartsHistory: Array.isArray(p.heartsHistory) ? p.heartsHistory : [],
             ownedToppers: Array.isArray(p.ownedToppers) ? p.ownedToppers : [],
+            ownedHouses: Array.isArray(p.ownedHouses) ? p.ownedHouses : [],
+            inventoryGifts: (Array.isArray(p.inventoryGifts) ? p.inventoryGifts : []).map((ig) => {
+              const atts = Array.isArray(ig.attachments) ? ig.attachments : [];
+              return {
+                id: ig.id,
+                title: ig.title || 'Regalo Sorpresa',
+                sellerName: ig.sellerName || 'Participante',
+                boughtPrice: Number(ig.boughtPrice) || 0,
+                size: ig.size === 'large' ? 'large' : 'small',
+                shape: ig.shape || 'cube',
+                material: ig.material || 'matte',
+                color: ig.color || 'sealing_red',
+                ribbon: ig.ribbon || 'brass',
+                hasMedia: atts.length > 0,
+                attachmentKinds: atts.map((a) => a.kind).filter(Boolean),
+                purchasedAt: ig.purchasedAt || nowIso,
+              };
+            }),
             usedKrampus: Boolean(p.usedKrampus),
             usedSuperKrampus: Boolean(p.usedSuperKrampus),
             giftsSentCount: sentCount,
@@ -866,6 +942,25 @@ function buildSanitizedSnapshot(viewerId) {
         authorRole: 'member',
       }))
     : [];
+
+  const sanitizedGiftMarket = (Array.isArray(dbState.giftMarket) ? dbState.giftMarket : []).map((item) => {
+    const atts = Array.isArray(item.attachments) ? item.attachments : [];
+    return {
+      id: item.id,
+      sellerId: item.sellerId,
+      sellerName: item.sellerName,
+      title: item.title,
+      price: Number(item.price) || 10,
+      size: item.size === 'large' ? 'large' : 'small',
+      shape: item.shape || 'cube',
+      material: item.material || 'matte',
+      color: item.color || 'sealing_red',
+      ribbon: item.ribbon || 'brass',
+      hasMedia: atts.length > 0,
+      attachmentKinds: atts.map((a) => a.kind).filter(Boolean),
+      createdAt: item.createdAt,
+    };
+  });
 
   const passwordResetRequests = isAdmin
     ? dbState.participants
@@ -896,7 +991,7 @@ function buildSanitizedSnapshot(viewerId) {
     maxGiftsPerUser: MAX_GIFTS_PER_HOUR,
     giftQuotaWindowMs: GIFT_QUOTA_WINDOW_MS,
     gardenCooldownMs: GARDEN_COOLDOWN_MS,
-    latestBonusNotice: isApprovedViewer ? LATEST_BONUS_NOTICE : null,
+    latestBonusNotice: LATEST_BONUS_NOTICE,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
     viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
@@ -906,6 +1001,7 @@ function buildSanitizedSnapshot(viewerId) {
     passwordResetRequests,
     participants,
     chat: sanitizedChat,
+    giftMarket: sanitizedGiftMarket,
     krampusLog: isApprovedViewer ? (dbState.krampusLog || []).slice(0, 60) : [],
     battleLog: isApprovedViewer ? (dbState.battleLog || []).slice(0, 40) : [],
   };
@@ -1580,6 +1676,13 @@ async function handleApi(req, res, url) {
       const cfg = body.treeConfig || {};
       const validHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || '').trim());
       const validRugs = new Set(['none', 'velvet_classic', 'nordic_star', 'royal_scallop', 'snowflake_knit']);
+      const ownedHousesSet = new Set(Array.isArray(owner.ownedHouses) ? owner.ownedHouses : []);
+      if (Array.isArray(owner.treeConfig?.houses)) {
+        owner.treeConfig.houses.forEach((h) => ownedHousesSet.add(String(h)));
+      }
+      const nextHouses = Array.isArray(cfg.houses)
+        ? Array.from(new Set(cfg.houses.map((h) => String(h)).filter((h) => ownedHousesSet.has(h))))
+        : null;
       owner.treeConfig = {
         ...BARE_TREE_CONFIG,
         ...owner.treeConfig,
@@ -1593,6 +1696,7 @@ async function handleApi(req, res, url) {
         ...(cfg.atmosphere ? { atmosphere: String(cfg.atmosphere) } : {}),
         ...(typeof cfg.snowEnabled === 'boolean' ? { snowEnabled: cfg.snowEnabled } : {}),
         ...(typeof cfg.trainEnabled === 'boolean' ? { trainEnabled: cfg.trainEnabled } : {}),
+        ...(nextHouses !== null ? { houses: nextHouses } : {}),
       };
       if (body.treeName && String(body.treeName).trim().length >= 2) {
         owner.treeName = String(body.treeName).trim().slice(0, 80);
@@ -1933,8 +2037,9 @@ async function handleApi(req, res, url) {
         });
       }
 
-      // Validate 3D Boutique companions (no duplicates on the same tree) and extra train wagons (max 5 extra)
+      // Validate 3D Boutique companions, 3D Background Houses (no duplicates), and extra train wagons (max 5 extra)
       const VALID_COMPANIONS = new Set(['cyborg_elf', 'battle_fairy', 'zombie_reindeer']);
+      const VALID_HOUSES = new Set(['cabin_nordic', 'gingerbread_mansion', 'victorian_manor', 'alpine_palace']);
       if (effect.type === 'companion') {
         const compType = String(effect.value || '');
         if (!VALID_COMPANIONS.has(compType)) {
@@ -1945,6 +2050,19 @@ async function handleApi(req, res, url) {
           return sendJson(res, 400, {
             ok: false,
             error: `✨ El árbol de ${target.name} ya tiene a ${item.name || 'este compañero 3D'} patrullando en la nieve.`,
+          });
+        }
+      }
+      if (effect.type === 'house') {
+        const houseType = String(effect.value || '');
+        if (!VALID_HOUSES.has(houseType)) {
+          return sendJson(res, 400, { ok: false, error: 'Casa 3D no reconocida.' });
+        }
+        const existingHouses = Array.isArray(target.treeConfig.houses) ? target.treeConfig.houses : [];
+        if (existingHouses.includes(houseType)) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `🏡 El fondo del árbol de ${target.name} ya tiene ${item.name || 'esta casa 3D'} decorando la nieve.`,
           });
         }
       }
@@ -1988,6 +2106,14 @@ async function handleApi(req, res, url) {
         const currentComps = Array.isArray(target.treeConfig.companions) ? [...target.treeConfig.companions] : [];
         if (!currentComps.includes(effect.value)) currentComps.push(effect.value);
         target.treeConfig.companions = currentComps;
+      }
+      if (effect.type === 'house') {
+        const houseVal = String(effect.value || '');
+        const currentHouses = Array.isArray(target.treeConfig.houses) ? [...target.treeConfig.houses] : [];
+        if (!currentHouses.includes(houseVal)) currentHouses.push(houseVal);
+        target.treeConfig.houses = currentHouses;
+        target.ownedHouses = Array.isArray(target.ownedHouses) ? target.ownedHouses : [];
+        if (!target.ownedHouses.includes(houseVal)) target.ownedHouses.push(houseVal);
       }
       if (effect.type === 'train_wagon') {
         const currentExtra = Math.max(0, Math.floor(Number(target.treeConfig.extraTrainWagons) || 0));
@@ -2377,15 +2503,25 @@ async function handleApi(req, res, url) {
       const deployed = {
         siege_troops: Math.max(0, Math.min(atkBattle.army.siege_troops, Math.floor(Number(dep.siege_troops) || 0))),
         poop_elves: Math.max(0, Math.min(atkBattle.army.poop_elves, Math.floor(Number(dep.poop_elves) || 0))),
+        zombie_santas: Math.max(0, Math.min(atkBattle.army.zombie_santas, Math.floor(Number(dep.zombie_santas) || 0))),
+        carnivore_unicorns: Math.max(
+          0,
+          Math.min(atkBattle.army.carnivore_unicorns, Math.floor(Number(dep.carnivore_unicorns) || 0))
+        ),
         medieval_planes: Math.max(0, Math.min(atkBattle.army.medieval_planes, Math.floor(Number(dep.medieval_planes) || 0))),
         fire_dragons: Math.max(0, Math.min(atkBattle.army.fire_dragons, Math.floor(Number(dep.fire_dragons) || 0))),
       };
       const totalDeployed =
-        deployed.siege_troops + deployed.poop_elves + deployed.medieval_planes + deployed.fire_dragons;
+        deployed.siege_troops +
+        deployed.poop_elves +
+        deployed.zombie_santas +
+        deployed.carnivore_unicorns +
+        deployed.medieval_planes +
+        deployed.fire_dragons;
       if (totalDeployed <= 0) {
         return sendJson(res, 400, {
           ok: false,
-          error: 'Selecciona al menos 1 tropa, avión o dragón para lanzar el ataque.',
+          error: 'Selecciona al menos 1 tropa, santa zombi, unicornio, avión o dragón para lanzar el ataque.',
         });
       }
 
@@ -2403,18 +2539,26 @@ async function handleApi(req, res, url) {
         ground_defense: defBattle.defenses.ground_defense,
         siege_troops: defBattle.army.siege_troops,
         poop_elves: defBattle.army.poop_elves,
+        zombie_santas: defBattle.army.zombie_santas,
+        carnivore_unicorns: defBattle.army.carnivore_unicorns,
         medieval_planes: defBattle.army.medieval_planes,
         fire_dragons: defBattle.army.fire_dragons,
       };
       const attackerPowerBefore = Math.round(
         (deployed.medieval_planes * 16 + deployed.fire_dragons * 26) * airBonusMult +
-          (deployed.siege_troops * 4 + deployed.poop_elves * 5) * groundBonusMult
+          (deployed.siege_troops * 4 +
+            deployed.poop_elves * 5 +
+            deployed.zombie_santas * 14 +
+            deployed.carnivore_unicorns * 18) *
+            groundBonusMult
       );
       const defenderPowerBefore = Math.round(
         defenderBefore.anti_air * 18 +
           defenderBefore.ground_defense * 20 +
           defenderBefore.siege_troops * 3 +
           defenderBefore.poop_elves * 3 +
+          defenderBefore.zombie_santas * 8 +
+          defenderBefore.carnivore_unicorns * 10 +
           defenderBefore.medieval_planes * 9 +
           defenderBefore.fire_dragons * 14 +
           14
@@ -2431,7 +2575,6 @@ async function handleApi(req, res, url) {
       const atkDragonsPower = deployed.fire_dragons * 26 * airBonusMult;
       const totalAtkAirPower = (atkPlanesPower + atkDragonsPower) * randFactor();
 
-      // Casualties to Attacker's Air Force (planes & dragons CAN DIE permanently!)
       let aaDamagePool = aaPower * ownCasualtyMult;
       const lostPlanes =
         deployed.medieval_planes > 0
@@ -2446,46 +2589,69 @@ async function handleApi(req, res, url) {
       const survivingPlanes = deployed.medieval_planes - lostPlanes;
       const survivingDragons = deployed.fire_dragons - lostDragons;
 
-      // Surviving Air Force bombards Defender's AA & Ground Defenses!
       const survivingAirStrike = (survivingPlanes * 16 + survivingDragons * 26) * airBonusMult * randFactor();
       const destroyedAA = Math.min(defAA, Math.floor((survivingAirStrike * 0.55) / 14));
       const airBonusVsGroundDef = Math.floor((survivingAirStrike * 0.45) / 16);
 
-      // --- PHASE 2: GROUND COMBAT (Ground Defenses + Garrison vs Siege Troops & Poop Elves) ---
+      // --- PHASE 2: GROUND COMBAT (Ground Defenses + Garrison vs Siege, Poop Elves, Zombie Santas & Carnivore Unicorns) ---
       const defGroundDef = defBattle.defenses.ground_defense;
       const defGarrisonSiege = defBattle.army.siege_troops;
       const defGarrisonPoop = defBattle.army.poop_elves;
+      const defGarrisonSantas = defBattle.army.zombie_santas;
+      const defGarrisonUnicorns = defBattle.army.carnivore_unicorns;
 
-      const groundResistance = (defGroundDef * 20 + defGarrisonSiege * 3 + defGarrisonPoop * 3) * randFactor();
-      const atkGroundPower = (deployed.siege_troops * 4 + deployed.poop_elves * 5) * groundBonusMult * randFactor();
+      const groundResistance =
+        (defGroundDef * 20 +
+          defGarrisonSiege * 3 +
+          defGarrisonPoop * 3 +
+          defGarrisonSantas * 8 +
+          defGarrisonUnicorns * 10) *
+        randFactor();
+      const atkGroundPower =
+        (deployed.siege_troops * 4 +
+          deployed.poop_elves * 5 +
+          deployed.zombie_santas * 14 +
+          deployed.carnivore_unicorns * 18) *
+        groundBonusMult *
+        randFactor();
 
-      // Casualties to Attacker's Ground Army (troops & poop elves DIE permanently!)
-      const effectiveGroundThreat =
-        (groundResistance + (deployed.siege_troops + deployed.poop_elves > 0 ? 5 : 0)) * ownCasualtyMult;
+      const totalGroundDeployed =
+        deployed.siege_troops + deployed.poop_elves + deployed.zombie_santas + deployed.carnivore_unicorns;
+      let groundThreatPool = (groundResistance + (totalGroundDeployed > 0 ? 5 : 0)) * ownCasualtyMult;
+
       const lostPoopElves =
-        deployed.poop_elves > 0
-          ? Math.min(deployed.poop_elves, Math.floor((effectiveGroundThreat * 0.45) / 3))
-          : 0;
-      const remainingThreat = Math.max(0, effectiveGroundThreat - lostPoopElves * 2.5);
+        deployed.poop_elves > 0 ? Math.min(deployed.poop_elves, Math.floor((groundThreatPool * 0.28) / 3)) : 0;
+      groundThreatPool = Math.max(0, groundThreatPool - lostPoopElves * 2.5);
+
       const lostSiegeTroops =
-        deployed.siege_troops > 0
-          ? Math.min(deployed.siege_troops, Math.floor(remainingThreat / 4))
+        deployed.siege_troops > 0 ? Math.min(deployed.siege_troops, Math.floor((groundThreatPool * 0.35) / 4)) : 0;
+      groundThreatPool = Math.max(0, groundThreatPool - lostSiegeTroops * 3.5);
+
+      const lostZombieSantas =
+        deployed.zombie_santas > 0 ? Math.min(deployed.zombie_santas, Math.floor((groundThreatPool * 0.45) / 10)) : 0;
+      groundThreatPool = Math.max(0, groundThreatPool - lostZombieSantas * 9);
+
+      const lostUnicorns =
+        deployed.carnivore_unicorns > 0
+          ? Math.min(deployed.carnivore_unicorns, Math.floor(groundThreatPool / 12))
           : 0;
 
       const survivingSiege = deployed.siege_troops - lostSiegeTroops;
       const survivingPoop = deployed.poop_elves - lostPoopElves;
+      const survivingZombieSantas = deployed.zombie_santas - lostZombieSantas;
+      const survivingUnicorns = deployed.carnivore_unicorns - lostUnicorns;
 
-      // Poop elves get extra sabotage damage against Ground Defenses!
-      const sabotageDamage = (survivingPoop * 6 + survivingSiege * 4) * groundBonusMult;
-      const destroyedGroundDef = Math.min(
-        defGroundDef,
-        airBonusVsGroundDef + Math.floor(sabotageDamage / 16)
-      );
+      // Zombie Santas with Bazookas deal heavy explosive siege damage to walls/defenses, Unicorns shred garrison!
+      const sabotageDamage =
+        (survivingPoop * 6 + survivingSiege * 4 + survivingZombieSantas * 18 + survivingUnicorns * 12) * groundBonusMult;
+      const destroyedGroundDef = Math.min(defGroundDef, airBonusVsGroundDef + Math.floor(sabotageDamage / 16));
 
-      // Defender garrison also suffers real casualties defending their homeland!
-      const totalStrikeIntoGarrison = survivingAirStrike * 0.4 + atkGroundPower * 0.55;
-      const defLostSiege = Math.min(defGarrisonSiege, Math.floor((totalStrikeIntoGarrison * 0.5) / 4));
-      const defLostPoop = Math.min(defGarrisonPoop, Math.floor((totalStrikeIntoGarrison * 0.35) / 3));
+      const totalStrikeIntoGarrison =
+        survivingAirStrike * 0.4 + atkGroundPower * 0.55 + survivingUnicorns * 10 * groundBonusMult;
+      const defLostSiege = Math.min(defGarrisonSiege, Math.floor((totalStrikeIntoGarrison * 0.35) / 4));
+      const defLostPoop = Math.min(defGarrisonPoop, Math.floor((totalStrikeIntoGarrison * 0.25) / 3));
+      const defLostSantas = Math.min(defGarrisonSantas, Math.floor((totalStrikeIntoGarrison * 0.22) / 10));
+      const defLostUnicorns = Math.min(defGarrisonUnicorns, Math.floor((totalStrikeIntoGarrison * 0.2) / 12));
       const defLostPlanes = Math.min(
         defBattle.army.medieval_planes,
         Math.floor((totalAtkAirPower * 0.25) / 14)
@@ -2498,6 +2664,8 @@ async function handleApi(req, res, url) {
       // Apply PERMANENT casualties to both sides!
       atkBattle.army.siege_troops = Math.max(0, atkBattle.army.siege_troops - lostSiegeTroops);
       atkBattle.army.poop_elves = Math.max(0, atkBattle.army.poop_elves - lostPoopElves);
+      atkBattle.army.zombie_santas = Math.max(0, atkBattle.army.zombie_santas - lostZombieSantas);
+      atkBattle.army.carnivore_unicorns = Math.max(0, atkBattle.army.carnivore_unicorns - lostUnicorns);
       atkBattle.army.medieval_planes = Math.max(0, atkBattle.army.medieval_planes - lostPlanes);
       atkBattle.army.fire_dragons = Math.max(0, atkBattle.army.fire_dragons - lostDragons);
 
@@ -2505,37 +2673,51 @@ async function handleApi(req, res, url) {
       defBattle.defenses.ground_defense = Math.max(0, defBattle.defenses.ground_defense - destroyedGroundDef);
       defBattle.army.siege_troops = Math.max(0, defBattle.army.siege_troops - defLostSiege);
       defBattle.army.poop_elves = Math.max(0, defBattle.army.poop_elves - defLostPoop);
+      defBattle.army.zombie_santas = Math.max(0, defBattle.army.zombie_santas - defLostSantas);
+      defBattle.army.carnivore_unicorns = Math.max(0, defBattle.army.carnivore_unicorns - defLostUnicorns);
       defBattle.army.medieval_planes = Math.max(0, defBattle.army.medieval_planes - defLostPlanes);
       defBattle.army.fire_dragons = Math.max(0, defBattle.army.fire_dragons - defLostDragons);
 
       // --- PHASE 3: OUTCOME & TERRITORY CONQUEST ---
-      const finalAtkScore = survivingAirStrike + (survivingSiege * 4 + survivingPoop * 5) * groundBonusMult;
+      const finalAtkScore =
+        survivingAirStrike +
+        (survivingSiege * 4 + survivingPoop * 5 + survivingZombieSantas * 15 + survivingUnicorns * 19) * groundBonusMult;
       const finalDefScore =
         defBattle.defenses.anti_air * 14 +
         defBattle.defenses.ground_defense * 16 +
         defBattle.army.siege_troops * 2 +
+        defBattle.army.zombie_santas * 7 +
+        defBattle.army.carnivore_unicorns * 9 +
         defBattle.army.fire_dragons * 12 +
         14;
 
       const attackerWon = finalAtkScore > finalDefScore;
       const hpDamage = attackerWon
-        ? Math.min(50, Math.max(25, Math.round((25 + (finalAtkScore - finalDefScore) * 0.25) * wallDamageMult)))
+        ? Math.min(55, Math.max(25, Math.round((25 + (finalAtkScore - finalDefScore) * 0.25) * wallDamageMult)))
         : Math.min(18, Math.max(5, Math.round(finalAtkScore * 0.16 * wallDamageMult)));
       defBattle.territoryHp = Math.max(0, defBattle.territoryHp - hpDamage);
 
       // If the territory loses its ENTIRE health bar (0% HP), the tree loses ALL customizations
-      // (colors, rug, lights, baubles, topper, atmosphere, train, companions) — while keeping ALL gifts intact!
+      // (colors, rug, lights, baubles, topper, atmosphere, train, companions, houses) — while keeping ALL gifts intact!
       let treeStripped = false;
       if (defBattle.territoryHp === 0) {
-        defender.treeConfig = { ...BARE_TREE_CONFIG, companions: [] };
+        defender.treeConfig = { ...BARE_TREE_CONFIG, companions: [], houses: [] };
         treeStripped = true;
       }
 
       const nowIso = new Date().toISOString();
       let lootHearts = 0;
       const totalEnemiesDestroyed =
-        destroyedAA + destroyedGroundDef + defLostSiege + defLostPoop + defLostPlanes + defLostDragons;
-      const totalAtkLost = lostSiegeTroops + lostPoopElves + lostPlanes + lostDragons;
+        destroyedAA +
+        destroyedGroundDef +
+        defLostSiege +
+        defLostPoop +
+        defLostSantas +
+        defLostUnicorns +
+        defLostPlanes +
+        defLostDragons;
+      const totalAtkLost =
+        lostSiegeTroops + lostPoopElves + lostZombieSantas + lostUnicorns + lostPlanes + lostDragons;
 
       if (attackerWon) {
         lootHearts = 15;
@@ -2581,12 +2763,16 @@ async function handleApi(req, res, url) {
         attackerSurvived: {
           siege_troops: survivingSiege,
           poop_elves: survivingPoop,
+          zombie_santas: survivingZombieSantas,
+          carnivore_unicorns: survivingUnicorns,
           medieval_planes: survivingPlanes,
           fire_dragons: survivingDragons,
         },
         attackerLost: {
           siege_troops: lostSiegeTroops,
           poop_elves: lostPoopElves,
+          zombie_santas: lostZombieSantas,
+          carnivore_unicorns: lostUnicorns,
           medieval_planes: lostPlanes,
           fire_dragons: lostDragons,
         },
@@ -2596,6 +2782,8 @@ async function handleApi(req, res, url) {
           ground_defense: defBattle.defenses.ground_defense,
           siege_troops: defBattle.army.siege_troops,
           poop_elves: defBattle.army.poop_elves,
+          zombie_santas: defBattle.army.zombie_santas,
+          carnivore_unicorns: defBattle.army.carnivore_unicorns,
           medieval_planes: defBattle.army.medieval_planes,
           fire_dragons: defBattle.army.fire_dragons,
         },
@@ -2604,6 +2792,8 @@ async function handleApi(req, res, url) {
           ground_defense: destroyedGroundDef,
           siege_troops: defLostSiege,
           poop_elves: defLostPoop,
+          zombie_santas: defLostSantas,
+          carnivore_unicorns: defLostUnicorns,
           medieval_planes: defLostPlanes,
           fire_dragons: defLostDragons,
         },
@@ -2624,6 +2814,8 @@ async function handleApi(req, res, url) {
       const forceSummary = [
         deployed.fire_dragons ? `${deployed.fire_dragons}🐉` : '',
         deployed.medieval_planes ? `${deployed.medieval_planes}✈️` : '',
+        deployed.zombie_santas ? `${deployed.zombie_santas}🎅🚀` : '',
+        deployed.carnivore_unicorns ? `${deployed.carnivore_unicorns}🦄🩸` : '',
         deployed.siege_troops ? `${deployed.siege_troops}⚔️` : '',
         deployed.poop_elves ? `${deployed.poop_elves}💩` : '',
       ]
@@ -2653,6 +2845,295 @@ async function handleApi(req, res, url) {
       });
     } catch (err) {
       sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error en batalla' });
+    }
+    return;
+  }
+
+  // 16A. VENDER REGALOS — Publish a custom surprise gift for sale at any price in ❤️ Corazones
+  if (pathname === '/api/market/list' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const seller = dbState.participants.find((p) => p.id === body.sellerId);
+      if (!seller) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para publicar un regalo en venta.' });
+      if (seller.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(seller)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para vender regalos.' });
+      }
+      const title = String(body.title || '').trim().slice(0, 70);
+      if (title.length < 2) {
+        return sendJson(res, 400, { ok: false, error: 'Escribe un título o pista llamativa para tu regalo sorpresa.' });
+      }
+      const price = Math.floor(Number(body.price) || 0);
+      if (!Number.isFinite(price) || price < 1 || price > 10000) {
+        return sendJson(res, 400, { ok: false, error: 'El precio debe ser entre 1 y 10,000 ❤️ Corazones.' });
+      }
+      const message = String(body.message || '').trim().slice(0, 600);
+      const rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
+      const attachments = rawAtts
+        .filter((a) => a && typeof a === 'object' && ['photo', 'gif', 'video', 'music'].includes(a.kind))
+        .map((a) => {
+          const urlStr = typeof a.url === 'string' ? a.url.trim() : '';
+          const safeUrl =
+            urlStr.startsWith('https://') ||
+            urlStr.startsWith('http://') ||
+            (urlStr.startsWith('data:image/') && urlStr.length <= 900000) ||
+            (urlStr.startsWith('data:audio/') && urlStr.length <= 1500000)
+              ? urlStr
+              : '';
+          return {
+            id: String(a.id || `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+            kind: a.kind,
+            sourceType: a.sourceType === 'preset' ? 'preset' : 'url',
+            name: String(a.name || 'Adjunto').slice(0, 60),
+            url: safeUrl,
+            presetId: a.presetId ? String(a.presetId).slice(0, 40) : '',
+          };
+        })
+        .filter((a) => a.url || a.presetId);
+
+      if (!message && attachments.length === 0) {
+        return sendJson(res, 400, { ok: false, error: 'Agrega un mensaje secreto, foto, video, GIF o música dentro del regalo.' });
+      }
+      const size = body.size === 'large' ? 'large' : 'small';
+      const nowIso = new Date().toISOString();
+      const listing = {
+        id: `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sellerId: seller.id,
+        sellerName: seller.name,
+        title,
+        price,
+        size,
+        shape: String(body.shape || 'cube').slice(0, 20),
+        material: String(body.material || 'glossy').slice(0, 20),
+        color: String(body.color || 'sealing_red').slice(0, 24),
+        ribbon: String(body.ribbon || 'brass').slice(0, 24),
+        message: message || '¡Regalo sorpresa especial! 🎁✨',
+        attachments,
+        createdAt: nowIso,
+      };
+      dbState.giftMarket = Array.isArray(dbState.giftMarket) ? dbState.giftMarket : [];
+      dbState.giftMarket.unshift(listing);
+      if (dbState.giftMarket.length > 80) dbState.giftMarket.length = 80;
+
+      dbState.chat.unshift({
+        id: `chat-mkt-${Date.now()}`,
+        type: 'system_notice',
+        authorId: seller.id,
+        authorName: seller.name,
+        authorRole: 'member',
+        text: `🏷️🎁 @${seller.name} publicó un regalo sorpresa en "Vender Regalos": "${title}" por ${price} ❤️. ¡Cómpralo para regalarlo o guardarlo en tu inventario! ✨`,
+        mentions: [seller.name],
+        createdAt: nowIso,
+      });
+      if (dbState.chat.length > 180) dbState.chat.length = 180;
+
+      notifyAllClients('market_updated', { listingId: listing.id });
+      sendJson(res, 200, { ok: true, listingId: listing.id, snapshot: buildSanitizedSnapshot(seller.id) });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al publicar regalo' });
+    }
+    return;
+  }
+
+  // 16B. VENDER REGALOS — Cancel own unsold listing
+  if (pathname === '/api/market/cancel' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const seller = dbState.participants.find((p) => p.id === body.sellerId);
+      if (!seller) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para retirar tu regalo.' });
+      dbState.giftMarket = Array.isArray(dbState.giftMarket) ? dbState.giftMarket : [];
+      const idx = dbState.giftMarket.findIndex(
+        (m) => m.id === body.listingId && (m.sellerId === seller.id || isUserAdmin(seller))
+      );
+      if (idx < 0) return sendJson(res, 404, { ok: false, error: 'Ese regalo ya no está disponible.' });
+      dbState.giftMarket.splice(idx, 1);
+      notifyAllClients('market_updated', { listingId: body.listingId });
+      sendJson(res, 200, { ok: true, snapshot: buildSanitizedSnapshot(seller.id) });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al retirar regalo' });
+    }
+    return;
+  }
+
+  // 16C. VENDER REGALOS — Buy a surprise gift: send directly to a participant OR save to personal inventory!
+  if (pathname === '/api/market/buy' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const buyer = dbState.participants.find((p) => p.id === body.buyerId);
+      if (!buyer) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para comprar regalos sorpresa.' });
+      if (buyer.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(buyer)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para comprar regalos.' });
+      }
+      dbState.giftMarket = Array.isArray(dbState.giftMarket) ? dbState.giftMarket : [];
+      const idx = dbState.giftMarket.findIndex((m) => m.id === body.listingId);
+      if (idx < 0) return sendJson(res, 404, { ok: false, error: 'Este regalo sorpresa ya fue comprado.' });
+      const listing = dbState.giftMarket[idx];
+      if (listing.sellerId === buyer.id) {
+        return sendJson(res, 400, { ok: false, error: 'No puedes comprar tu propio regalo sorpresa.' });
+      }
+      const price = Math.max(1, Math.floor(Number(listing.price) || 1));
+      if ((Number(buyer.hearts) || 0) < price) {
+        return sendJson(res, 400, { ok: false, error: `Te faltan ${price - (Number(buyer.hearts) || 0)} ❤️ para comprar este regalo.` });
+      }
+
+      const mode = body.mode === 'send' ? 'send' : 'store';
+      let recipient = null;
+      if (mode === 'send') {
+        recipient = dbState.participants.find(
+          (p) => p.id === body.targetParticipantId && !p.banned && isParticipantApproved(p)
+        );
+        if (!recipient) {
+          return sendJson(res, 404, { ok: false, error: 'Selecciona un participante válido para enviar el regalo.' });
+        }
+      }
+
+      // Remove listing & transfer ❤️ Corazones from buyer -> seller!
+      dbState.giftMarket.splice(idx, 1);
+      const nowIso = new Date().toISOString();
+      buyer.hearts = (Number(buyer.hearts) || 0) - price;
+      buyer.heartsHistory = buyer.heartsHistory || [];
+      buyer.heartsHistory.unshift({
+        id: `h-mkt-buy-${Date.now()}`,
+        delta: -price,
+        label: `🏷️ Compraste "${listing.title}" a ${listing.sellerName}`,
+        createdAt: nowIso,
+      });
+
+      const seller = dbState.participants.find((p) => p.id === listing.sellerId);
+      if (seller) {
+        seller.hearts = (Number(seller.hearts) || 0) + price;
+        seller.heartsHistory = seller.heartsHistory || [];
+        seller.heartsHistory.unshift({
+          id: `h-mkt-sell-${Date.now()}`,
+          delta: price,
+          label: `💰 Vendiste "${listing.title}" a ${buyer.name} (+${price} ❤️)`,
+          createdAt: nowIso,
+        });
+      }
+
+      let deliveredGift = null;
+      if (mode === 'send' && recipient) {
+        const earned = listing.size === 'large' ? 20 : 10;
+        deliveredGift = {
+          id: `gift-mkt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          senderId: buyer.id,
+          sender: buyer.name,
+          category: 'memory',
+          message: `🎁 [Regalo Sorpresa: ${listing.title}]\n${listing.message}`,
+          shape: listing.shape || 'cube',
+          material: listing.material || 'glossy',
+          color: listing.color || 'sealing_red',
+          ribbon: listing.ribbon || 'brass',
+          size: listing.size === 'large' ? 'large' : 'small',
+          attachments: Array.isArray(listing.attachments) ? listing.attachments : [],
+          reactions: {},
+          createdAt: nowIso,
+        };
+        recipient.gifts = recipient.gifts || [];
+        recipient.gifts.push(deliveredGift);
+        recipient.hearts = (Number(recipient.hearts) || 0) + earned;
+        recipient.heartsHistory = recipient.heartsHistory || [];
+        recipient.heartsHistory.unshift({
+          id: `h-gift-mkt-${Date.now()}`,
+          delta: earned,
+          label: `🎁 Regalo sorpresa recibido (${listing.size === 'large' ? 'grande' : 'pequeño'} · +${earned} ❤️)`,
+          createdAt: nowIso,
+        });
+        notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
+      } else {
+        buyer.inventoryGifts = Array.isArray(buyer.inventoryGifts) ? buyer.inventoryGifts : [];
+        buyer.inventoryGifts.unshift({
+          id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: listing.title,
+          sellerName: listing.sellerName,
+          boughtPrice: price,
+          size: listing.size === 'large' ? 'large' : 'small',
+          shape: listing.shape || 'cube',
+          material: listing.material || 'glossy',
+          color: listing.color || 'sealing_red',
+          ribbon: listing.ribbon || 'brass',
+          message: listing.message,
+          attachments: Array.isArray(listing.attachments) ? listing.attachments : [],
+          purchasedAt: nowIso,
+        });
+        notifyAllClients('market_updated', { listingId: listing.id });
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        mode,
+        deliveredGiftId: deliveredGift?.id || null,
+        recipientId: recipient?.id || null,
+        recipientName: recipient?.name || null,
+        message:
+          mode === 'send' && recipient
+            ? `🎁 ¡Compraste "${listing.title}" y los duendes ya lo llevaron al árbol de ${recipient.name}!`
+            : `🎒 ¡Compraste "${listing.title}" y quedó guardado en tu Inventario para regalarlo cuando quieras!`,
+        snapshot: buildSanitizedSnapshot(buyer.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al comprar regalo' });
+    }
+    return;
+  }
+
+  // 16D. VENDER REGALOS — Send a stored surprise gift from personal inventory to any participant!
+  if (pathname === '/api/market/inventory/send' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const owner = dbState.participants.find((p) => p.id === body.ownerId);
+      if (!owner) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para usar tu inventario.' });
+      if (owner.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      owner.inventoryGifts = Array.isArray(owner.inventoryGifts) ? owner.inventoryGifts : [];
+      const idx = owner.inventoryGifts.findIndex((g) => g.id === body.inventoryGiftId);
+      if (idx < 0) return sendJson(res, 404, { ok: false, error: 'Ese regalo ya no está en tu inventario.' });
+
+      const recipient = dbState.participants.find(
+        (p) => p.id === body.targetParticipantId && !p.banned && isParticipantApproved(p)
+      );
+      if (!recipient) return sendJson(res, 404, { ok: false, error: 'Participante destino no encontrado.' });
+
+      const stored = owner.inventoryGifts.splice(idx, 1)[0];
+      const nowIso = new Date().toISOString();
+      const earned = stored.size === 'large' ? 20 : 10;
+      const deliveredGift = {
+        id: `gift-inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        senderId: owner.id,
+        sender: owner.name,
+        category: 'memory',
+        message: `🎁 [Regalo Sorpresa: ${stored.title}]\n${stored.message}`,
+        shape: stored.shape || 'cube',
+        material: stored.material || 'glossy',
+        color: stored.color || 'sealing_red',
+        ribbon: stored.ribbon || 'brass',
+        size: stored.size === 'large' ? 'large' : 'small',
+        attachments: Array.isArray(stored.attachments) ? stored.attachments : [],
+        reactions: {},
+        createdAt: nowIso,
+      };
+      recipient.gifts = recipient.gifts || [];
+      recipient.gifts.push(deliveredGift);
+      recipient.hearts = (Number(recipient.hearts) || 0) + earned;
+      recipient.heartsHistory = recipient.heartsHistory || [];
+      recipient.heartsHistory.unshift({
+        id: `h-gift-inv-${Date.now()}`,
+        delta: earned,
+        label: `🎁 Regalo sorpresa recibido (${stored.size === 'large' ? 'grande' : 'pequeño'} · +${earned} ❤️)`,
+        createdAt: nowIso,
+      });
+
+      notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
+      sendJson(res, 200, {
+        ok: true,
+        deliveredGiftId: deliveredGift.id,
+        recipientId: recipient.id,
+        recipientName: recipient.name,
+        message: `🎁✨ ¡Enviaste "${stored.title}" desde tu inventario al árbol de ${recipient.name}!`,
+        snapshot: buildSanitizedSnapshot(owner.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al enviar regalo del inventario' });
     }
     return;
   }

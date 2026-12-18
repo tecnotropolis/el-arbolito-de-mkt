@@ -5,13 +5,200 @@ import { createGlowTexture } from './textures.js';
 const gltfLoader = new GLTFLoader();
 const modelCache = new Map();
 
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Builds an 8-bone hierarchical THREE.Skeleton tuned for our normalized (y ∈ [0, 1]) volumetric
+ * Pixar / UE5 character .glb meshes and computes smooth, tear-free skinning weights so every
+ * character's legs, hips, spine, arms/wings, head, and hat tip articulate organically on the GPU!
+ *
+ * Bone indices:
+ *   0: hips      (pelvis root)
+ *   1: spine     (child of hips — chest & waist twist/lean)
+ *   2: head      (child of spine — expressive look, nod, tilt)
+ *   3: hatTip    (child of head — floppy hat pom-pom / antlers / crown bounce)
+ *   4: leftArm   (child of spine — left arm OR left fairy wing OR front-left reindeer leg)
+ *   5: rightArm  (child of spine — right arm OR right fairy wing OR front-right reindeer leg)
+ *   6: leftLeg   (child of hips — left leg OR rear-left reindeer leg)
+ *   7: rightLeg  (child of hips — right leg OR rear-right reindeer leg)
+ */
+function createCharacterSkeleton(rigType = 'biped') {
+  const hips = new THREE.Bone();
+  const spine = new THREE.Bone();
+  const head = new THREE.Bone();
+  const hatTip = new THREE.Bone();
+  const leftArm = new THREE.Bone();
+  const rightArm = new THREE.Bone();
+  const leftLeg = new THREE.Bone();
+  const rightLeg = new THREE.Bone();
+
+  if (rigType === 'fairy') {
+    hips.position.set(0, 0.28, 0);
+    spine.position.set(0, 0.18, 0);
+    head.position.set(0, 0.16, 0);
+    hatTip.position.set(0, 0.2, 0);
+    leftArm.position.set(-0.12, 0.08, 0);
+    rightArm.position.set(0.12, 0.08, 0);
+    leftLeg.position.set(-0.07, -0.02, 0);
+    rightLeg.position.set(0.07, -0.02, 0);
+  } else if (rigType === 'quadruped') {
+    hips.position.set(0, 0.34, 0);
+    spine.position.set(0, 0.12, 0);
+    head.position.set(-0.04, 0.14, 0);
+    hatTip.position.set(0, 0.2, 0);
+    leftArm.position.set(-0.1, -0.14, 0);
+    rightArm.position.set(0.04, -0.14, 0);
+    leftLeg.position.set(0.12, -0.04, 0);
+    rightLeg.position.set(0.2, -0.04, 0);
+  } else {
+    hips.position.set(0, 0.25, 0);
+    spine.position.set(0, 0.17, 0);
+    head.position.set(0, 0.16, 0);
+    hatTip.position.set(0, 0.22, 0);
+    leftArm.position.set(-0.14, 0.07, 0);
+    rightArm.position.set(0.14, 0.07, 0);
+    leftLeg.position.set(-0.075, -0.02, 0);
+    rightLeg.position.set(0.075, -0.02, 0);
+  }
+
+  hips.add(spine);
+  spine.add(head);
+  head.add(hatTip);
+  spine.add(leftArm);
+  spine.add(rightArm);
+  hips.add(leftLeg);
+  hips.add(rightLeg);
+
+  const bones = [hips, spine, head, hatTip, leftArm, rightArm, leftLeg, rightLeg];
+  return {
+    rootBone: hips,
+    bones,
+    named: { hips, spine, head, hatTip, leftArm, rightArm, leftLeg, rightLeg },
+  };
+}
+
+function attachSmoothSkinWeights(geometry, rigType = 'biped') {
+  const pos = geometry.attributes.position;
+  const count = pos.count;
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
+
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+
+    // 8 bone candidate weights: [hips, spine, head, hatTip, leftArm, rightArm, leftLeg, rightLeg]
+    const w = [0, 0, 0, 0, 0, 0, 0, 0];
+
+    if (rigType === 'fairy') {
+      // Battle Fairy: dramatic articulated wings (bones 4 & 5) + fluid torso/head/legs!
+      const wingBand = smoothstep(0.26, 0.42, y) * (1 - smoothstep(0.84, 0.96, y));
+      const leftWingW = smoothstep(-0.11, -0.22, x) * wingBand;
+      const rightWingW = smoothstep(0.11, 0.22, x) * wingBand;
+
+      const legMask = 1 - smoothstep(0.18, 0.34, y);
+      const leftLegW = legMask * (1 - smoothstep(-0.025, 0.025, x));
+      const rightLegW = legMask * smoothstep(-0.025, 0.025, x);
+
+      const coreMask = Math.max(0, 1 - leftWingW - rightWingW - legMask);
+      const hatW = coreMask * smoothstep(0.78, 0.9, y);
+      const headW = coreMask * smoothstep(0.55, 0.67, y) * (1 - smoothstep(0.78, 0.9, y));
+      const spineW = coreMask * smoothstep(0.3, 0.46, y) * (1 - smoothstep(0.55, 0.67, y));
+      const hipsW = Math.max(0, coreMask - hatW - headW - spineW);
+
+      w[0] = hipsW;
+      w[1] = spineW;
+      w[2] = headW;
+      w[3] = hatW;
+      w[4] = leftWingW;
+      w[5] = rightWingW;
+      w[6] = leftLegW;
+      w[7] = rightLegW;
+    } else if (rigType === 'quadruped') {
+      // Zombie Reindeer: prancing front/back legs, bobbing head & frosted antlers!
+      const legMask = 1 - smoothstep(0.2, 0.36, y);
+      const isFront = 1 - smoothstep(-0.02, 0.08, x);
+      const frontL = legMask * isFront * (1 - smoothstep(-0.1, -0.02, x));
+      const frontR = legMask * isFront * smoothstep(-0.1, -0.02, x);
+      const rearL = legMask * (1 - isFront) * (1 - smoothstep(0.1, 0.18, x));
+      const rearR = legMask * (1 - isFront) * smoothstep(0.1, 0.18, x);
+
+      const coreMask = Math.max(0, 1 - legMask);
+      const antlerW = coreMask * smoothstep(0.72, 0.86, y);
+      const headW = coreMask * smoothstep(0.46, 0.6, y) * (1 - smoothstep(0.72, 0.86, y));
+      const spineW = coreMask * (1 - smoothstep(0.46, 0.6, y)) * (1 - smoothstep(0.06, 0.18, x));
+      const hipsW = Math.max(0, coreMask - antlerW - headW - spineW);
+
+      w[0] = hipsW;
+      w[1] = spineW;
+      w[2] = headW;
+      w[3] = antlerW;
+      w[4] = frontL;
+      w[5] = frontR;
+      w[6] = rearL;
+      w[7] = rearR;
+    } else {
+      // Biped Nordic Elves (Noel, Nieve, Beto), Krampus & Cyborg Elf:
+      // Smooth independent arms, striding legs, flexible waist/spine, turning head & floppy hat tip!
+      const armBand = smoothstep(0.2, 0.32, y) * (1 - smoothstep(0.52, 0.62, y));
+      const leftArmW = smoothstep(-0.11, -0.19, x) * armBand;
+      const rightArmW = smoothstep(0.11, 0.19, x) * armBand;
+
+      const legMask = 1 - smoothstep(0.14, 0.28, y);
+      const leftLegW = legMask * (1 - smoothstep(-0.025, 0.025, x));
+      const rightLegW = legMask * smoothstep(-0.025, 0.025, x);
+
+      const coreMask = Math.max(0, 1 - leftArmW - rightArmW - legMask);
+      const hatW = coreMask * smoothstep(0.74, 0.87, y);
+      const headW = coreMask * smoothstep(0.49, 0.61, y) * (1 - smoothstep(0.74, 0.87, y));
+      const spineW = coreMask * smoothstep(0.25, 0.4, y) * (1 - smoothstep(0.49, 0.61, y));
+      const hipsW = Math.max(0, coreMask - hatW - headW - spineW);
+
+      w[0] = hipsW;
+      w[1] = spineW;
+      w[2] = headW;
+      w[3] = hatW;
+      w[4] = leftArmW;
+      w[5] = rightArmW;
+      w[6] = leftLegW;
+      w[7] = rightLegW;
+    }
+
+    // Pick top 4 weights and normalize strictly to 1.0
+    const ranked = w
+      .map((val, idx) => ({ idx, val }))
+      .sort((a, b) => b.val - a.val)
+      .slice(0, 4);
+    const sum = ranked.reduce((s, r) => s + r.val, 0) || 1;
+    for (let k = 0; k < 4; k++) {
+      skinIndices[i * 4 + k] = ranked[k].idx;
+      skinWeights[i * 4 + k] = ranked[k].val / sum;
+    }
+  }
+
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+}
+
 /**
  * Loads and caches a watertight volumetric hyper-realistic 3D character .glb once per session,
- * returning a freshly cloned scene with cinema-balanced PBR + warm self-illumination fill so the
- * Pixar / Unreal Engine 5 details stay vivid across Sunset Snow, Aurora Boreal, Bosque Nórdico,
- * and Velada Dorada lighting modes.
+ * returning a freshly rigged THREE.SkinnedMesh group with an 8-bone skeleton for fluid Pixar-like
+ * limb, head, torso, wing, and hat articulation at 60fps!
  */
-function loadHyperCharacter(url, { targetHeight = 0.9, roughness = 0.68, metalness = 0.06, emissiveIntensity = 0.28, elfId = '' } = {}) {
+function loadRiggedHyperCharacter(
+  url,
+  {
+    targetHeight = 0.9,
+    roughness = 0.68,
+    metalness = 0.06,
+    emissiveIntensity = 0.28,
+    elfId = '',
+    rigType = 'biped',
+  } = {}
+) {
   if (!modelCache.has(url)) {
     const promise = new Promise((resolve, reject) => {
       gltfLoader.load(
@@ -28,15 +215,23 @@ function loadHyperCharacter(url, { targetHeight = 0.9, roughness = 0.68, metalne
   }
 
   return modelCache.get(url).then((templateScene) => {
-    const clone = templateScene.clone(true);
-    clone.scale.setScalar(targetHeight);
-    clone.traverse((child) => {
-      if (!child.isMesh) return;
-      child.castShadow = true;
-      child.receiveShadow = true;
-      child.userData.elfId = elfId;
+    const container = new THREE.Group();
+    container.scale.setScalar(targetHeight);
+
+    const { rootBone, bones, named } = createCharacterSkeleton(rigType);
+    container.add(rootBone);
+    container.updateMatrixWorld(true);
+
+    const skeleton = new THREE.Skeleton(bones);
+
+    templateScene.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      const geom = child.geometry.clone();
+      attachSmoothSkinWeights(geom, rigType);
+
+      let mat;
       if (child.material) {
-        const mat = child.material.clone();
+        mat = child.material.clone();
         mat.roughness = roughness;
         mat.metalness = metalness;
         if (mat.map) {
@@ -47,10 +242,20 @@ function loadHyperCharacter(url, { targetHeight = 0.9, roughness = 0.68, metalne
           mat.emissiveIntensity = emissiveIntensity;
         }
         mat.needsUpdate = true;
-        child.material = mat;
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness, metalness });
       }
+
+      const skinned = new THREE.SkinnedMesh(geom, mat);
+      skinned.castShadow = true;
+      skinned.receiveShadow = true;
+      skinned.frustumCulled = false;
+      skinned.userData.elfId = elfId;
+      skinned.bind(skeleton);
+      container.add(skinned);
     });
-    return clone;
+
+    return { container, bones: named, rigType };
   });
 }
 
@@ -67,17 +272,14 @@ function createMiniatureBrassLantern() {
     roughness: 0.24,
   });
 
-  // Top hanging ring
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 6, 12), brassMat);
   ring.position.y = 0.052;
   lanternGroup.add(ring);
 
-  // Tapered pagoda roof cap
   const roof = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.032, 6), brassMat);
   roof.position.y = 0.026;
   lanternGroup.add(roof);
 
-  // Warm frosted glass & glowing candle core
   const glass = new THREE.Mesh(
     new THREE.CylinderGeometry(0.026, 0.023, 0.062, 8),
     new THREE.MeshBasicMaterial({ color: 0xffe6a6, transparent: true, opacity: 0.94 })
@@ -85,7 +287,6 @@ function createMiniatureBrassLantern() {
   glass.position.y = -0.02;
   lanternGroup.add(glass);
 
-  // 4 delicate brass vertical corner struts
   for (let s = 0; s < 4; s++) {
     const a = (s * Math.PI) / 2 + Math.PI / 4;
     const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.066, 5), brassMat);
@@ -93,12 +294,10 @@ function createMiniatureBrassLantern() {
     lanternGroup.add(strut);
   }
 
-  // Stepped brass base
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.015, 6), brassMat);
   base.position.y = -0.056;
   lanternGroup.add(base);
 
-  // Soft additive candlelight glow sprite
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createGlowTexture(),
@@ -112,18 +311,19 @@ function createMiniatureBrassLantern() {
   glow.position.y = -0.02;
   glow.scale.set(0.32, 0.32, 1);
   lanternGroup.add(glow);
+  lanternGroup.userData.glowSprite = glow;
 
   return lanternGroup;
 }
 
 /**
- * Shared rig builder for all hyper-realistic volumetric 3D characters (.glb).
- * Preserves 100% of TreeScene.js animation, delivery, crying teardrop, and raycast hooks
- * while enabling expressive Pixar squash-and-stretch living motion.
+ * Shared rig builder for all hyper-realistic volumetric 3D characters (.glb) with
+ * real 8-bone GPU Skeletal Articulation!
  */
 function buildHyperCharacterRig({
   spec,
   glbUrl,
+  rigType = 'biped',
   targetHeight = 0.9,
   roughness = 0.68,
   metalness = 0.06,
@@ -148,12 +348,9 @@ function buildHyperCharacterRig({
   const rig = new THREE.Group();
   root.add(rig);
 
-  // Torso pivots right from the boots on the snow (y = 0) so leaning, waddling,
-  // inspecting gifts, and sobbing feel organic and grounded!
   const torso = new THREE.Group();
   rig.add(torso);
 
-  // Subtle warm shimmer placeholder only visible during the ~100ms initial .glb fetch
   const loaderOrb = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createGlowTexture(),
@@ -171,22 +368,6 @@ function buildHyperCharacterRig({
   const modelHolder = new THREE.Group();
   torso.add(modelHolder);
 
-  loadHyperCharacter(glbUrl, {
-    targetHeight,
-    roughness,
-    metalness,
-    emissiveIntensity,
-    elfId: spec.id,
-  })
-    .then((model) => {
-      modelHolder.add(model);
-      loaderOrb.visible = false;
-    })
-    .catch(() => {
-      // Keep warm glow visible if network fetch fails offline
-    });
-
-  // Lightweight anchor groups for full TreeScene.js compatibility (teardrops, gifts, lantern)
   const head = new THREE.Group();
   head.position.set(0, eyeHeight, eyeZ);
   torso.add(head);
@@ -227,7 +408,6 @@ function buildHyperCharacterRig({
     torso.add(aura);
   }
 
-  // Generous invisible raycast collider so tapping any character triggers quotes & joyful jump
   const hitMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.28, Math.max(0.88, targetHeight + 0.08), 10),
     new THREE.MeshBasicMaterial({ visible: false })
@@ -240,7 +420,7 @@ function buildHyperCharacterRig({
     if (obj.isMesh) obj.userData.elfId = spec.id;
   });
 
-  return {
+  const handle = {
     root,
     rig,
     torso,
@@ -255,10 +435,31 @@ function buildHyperCharacterRig({
     hitMesh,
     spec,
     isHyperModel: true,
+    rigType,
+    bones: null,
     isQuadruped,
     hoverOffset,
     hyperHeight: targetHeight,
   };
+
+  loadRiggedHyperCharacter(glbUrl, {
+    targetHeight,
+    roughness,
+    metalness,
+    emissiveIntensity,
+    elfId: spec.id,
+    rigType,
+  })
+    .then(({ container, bones }) => {
+      modelHolder.add(container);
+      handle.bones = bones;
+      loaderOrb.visible = false;
+    })
+    .catch(() => {
+      // Keep warm glow visible if offline
+    });
+
+  return handle;
 }
 
 export const ELF_ROSTER = [
@@ -318,11 +519,6 @@ export const ELF_ROSTER = [
   },
 ];
 
-/**
- * Builds a hyper-realistic Pixar / Unreal Engine 5 volumetric 3D Nordic Christmas Elf
- * (Noel, Nieve, or Beto) with embedded front & back studio PBR textures and a live
- * glowing brass miniature lantern!
- */
 export function buildArticulatedElf(spec) {
   const glbUrl =
     spec.glbUrl ||
@@ -335,6 +531,7 @@ export function buildArticulatedElf(spec) {
   return buildHyperCharacterRig({
     spec,
     glbUrl,
+    rigType: 'biped',
     targetHeight: 0.9,
     roughness: 0.72,
     metalness: 0.04,
@@ -350,19 +547,15 @@ export function buildArticulatedElf(spec) {
   });
 }
 
-/**
- * Builds the hyper-realistic 3D Krampus character with crimson flame aura!
- */
 export function buildKrampusElf() {
   return buildHyperCharacterRig({
     spec: {
       id: 'elf-krampus',
       name: 'Krampus',
-      quotes: [
-        '😈 Krampus: ¡Jejeje! Ese regalo ahora tiene nuevo dueño... ¡a correr! 🔥',
-      ],
+      quotes: ['😈 Krampus: ¡Jejeje! Ese regalo ahora tiene nuevo dueño... ¡a correr! 🔥'],
     },
     glbUrl: './characters/elf_krampus.glb',
+    rigType: 'biped',
     targetHeight: 0.98,
     roughness: 0.66,
     metalness: 0.1,
@@ -381,10 +574,6 @@ export function buildKrampusElf() {
   });
 }
 
-/**
- * Builds the hyper-realistic 3D Cyborg Christmas Elf (Boutique Companion · cyborg_elf)
- * with subtle cyan holographic aura!
- */
 export function buildCyborgElf() {
   return buildHyperCharacterRig({
     spec: {
@@ -399,6 +588,7 @@ export function buildCyborgElf() {
       ],
     },
     glbUrl: './characters/cyborg_elf.glb',
+    rigType: 'biped',
     targetHeight: 0.92,
     roughness: 0.36,
     metalness: 0.42,
@@ -417,10 +607,6 @@ export function buildCyborgElf() {
   });
 }
 
-/**
- * Builds the hyper-realistic 3D Armored Battle Fairy (Boutique Companion · battle_fairy)
- * floating gently above the snow with a shimmering starlight aura!
- */
 export function buildBattleFairy() {
   return buildHyperCharacterRig({
     spec: {
@@ -435,6 +621,7 @@ export function buildBattleFairy() {
       ],
     },
     glbUrl: './characters/battle_fairy.glb',
+    rigType: 'fairy',
     targetHeight: 0.95,
     roughness: 0.44,
     metalness: 0.24,
@@ -453,10 +640,6 @@ export function buildBattleFairy() {
   });
 }
 
-/**
- * Builds the hyper-realistic 3D Zombie Reindeer (Boutique Companion · zombie_reindeer)
- * with subtle glowing emerald mist!
- */
 export function buildZombieReindeer() {
   return buildHyperCharacterRig({
     spec: {
@@ -471,6 +654,7 @@ export function buildZombieReindeer() {
       ],
     },
     glbUrl: './characters/zombie_reindeer.glb',
+    rigType: 'quadruped',
     targetHeight: 0.96,
     roughness: 0.72,
     metalness: 0.04,

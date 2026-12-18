@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLAZES } from '../data/catalog.js';
 import {
   createBarkTexture,
@@ -8,6 +9,46 @@ import {
   createPedestalGlowRingTexture,
   createSnowSkirtAlphaTexture,
 } from './textures.js';
+
+const trainGltfLoader = new GLTFLoader();
+const trainModelCache = new Map();
+
+function loadHyperTrainCar(url, { targetHeight = 0.34, roughness = 0.44, metalness = 0.28, emissiveIntensity = 0.3 } = {}) {
+  if (!trainModelCache.has(url)) {
+    trainModelCache.set(
+      url,
+      new Promise((resolve, reject) => {
+        trainGltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+      })
+    );
+  }
+  return trainModelCache.get(url).then((tpl) => {
+    const clone = tpl.clone(true);
+    clone.scale.setScalar(targetHeight);
+    // Raw side-profile nose points +X -> rotate -PI/2 around Y so nose points +Z (forward along rails!)
+    clone.rotation.y = -Math.PI / 2;
+    clone.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (child.material) {
+        const mat = child.material.clone();
+        mat.roughness = roughness;
+        mat.metalness = metalness;
+        if (mat.map) {
+          mat.map.colorSpace = THREE.SRGBColorSpace;
+          mat.map.anisotropy = 4;
+          mat.emissive = new THREE.Color(0xffffff);
+          mat.emissiveMap = mat.map;
+          mat.emissiveIntensity = emissiveIntensity;
+        }
+        mat.needsUpdate = true;
+        child.material = mat;
+      }
+    });
+    return clone;
+  });
+}
 
 /**
  * Helper to merge an array of non-indexed or indexed BufferGeometries into one single geometry
@@ -954,36 +995,37 @@ function createChristmasTrainAssembly(extraTrainWagons = 0) {
   group.name = 'christmasTrainGroup';
 
   const steelMat = new THREE.MeshStandardMaterial({
-    color: 0xd6dde6,
-    metalness: 0.88,
-    roughness: 0.24,
+    color: 0xe6edf6,
+    metalness: 0.92,
+    roughness: 0.16,
   });
-  const tieMat = new THREE.MeshLambertMaterial({ color: 0x563826 });
-  const redMat = new THREE.MeshStandardMaterial({ color: 0xa61f28, roughness: 0.34, metalness: 0.22 });
-  const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x1c593c, roughness: 0.36, metalness: 0.2 });
-  const royalBlueMat = new THREE.MeshStandardMaterial({ color: 0x22416e, roughness: 0.36, metalness: 0.22 });
-  const plumMat = new THREE.MeshStandardMaterial({ color: 0x622b5c, roughness: 0.36, metalness: 0.22 });
+  const tieMat = new THREE.MeshStandardMaterial({ color: 0x4b2e1d, roughness: 0.86, metalness: 0.04 });
+  const ballastMat = new THREE.MeshStandardMaterial({ color: 0xb9c6d6, roughness: 0.94, metalness: 0.02 });
   const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf0ca6e,
-    emissive: 0x5c3e0a,
-    emissiveIntensity: 0.28,
-    metalness: 0.88,
-    roughness: 0.22,
+    color: 0xf4cf72,
+    emissive: 0x6b470c,
+    emissiveIntensity: 0.34,
+    metalness: 0.92,
+    roughness: 0.18,
   });
-  const blackIronMat = new THREE.MeshStandardMaterial({ color: 0x20222a, metalness: 0.65, roughness: 0.42 });
-  const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffe9a6 });
-  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff7cf });
-  const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
   const glowTex = createGlowTexture();
 
-  // 1. Circular Railway Track: 48 Wooden Ties + Twin Gleaming Steel Rails
-  const railGauge = 0.14;
-  const tieGeom = new THREE.BoxGeometry(0.24, 0.016, 0.045);
-  const tiesMesh = new THREE.InstancedMesh(tieGeom, tieMat, 48);
+  // 1. Snow-dusted Crushed Ballast Embankment + 64 Beveled Mahogany Sleepers + Twin Polished Steel Rails
+  const ballastRing = new THREE.Mesh(
+    new THREE.RingGeometry(trackRadius - 0.17, trackRadius + 0.17, 72),
+    ballastMat
+  );
+  ballastRing.rotation.x = -Math.PI / 2;
+  ballastRing.position.y = trackY - 0.004;
+  group.add(ballastRing);
+
+  const railGauge = 0.155;
+  const tieGeom = new THREE.BoxGeometry(0.28, 0.018, 0.042);
+  const tiesMesh = new THREE.InstancedMesh(tieGeom, tieMat, 64);
   const d = new THREE.Object3D();
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    d.position.set(Math.cos(a) * trackRadius, trackY, Math.sin(a) * trackRadius);
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    d.position.set(Math.cos(a) * trackRadius, trackY + 0.003, Math.sin(a) * trackRadius);
     d.rotation.set(0, -a, 0);
     d.updateMatrix();
     tiesMesh.setMatrixAt(i, d.matrix);
@@ -993,218 +1035,170 @@ function createChristmasTrainAssembly(extraTrainWagons = 0) {
 
   [-railGauge * 0.5, railGauge * 0.5].forEach((offset) => {
     const rail = new THREE.Mesh(
-      new THREE.TorusGeometry(trackRadius + offset, 0.011, 6, 72),
+      new THREE.TorusGeometry(trackRadius + offset, 0.012, 8, 96),
       steelMat
     );
     rail.rotation.x = Math.PI / 2;
-    rail.position.y = trackY + 0.015;
+    rail.position.y = trackY + 0.017;
     group.add(rail);
   });
 
   const wheels = [];
-  const addWheelPair = (parent, zPos, radius = 0.052) => {
-    const wheelGeom = new THREE.CylinderGeometry(radius, radius, 0.022, 12);
-    wheelGeom.rotateZ(Math.PI / 2);
-    const hubGeom = new THREE.CylinderGeometry(radius * 0.45, radius * 0.45, 0.028, 8);
-    hubGeom.rotateZ(Math.PI / 2);
-    [-0.082, 0.082].forEach((xPos) => {
-      const wPivot = new THREE.Group();
-      wPivot.position.set(xPos, radius + 0.016, zPos);
-      wPivot.add(new THREE.Mesh(wheelGeom, redMat));
-      wPivot.add(new THREE.Mesh(hubGeom, goldMat));
-      parent.add(wPivot);
-      wheels.push(wPivot);
-    });
-  };
+  const sideRods = [];
+  const nightGlowSprites = [];
 
-  // 2. Lead Steam Locomotive (facing +Z local direction)
+  // 2. HYPER-REALISTIC POLAR EXPRESS STEAM LOCOMOTIVE (.glb + live volumetric headlight beam & rising steam!)
   const loco = new THREE.Group();
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.44), blackIronMat);
-  chassis.position.set(0, 0.078, 0);
-  loco.add(chassis);
+  const locoHolder = new THREE.Group();
+  locoHolder.position.y = 0.022;
+  loco.add(locoHolder);
 
-  // Cylindrical boiler + brass bands
-  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.27, 14), redMat);
-  boiler.rotation.x = Math.PI / 2;
-  boiler.position.set(0, 0.165, 0.06);
-  loco.add(boiler);
+  loadHyperTrainCar('./train/train_loco.glb', {
+    targetHeight: 0.36,
+    roughness: 0.4,
+    metalness: 0.34,
+    emissiveIntensity: 0.32,
+  })
+    .then((model) => locoHolder.add(model))
+    .catch(() => {});
 
-  [0.14, 0.05, -0.04].forEach((bz) => {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.008, 6, 16), goldMat);
-    band.position.set(0, 0.165, bz);
-    loco.add(band);
-  });
-
-  // Front smokebox + glowing warm headlight + halo
-  const smokebox = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.05, 14), blackIronMat);
-  smokebox.rotation.x = Math.PI / 2;
-  smokebox.position.set(0, 0.165, 0.2);
-  loco.add(smokebox);
-
-  const headlamp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), headlightMat);
-  headlamp.position.set(0, 0.185, 0.232);
-  loco.add(headlamp);
-
-  const headHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: glowTex,
-      color: 0xffe49e,
+  // Volumetric golden headlamp cone + glowing star halo ahead of locomotive nose
+  const headBeam = new THREE.Mesh(
+    new THREE.ConeGeometry(0.24, 0.82, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe9a8,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.2,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  headHalo.scale.set(0.32, 0.32, 1);
-  headHalo.position.set(0, 0.185, 0.26);
+  headBeam.rotation.x = -Math.PI / 2;
+  headBeam.position.set(0, 0.26, 0.72);
+  loco.add(headBeam);
+  nightGlowSprites.push({ obj: headBeam, baseOpacity: 0.16, nightOpacity: 0.38 });
+
+  const headHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffe6a0,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  headHalo.scale.set(0.46, 0.46, 1);
+  headHalo.position.set(0, 0.265, 0.34);
   loco.add(headHalo);
+  nightGlowSprites.push({ obj: headHalo, baseOpacity: 0.7, nightOpacity: 1.0 });
 
-  // Brass cowcatcher plow in front
-  const plow = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.1, 4), goldMat);
-  plow.rotation.x = Math.PI / 2;
-  plow.rotation.z = Math.PI / 4;
-  plow.position.set(0, 0.068, 0.255);
-  loco.add(plow);
+  const cabGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffd27a,
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  cabGlow.scale.set(0.48, 0.48, 1);
+  cabGlow.position.set(0, 0.25, -0.24);
+  loco.add(cabGlow);
+  nightGlowSprites.push({ obj: cabGlow, baseOpacity: 0.34, nightOpacity: 0.86 });
 
-  // Smokestack chimney + brass flare
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.12, 10), blackIronMat);
-  stack.position.set(0, 0.28, 0.14);
-  loco.add(stack);
-  const stackRim = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 12), goldMat);
-  stackRim.rotation.x = Math.PI / 2;
-  stackRim.position.set(0, 0.34, 0.14);
-  loco.add(stackRim);
-
-  // Animated rising white steam puffs above chimney
+  // Soft billowing white steam puffs rising from the smokestack
   const steamPuffs = [];
-  const steamMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
-  for (let s = 0; s < 5; s++) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 5), steamMat.clone());
-    puff.position.set(0, 0.37 + s * 0.08, 0.14 - s * 0.04);
+  for (let s = 0; s < 6; s++) {
+    const puff = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      })
+    );
+    puff.position.set(0, 0.39 + s * 0.08, 0.21 - s * 0.04);
+    puff.scale.set(0.13, 0.13, 1);
     loco.add(puff);
-    steamPuffs.push({ mesh: puff, phase: s / 5 });
+    steamPuffs.push({ mesh: puff, phase: s / 6 });
   }
 
-  // Engineer cab with warm glowing windows + golden roof
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.2, 0.16), emeraldMat);
-  cab.position.set(0, 0.195, -0.13);
-  loco.add(cab);
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.026, 0.195), goldMat);
-  cabRoof.position.set(0, 0.305, -0.13);
-  loco.add(cabRoof);
-  [-0.095, 0.095].forEach((wx) => {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.08), warmWindowMat);
-    win.position.set(wx, 0.22, -0.13);
-    loco.add(win);
-  });
-
-  addWheelPair(loco, 0.13, 0.048);
-  addWheelPair(loco, -0.02, 0.056);
-  addWheelPair(loco, -0.15, 0.056);
-
-  // 3. Build 1 Starter Wagon + up to 5 Extra Purchased Wagons (total wagons = 1..6!)
+  // 3. Build 1 Starter Hyper-Realistic Wagon + up to 5 Extra Purchased Wagons (total wagons = 1..6!)
   const extraClamped = Math.max(0, Math.min(5, Math.floor(Number(extraTrainWagons) || 0)));
   const totalWagons = 1 + extraClamped;
-  const wagonBodyMats = [emeraldMat, redMat, royalBlueMat, plumMat, emeraldMat, redMat];
 
-  const cars = [loco];
+  const wagonConfigs = [
+    { url: './train/train_wagon_gifts.glb', height: 0.32, arcLen: 0.8, glowColor: 0xffd578 },
+    { url: './train/train_wagon_coach.glb', height: 0.27, arcLen: 0.94, glowColor: 0xffd97d },
+    { url: './train/train_wagon_gifts.glb', height: 0.32, arcLen: 0.8, glowColor: 0xffe49c },
+    { url: './train/train_wagon_coach.glb', height: 0.27, arcLen: 0.94, glowColor: 0xffd97d },
+    { url: './train/train_wagon_gifts.glb', height: 0.32, arcLen: 0.8, glowColor: 0xffe49c },
+    { url: './train/train_wagon_caboose.glb', height: 0.34, arcLen: 0.78, glowColor: 0xff5448 },
+  ];
+
+  const cars = [{ node: loco, arcLen: 0.86 }];
   for (let wIdx = 0; wIdx < totalWagons; wIdx++) {
+    // Always make the final wagon the Royal Caboose when >= 3 wagons, else cycle gorgeous gift & Polar Express coaches!
+    const cfg =
+      wIdx === totalWagons - 1 && totalWagons >= 3
+        ? wagonConfigs[5]
+        : wagonConfigs[wIdx % 5];
+
     const car = new THREE.Group();
-    const bodyMat = wagonBodyMats[wIdx % wagonBodyMats.length];
+    const holder = new THREE.Group();
+    holder.position.y = 0.022;
+    car.add(holder);
 
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.038, 0.33), blackIronMat);
-    base.position.y = 0.072;
-    car.add(base);
-
-    // Coupling bar forward
-    const coupler = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), goldMat);
+    // Sleek brass coupling bar linking to preceding car
+    const coupler = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), goldMat);
     coupler.rotation.x = Math.PI / 2;
-    coupler.position.set(0, 0.078, 0.2);
+    coupler.position.set(0, 0.085, cfg.arcLen * 0.48);
     car.add(coupler);
 
-    if (wIdx === 0 || wIdx === 1) {
-      // Gift Express Flatbed / Open Holiday Wagon loaded with miniature colorful 3D gift boxes!
-      const walls = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.31), bodyMat);
-      walls.position.y = 0.135;
-      car.add(walls);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.32), goldMat);
-      trim.position.y = 0.186;
-      car.add(trim);
+    loadHyperTrainCar(cfg.url, {
+      targetHeight: cfg.height,
+      roughness: 0.46,
+      metalness: 0.24,
+      emissiveIntensity: 0.32,
+    })
+      .then((model) => holder.add(model))
+      .catch(() => {});
 
-      const miniBoxColors = wIdx === 0 ? [0xd6363c, 0xf2c96c, 0x3b7aa8] : [0xdf76a0, 0x4ca678, 0xf7e6c4];
-      miniBoxColors.forEach((hex, bIdx) => {
-        const box = new THREE.Mesh(
-          new THREE.BoxGeometry(0.078, 0.075 + (bIdx % 2) * 0.025, 0.078),
-          new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35 })
-        );
-        box.position.set((bIdx - 1) * 0.018, 0.215, (bIdx - 1) * 0.092);
-        box.rotation.y = bIdx * 0.45;
-        car.add(box);
-      });
-    } else if (wIdx === 2) {
-      // Illuminated Panoramic Passenger Coach with warm glowing holiday windows
-      const coach = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.165, 0.32), royalBlueMat);
-      coach.position.y = 0.17;
-      car.add(coach);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.028, 0.34), goldMat);
-      roof.position.y = 0.264;
-      car.add(roof);
-      [-0.08, 0, 0.08].forEach((wz) => {
-        [-0.09, 0.09].forEach((wx) => {
-          const win = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.068, 0.052), warmWindowMat);
-          win.position.set(wx, 0.185, wz);
-          car.add(win);
-        });
-      });
-    } else if (wIdx === 3) {
-      // Candy Cane & Sweet Treats Wagon
-      const tub = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.31), plumMat);
-      tub.position.y = 0.138;
-      car.add(tub);
-      for (let c = 0; c < 4; c++) {
-        const candy = new THREE.Mesh(
-          new THREE.SphereGeometry(0.042, 8, 6),
-          new THREE.MeshStandardMaterial({ color: c % 2 === 0 ? 0xff6b8b : 0xfff6e5, roughness: 0.25 })
-        );
-        candy.position.set((c % 2 === 0 ? -0.032 : 0.032), 0.215, -0.09 + c * 0.06);
-        car.add(candy);
-      }
-    } else if (wIdx === 4) {
-      // Golden Star & Snow-Crystal Treasure Car
-      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.31), emeraldMat);
-      chest.position.y = 0.135;
-      car.add(chest);
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), goldMat);
-      crystal.position.set(0, 0.25, 0);
-      car.add(crystal);
-    } else {
-      // Royal Caboose with raised cupola + glowing red tail lantern!
-      const caboose = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.155, 0.31), redMat);
-      caboose.position.y = 0.165;
-      car.add(caboose);
-      const cupola = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.075, 0.125), goldMat);
-      cupola.position.set(0, 0.275, 0);
-      car.add(cupola);
-      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), tailLightMat);
-      tail.position.set(0, 0.17, -0.165);
-      car.add(tail);
-    }
+    // Warm festive interior / garland glow (ramps up at night!)
+    const wGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: cfg.glowColor,
+        transparent: true,
+        opacity: 0.38,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    wGlow.scale.set(0.65, 0.42, 1);
+    wGlow.position.set(0, 0.2, 0);
+    car.add(wGlow);
+    nightGlowSprites.push({ obj: wGlow, baseOpacity: 0.3, nightOpacity: 0.82 });
 
-    addWheelPair(car, 0.095, 0.044);
-    addWheelPair(car, -0.095, 0.044);
-    cars.push(car);
+    cars.push({ node: car, arcLen: cfg.arcLen });
   }
 
-  cars.forEach((c) => group.add(c));
+  cars.forEach((c) => group.add(c.node));
 
   const placeAtPhase = (headAngle) => {
-    const locoGap = 0.215; // angular gap from loco to wagon 1
-    const wagonGap = 0.195; // angular gap between consecutive wagons
-    cars.forEach((car, idx) => {
-      const a = idx === 0 ? headAngle : headAngle - locoGap - (idx - 1) * wagonGap;
-      car.position.set(Math.cos(a) * trackRadius, trackY, Math.sin(a) * trackRadius);
-      // Tangent heading along increasing angle: (-sin(a), 0, cos(a)) -> atan2(-sin(a), cos(a)) = -a
-      car.rotation.y = -a;
+    let cursorAngle = headAngle;
+    cars.forEach((entry, idx) => {
+      if (idx > 0) {
+        const prev = cars[idx - 1];
+        const spacing = (prev.arcLen * 0.5 + entry.arcLen * 0.5 + 0.05) / trackRadius;
+        cursorAngle -= spacing;
+      }
+      entry.node.position.set(Math.cos(cursorAngle) * trackRadius, trackY, Math.sin(cursorAngle) * trackRadius);
+      entry.node.rotation.y = -cursorAngle;
     });
   };
   placeAtPhase(0.4);
@@ -1212,8 +1206,10 @@ function createChristmasTrainAssembly(extraTrainWagons = 0) {
   return {
     group,
     trackRadius,
-    cars,
+    cars: cars.map((c) => c.node),
     wheels,
+    sideRods,
+    nightGlowSprites,
     steamPuffs,
     placeAtPhase,
   };

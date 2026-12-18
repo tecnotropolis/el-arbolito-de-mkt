@@ -5367,5 +5367,487 @@ dialog.modal.modal--battle {
   color: #fff3bc;
 }
 
+/* ============================================================================
+   v2026-30 — Day/Night 15m Pill, Mega-Update Banner, Casas 3D, Armory Thumbs & Vender Regalos
+   ============================================================================ */
+
+.pill-toggle--daynight {
+  background: linear-gradient(135deg, rgba(255, 198, 92, 0.24), rgba(246, 152, 64, 0.2));
+  border-color: rgba(255, 214, 126, 0.45);
+  color: #fff4d8;
+}
+.pill-toggle--daynight.is-night {
+  background: linear-gradient(135deg, rgba(56, 84, 168, 0.36), rgba(22, 34, 78, 0.56));
+  border-color: rgba(154, 192, 255, 0.52);
+  color: #e4f0ff;
+}
+
+.pill-toggle--market {
+  background: linear-gradient(135deg, rgba(244, 164, 58, 0.28), rgba(196, 86, 46, 0.32));
+  border-color: rgba(255, 206, 122, 0.52);
+  color: #fff5e0;
+}
+.pill-toggle--market:hover {
+  border-color: rgba(255, 226, 156, 0.85);
+  box-shadow: 0 4px 16px rgba(244, 164, 58, 0.28);
+}
+
+/* Celebratory Floating Mega-Update Notification Banner */
+.mega-update-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 38;
+  width: min(560px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(22, 18, 34, 0.92), rgba(42, 22, 34, 0.9));
+  border: 1px solid rgba(255, 214, 128, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 196, 88, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #fff8ea;
+  animation: megaBannerSlideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes megaBannerSlideIn {
+  from { opacity: 0; transform: translate(-50%, -12px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.mega-update-banner__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mega-update-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffe28c, #e29224);
+  color: #241204;
+}
+.mega-update-banner__close {
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.78rem;
+  display: grid;
+  place-items: center;
+}
+.mega-update-banner__close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.mega-update-banner__text {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: rgba(255, 246, 230, 0.94);
+}
+.mega-update-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mega-update-btn {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.mega-update-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+.mega-update-btn--accent {
+  background: linear-gradient(135deg, #ffe28c, #d98820);
+  color: #241204;
+  border-color: rgba(255, 232, 156, 0.85);
+}
+.mega-update-btn--accent:hover {
+  background: linear-gradient(135deg, #ffecb0, #e69a2c);
+}
+
+/* Shop & Armory Realistic Artwork Thumbnails */
+.shop-item__thumb {
+  width: 54px;
+  height: 54px;
+  border-radius: 11px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 224, 144, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  background: rgba(14, 18, 30, 0.6);
+}
+.shop-card--house {
+  border-color: rgba(255, 208, 120, 0.42);
+  background: linear-gradient(135deg, rgba(46, 32, 22, 0.56), rgba(18, 22, 36, 0.72));
+}
+
+.option-card--house {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+}
+.option-card--house[aria-pressed="true"] {
+  border-color: rgba(255, 222, 126, 0.88);
+  background: linear-gradient(180deg, rgba(64, 46, 22, 0.66), rgba(24, 22, 38, 0.82));
+  box-shadow: 0 0 0 1px rgba(255, 224, 128, 0.45);
+}
+.house-opt-thumb {
+  width: 100%;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.battle-armory-card__thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: radial-gradient(circle, rgba(255, 205, 110, 0.2), rgba(12, 16, 28, 0.65));
+  padding: 2px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 212, 126, 0.35);
+}
+
+/* Vender Regalos Modal (Mercado + Publicar + Inventario) */
+.modal--market {
+  width: min(680px, calc(100vw - 20px));
+  max-height: 88dvh;
+}
+.market-modal__inner {
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+.market-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding-right: 28px;
+}
+.market-tabs {
+  margin-bottom: 12px;
+}
+.mkt-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mkt-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.mkt-card:hover {
+  border-color: rgba(255, 214, 130, 0.42);
+  background: rgba(255, 255, 255, 0.085);
+}
+.mkt-card--mine {
+  border-color: rgba(120, 214, 255, 0.38);
+}
+.mkt-card--inventory {
+  border-color: rgba(120, 236, 174, 0.38);
+}
+.mkt-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mkt-box-icon {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--box-c, #9e3326);
+  border: 2px solid var(--rib-c, #c9a45c);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.mkt-box-icon::before,
+.mkt-box-icon::after {
+  content: '';
+  position: absolute;
+  background: var(--rib-c, #c9a45c);
+  opacity: 0.78;
+}
+.mkt-box-icon::before {
+  width: 6px;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.mkt-box-icon::after {
+  height: 6px;
+  width: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.mkt-box-icon__bow {
+  position: absolute;
+  top: -8px;
+  font-size: 0.92rem;
+  z-index: 2;
+}
+.mkt-box-icon__q {
+  position: relative;
+  z-index: 2;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+.mkt-card__info {
+  flex: 1;
+  min-width: 0;
+}
+.mkt-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 3px;
+}
+.mkt-size-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 214, 120, 0.16);
+  color: #ffe8ad;
+  font-weight: 600;
+  font-size: 0.68rem;
+}
+.mkt-card__title {
+  margin: 0 0 5px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.25;
+}
+.mkt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mkt-chip {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  color: rgba(255, 255, 255, 0.88);
+}
+.mkt-card__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.mkt-price-val {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #ffe08a;
+  white-space: nowrap;
+}
+.btn--xs {
+  padding: 5px 11px;
+  font-size: 0.76rem;
+}
+.mkt-buy-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mkt-buy-panel__hint {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  color: rgba(255, 245, 224, 0.88);
+}
+.mkt-buy-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mkt-buy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mkt-buy-row .glass-select {
+  flex: 1;
+  min-width: 0;
+}
+.mkt-empty {
+  text-align: center;
+  padding: 26px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+}
+.mkt-empty__ico {
+  font-size: 2rem;
+  margin-bottom: 6px;
+}
+.mkt-empty strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.95rem;
+}
+.mkt-empty p {
+  margin: 0 auto 12px;
+  max-width: 420px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Sell Form */
+.mkt-sell-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mkt-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mkt-media-box {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mkt-media-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mkt-media-row input {
+  flex: 1;
+  min-width: 0;
+}
+.mkt-media-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mkt-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mkt-file-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.mkt-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mkt-preset-btn {
+  border: 1px solid rgba(255, 222, 134, 0.35);
+  background: rgba(255, 214, 120, 0.12);
+  color: #ffeec2;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.mkt-draft-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mkt-draft-att {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(102, 224, 166, 0.18);
+  border: 1px solid rgba(102, 224, 166, 0.45);
+  color: #d6ffea;
+  font-size: 0.74rem;
+}
+.mkt-draft-att button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-weight: 700;
+}
+
+@media (max-width: 780px) {
+  .mega-update-banner {
+    top: auto;
+    bottom: 12px;
+    width: calc(100vw - 18px);
+    padding: 10px 12px;
+  }
+  .mega-update-banner__text {
+    font-size: 0.76rem;
+    margin-bottom: 8px;
+  }
+  .mkt-card__top {
+    flex-wrap: wrap;
+  }
+  .mkt-card__price {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .mkt-buy-row,
+  .mkt-media-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mkt-media-row .glass-select {
+    max-width: none !important;
+  }
+}
+
+
 
 

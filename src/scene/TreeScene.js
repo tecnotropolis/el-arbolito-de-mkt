@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildTreeAssembly } from './treeBuilder.js';
 import { buildGiftMesh, computeGiftPlacement } from './giftBuilder.js';
 import { buildArticulatedElf, buildKrampusElf, buildShopCompanion, ELF_ROSTER } from './elfBuilder.js';
@@ -14,6 +15,10 @@ import {
   buildSiegeTroop3D,
 } from './battle3DBuilder.js';
 import { createGlowTexture, createSnowflakeTexture } from './textures.js';
+
+const DAY_CYCLE_MS = 15 * 60 * 1000; // 15 real minutes = 1 full 24-hour day in the app!
+const houseGltfLoader = new GLTFLoader();
+const houseModelCache = new Map();
 
 let cachedContactShadowTex = null;
 function createSoftContactShadowTexture() {
@@ -48,10 +53,25 @@ export class TreeScene {
     this.drawerOpen = false;
     this.previewActive = false;
     this.currentAtmosphere = 'sunset_snow';
+    this.dayNightMode = 'auto'; // 'auto' (15-min cycle) | 'day' | 'night'
+    this.nightFactor = 0;
+    this.baseAtmoLights = {
+      hemiInt: 0.78,
+      keyInt: 1.48,
+      rimInt: 0.88,
+      exposure: 0.96,
+      envInt: 0.78,
+      keyHex: 0xffdfc0,
+      hemiHex: 0xffe4d6,
+    };
 
     this.treeAssembly = null;
     this.giftsGroup = new THREE.Group();
     this.elvesGroup = new THREE.Group();
+    this.housesGroup = new THREE.Group();
+    this.houseEntries = [];
+    this.housesKey = '';
+    this.celestialGroup = new THREE.Group();
     this.battleGroup = new THREE.Group();
     this.battleFxGroup = new THREE.Group();
     this.treeFireGroup = new THREE.Group();
@@ -90,6 +110,7 @@ export class TreeScene {
 
     this.initRenderer();
     this.initSceneAndLights();
+    this.initCelestialSky();
     this.initTreeFireFX();
     this.initLivingElves();
     this.initAtmosphereParticles();
@@ -174,9 +195,11 @@ export class TreeScene {
     this.scene.add(this.stageGroup);
     this.stageGroup.add(this.giftsGroup);
     this.stageGroup.add(this.elvesGroup);
+    this.stageGroup.add(this.housesGroup);
     this.stageGroup.add(this.battleGroup);
     this.stageGroup.add(this.battleFxGroup);
     this.stageGroup.add(this.treeFireGroup);
+    this.scene.add(this.celestialGroup);
 
     // Live floating 3D gift preview (shown only while customizing a new gift in "Dejar un regalo")
     this.previewGroup.visible = false;
@@ -499,7 +522,395 @@ export class TreeScene {
 
     this.baseCrownIntensity = this.crownLight.intensity;
     this.baseCoreIntensity = this.warmCoreLight.intensity;
+    this.baseAtmoLights = {
+      hemiInt: this.hemiLight.intensity,
+      keyInt: this.keyLight.intensity,
+      rimInt: this.rimLight.intensity,
+      exposure: this.renderer.toneMappingExposure,
+      envInt: this.scene.environmentIntensity,
+      keyHex: this.keyLight.color.getHex(),
+      hemiHex: this.hemiLight.color.getHex(),
+    };
     this.snowPoints.visible = Boolean(snowEnabled);
+    this.updateDayNightCycle(this.clock.elapsedTime);
+  }
+
+  initCelestialSky() {
+    const glowTex = createGlowTexture();
+
+    // 1. Warm Radiant 3D Sun (orbits overhead during Daytime!)
+    const sunGroup = new THREE.Group();
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff4c2 })
+    );
+    sunGroup.add(sunCore);
+    const sunHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffd27a,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    sunHalo.scale.set(4.6, 4.6, 1);
+    sunGroup.add(sunHalo);
+    this.sunObj = sunGroup;
+    this.celestialGroup.add(sunGroup);
+
+    // 2. Luminous Silver-Blue 3D Moon (glides overhead during Nighttime!)
+    const moonGroup = new THREE.Group();
+    const moonCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xeaf4ff })
+    );
+    moonGroup.add(moonCore);
+    const moonHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0x8cc8ff,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    moonHalo.scale.set(3.4, 3.4, 1);
+    moonGroup.add(moonHalo);
+    this.moonObj = moonGroup;
+    this.celestialGroup.add(moonGroup);
+
+    // 3. Twinkling 3D Winter Night Starfield across the upper sky dome!
+    const starCount = this.isMobile ? 220 : 380;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = 0.12 + Math.random() * 1.15;
+      const r = 24 + Math.random() * 6;
+      starPos[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
+      starPos[i * 3 + 1] = 2.5 + Math.cos(phi) * r * 0.72;
+      starPos[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
+    }
+    const starGeom = new THREE.BufferGeometry();
+    starGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    this.starFieldMat = new THREE.PointsMaterial({
+      map: glowTex,
+      color: 0xeef7ff,
+      size: 0.34,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.starFieldPoints = new THREE.Points(starGeom, this.starFieldMat);
+    this.celestialGroup.add(this.starFieldPoints);
+  }
+
+  setDayNightMode(mode = 'auto') {
+    if (['auto', 'day', 'night'].includes(mode)) {
+      this.dayNightMode = mode;
+      this.updateDayNightCycle(this.clock.elapsedTime);
+    }
+  }
+
+  getDayNightState() {
+    const rawPhase = (Date.now() % DAY_CYCLE_MS) / DAY_CYCLE_MS; // 0..1 every 15 minutes!
+    const effectivePhase =
+      this.dayNightMode === 'day' ? 0.5 : this.dayNightMode === 'night' ? 0.0 : rawPhase;
+    // Map phase: 0.0 = 00:00 Midnight, 0.25 = 06:00 Dawn, 0.50 = 12:00 Noon, 0.75 = 18:00 Sunset
+    const totalMinutes = Math.floor(effectivePhase * 24 * 60) % (24 * 60);
+    const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+    const mm = String(totalMinutes % 60).padStart(2, '0');
+
+    // Smooth daylight factor: 1 at noon (0.5), 0 at midnight (0.0 / 1.0)
+    const sunElev = -Math.cos(effectivePhase * Math.PI * 2); // -1 at midnight, +1 at noon
+    const nightFactor = THREE.MathUtils.clamp((0.18 - sunElev) / 0.85, 0, 1);
+    const duskFactor = Math.exp(-Math.pow((sunElev + 0.05) / 0.26, 2));
+
+    let phaseLabel = 'Día nevado';
+    let icon = '☀️';
+    if (nightFactor > 0.68) {
+      phaseLabel = 'Noche mágica';
+      icon = '🌙';
+    } else if (duskFactor > 0.45) {
+      phaseLabel = effectivePhase < 0.5 ? 'Amanecer' : 'Atardecer';
+      icon = '🌅';
+    }
+
+    return {
+      mode: this.dayNightMode,
+      phase: effectivePhase,
+      rawPhase,
+      sunElev,
+      nightFactor,
+      duskFactor,
+      isNight: nightFactor > 0.52,
+      clockLabel: `${hh}:${mm}`,
+      phaseLabel,
+      icon,
+      cycleMinutes: 15,
+    };
+  }
+
+  updateDayNightCycle(elapsed = 0) {
+    const dn = this.getDayNightState();
+    this.nightFactor = dn.nightFactor;
+    const n = dn.nightFactor;
+    const dusk = dn.duskFactor;
+    const base = this.baseAtmoLights;
+
+    // 1. Orbit 3D Sun & 3D Moon smoothly across the winter sky
+    const skyAngle = (dn.phase - 0.25) * Math.PI * 2; // 0 at dawn, PI/2 at noon, PI at sunset
+    const orbitR = 22;
+    if (this.sunObj) {
+      const sy = Math.sin(skyAngle) * 14 + 1.5;
+      this.sunObj.position.set(Math.cos(skyAngle) * orbitR, sy, -16);
+      this.sunObj.visible = sy > -1.2;
+      const sunScale = 0.85 + Math.max(0, Math.sin(skyAngle)) * 0.3;
+      this.sunObj.scale.setScalar(sunScale);
+    }
+    if (this.moonObj) {
+      const my = -Math.sin(skyAngle) * 14 + 1.8;
+      this.moonObj.position.set(-Math.cos(skyAngle) * orbitR, my, -16);
+      this.moonObj.visible = my > -1.2;
+    }
+    if (this.starFieldMat) {
+      this.starFieldMat.opacity = n * (0.72 + Math.sin(elapsed * 2.2) * 0.14);
+      this.starFieldPoints.rotation.y = elapsed * 0.008;
+    }
+
+    // 2. Smooth 3D Key Light, Hemisphere Light, & Exposure transition (Day -> Golden Sunset -> Starry Night)
+    const dayKeyCol = new THREE.Color(base.keyHex).lerp(new THREE.Color(0xfff6e4), 0.35);
+    const duskKeyCol = new THREE.Color(0xff9c62);
+    const nightKeyCol = new THREE.Color(0x6e9de6);
+    const finalKeyCol = dayKeyCol.clone().lerp(nightKeyCol, n).lerp(duskKeyCol, dusk * 0.65);
+
+    this.keyLight.color.copy(finalKeyCol);
+    this.keyLight.intensity = base.keyInt * (1.28 - n * 0.62);
+    this.hemiLight.color
+      .setHex(base.hemiHex)
+      .lerp(new THREE.Color(0x283e72), n * 0.72)
+      .lerp(new THREE.Color(0xffb48a), dusk * 0.35);
+    this.hemiLight.intensity = base.hemiInt * (1.25 - n * 0.56);
+    this.scene.environmentIntensity = base.envInt * (1.18 - n * 0.54);
+    this.renderer.toneMappingExposure = base.exposure * (1.08 - n * 0.16);
+
+    // 3. Boost warm glowing lights at Night (tree crown, core candlelight, train headlamp/windows, elf lanterns!)
+    this.crownLight.intensity = this.baseCrownIntensity * (0.78 + n * 0.75);
+    this.warmCoreLight.intensity = this.baseCoreIntensity * (0.76 + n * 0.85);
+
+    // 4. Smooth panoramic sky backdrop filter (crisp bright winter day vs velvety starry night!)
+    if (this.backdropEl) {
+      const bright = (1.16 - n * 0.68).toFixed(3);
+      const sat = (1.04 + dusk * 0.22 + n * 0.12).toFixed(3);
+      const contrast = (1.0 + n * 0.14).toFixed(3);
+      const hue = Math.round(dusk * -8 + n * 10);
+      const filterStr = `brightness(${bright}) saturate(${sat}) contrast(${contrast}) hue-rotate(${hue}deg)`;
+      if (this._lastDayNightFilter !== filterStr) {
+        this._lastDayNightFilter = filterStr;
+        this.backdropEl.style.filter = filterStr;
+      }
+    }
+  }
+
+  /**
+   * Loads and places purchased Hyper-Realistic 3D Christmas Houses in a scenic snowy alpine
+   * village arc behind/around the tree, complete with snow-drift foundations, warm glowing
+   * windows (brighter at night!), and softly rising 3D chimney smoke puffs!
+   */
+  syncBackgroundHouses(houseIds = []) {
+    const validOrder = ['cabin_nordic', 'gingerbread_mansion', 'victorian_manor', 'alpine_palace'];
+    const clean = Array.from(
+      new Set((Array.isArray(houseIds) ? houseIds : []).map(String).filter((id) => validOrder.includes(id)))
+    );
+    const key = clean.join(',');
+    if (key === this.housesKey) return;
+    this.housesKey = key;
+
+    while (this.housesGroup.children.length > 0) {
+      this.housesGroup.remove(this.housesGroup.children[0]);
+    }
+    this.houseEntries = [];
+    if (clean.length === 0) return;
+
+    const slots = {
+      cabin_nordic: {
+        url: './houses/cabin_nordic.glb',
+        angle: -2.26,
+        radius: 5.55,
+        height: 2.35,
+        smokeOffset: [0.68, 2.28, 0.05],
+        glowY: 0.92,
+      },
+      gingerbread_mansion: {
+        url: './houses/gingerbread_mansion.glb',
+        angle: -0.86,
+        radius: 5.7,
+        height: 2.75,
+        smokeOffset: [0.42, 2.45, 0.05],
+        glowY: 1.05,
+      },
+      victorian_manor: {
+        url: './houses/victorian_manor.glb',
+        angle: 2.66,
+        radius: 6.0,
+        height: 2.85,
+        smokeOffset: [-0.24, 2.45, 0.05],
+        glowY: 1.08,
+      },
+      alpine_palace: {
+        url: './houses/alpine_palace.glb',
+        angle: -1.56,
+        radius: 6.45,
+        height: 3.35,
+        smokeOffset: [0.58, 2.75, 0.05],
+        glowY: 1.25,
+      },
+    };
+
+    const glowTex = createGlowTexture();
+    const snowMoundMat = new THREE.MeshStandardMaterial({
+      color: 0xf0f6ff,
+      roughness: 0.88,
+      metalness: 0.02,
+    });
+
+    clean.forEach((houseId, idx) => {
+      const slot = slots[houseId];
+      if (!slot) return;
+
+      const root = new THREE.Group();
+      const hx = Math.cos(slot.angle) * slot.radius;
+      const hz = Math.sin(slot.angle) * slot.radius;
+      root.position.set(hx, 0.0, hz);
+      // Face cleanly inward toward the Christmas tree so the front facade greets the viewer!
+      root.rotation.y = Math.atan2(-hx, -hz);
+
+      // Soft snow-drift foundation collar so the house sits nestled IN the winter snow
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.05, 0.24, 18), snowMoundMat);
+      mound.position.y = 0.06;
+      mound.scale.set(1.12, 1, 0.72);
+      root.add(mound);
+
+      const modelHolder = new THREE.Group();
+      modelHolder.position.y = 0.08;
+      root.add(modelHolder);
+
+      // Warm cozy amber window glow halo (intensifies dramatically at night!)
+      const winGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffc86b,
+          transparent: true,
+          opacity: 0.32,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      winGlow.position.set(0, slot.glowY, 0.42);
+      winGlow.scale.set(2.8, 2.2, 1);
+      root.add(winGlow);
+
+      // Soft rising 3D chimney smoke puffs!
+      const smokePuffs = [];
+      for (let s = 0; s < 4; s++) {
+        const puff = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowTex,
+            color: 0xeef4ff,
+            transparent: true,
+            opacity: 0.35,
+            depthWrite: false,
+          })
+        );
+        puff.scale.set(0.32, 0.32, 1);
+        root.add(puff);
+        smokePuffs.push({ mesh: puff, phase: (s / 4) + idx * 0.17 });
+      }
+
+      if (!houseModelCache.has(slot.url)) {
+        houseModelCache.set(
+          slot.url,
+          new Promise((resolve, reject) => {
+            houseGltfLoader.load(slot.url, (gltf) => resolve(gltf.scene), undefined, reject);
+          })
+        );
+      }
+
+      const mats = [];
+      houseModelCache
+        .get(slot.url)
+        .then((tpl) => {
+          const clone = tpl.clone(true);
+          clone.scale.setScalar(slot.height);
+          clone.traverse((child) => {
+            if (!child.isMesh) return;
+            child.castShadow = true;
+            child.receiveShadow = true;
+            if (child.material) {
+              const mat = child.material.clone();
+              if (mat.map) {
+                mat.map.colorSpace = THREE.SRGBColorSpace;
+                mat.map.anisotropy = 4;
+                mat.emissive = new THREE.Color(0xfff0d4);
+                mat.emissiveMap = mat.map;
+                mat.emissiveIntensity = 0.26;
+              }
+              mat.needsUpdate = true;
+              child.material = mat;
+              mats.push(mat);
+            }
+          });
+          modelHolder.add(clone);
+        })
+        .catch(() => {});
+
+      this.housesGroup.add(root);
+      this.houseEntries.push({
+        id: houseId,
+        root,
+        winGlow,
+        smokePuffs,
+        smokeOrigin: slot.smokeOffset,
+        mats,
+      });
+    });
+  }
+
+  updateBackgroundHouses(dt, elapsed) {
+    if (!this.houseEntries.length) return;
+    const n = this.nightFactor;
+    for (let i = 0; i < this.houseEntries.length; i++) {
+      const h = this.houseEntries[i];
+      // Cozy amber window glow pulses gently and blooms brightly at Night!
+      const flicker = 0.92 + Math.sin(elapsed * 2.4 + i * 1.9) * 0.08;
+      h.winGlow.material.opacity = (0.24 + n * 0.62) * flicker;
+      const glowSc = 2.6 + n * 1.1;
+      h.winGlow.scale.set(glowSc, glowSc * 0.78, 1);
+
+      // Keep house facades warmly legible at night while glowing golden from inside
+      const targetEmissive = 0.22 + n * 0.26;
+      for (let m = 0; m < h.mats.length; m++) {
+        h.mats[m].emissiveIntensity = targetEmissive;
+      }
+
+      // Lazy rising winter chimney smoke puffs
+      const [ox, oy, oz] = h.smokeOrigin;
+      for (let s = 0; s < h.smokePuffs.length; s++) {
+        const sp = h.smokePuffs[s];
+        const p = (elapsed * 0.22 + sp.phase) % 1;
+        sp.mesh.position.set(
+          ox + Math.sin(p * 4 + i) * 0.24 + p * 0.35,
+          oy + p * 1.45,
+          oz + Math.cos(p * 3 + i) * 0.14
+        );
+        const sc = 0.28 + p * 0.85;
+        sp.mesh.scale.set(sc, sc, 1);
+        sp.mesh.material.opacity = Math.sin(p * Math.PI) * (0.42 - n * 0.14);
+      }
+    }
   }
 
   updateTree(config) {
@@ -511,6 +922,7 @@ export class TreeScene {
     this.stageGroup.add(this.treeAssembly.group);
     this.setAtmosphere(config.atmosphere, config.snowEnabled);
     this.syncShopCompanions(Array.isArray(config.companions) ? config.companions : []);
+    this.syncBackgroundHouses(Array.isArray(config.houses) ? config.houses : []);
   }
 
   updateGifts(gifts, newlyAddedId = null) {
@@ -1393,7 +1805,12 @@ export class TreeScene {
       b.mat.opacity = Math.max(0, 1 - b.age / b.maxAge);
     }
 
-    // Animate 3D Christmas Express Train gliding smoothly around its circular rails!
+    // 15-minute synchronized Day/Night sky, Sun/Moon orbit, twinkling stars & dynamic world lighting!
+    this.updateDayNightCycle(elapsed);
+    // Animate purchased 3D background Christmas Houses (cozy night window glow + rising chimney smoke!)
+    this.updateBackgroundHouses(dt, elapsed);
+
+    // Animate Hyper-Realistic 3D Polar Express Train gliding smoothly around its circular rails!
     if (this.treeAssembly?.train) {
       const tr = this.treeAssembly.train;
       const headAngle = elapsed * 0.42;
@@ -1401,17 +1818,24 @@ export class TreeScene {
       for (let w = 0; w < tr.wheels.length; w++) {
         tr.wheels[w].rotation.x = elapsed * 7.8;
       }
+      if (tr.nightGlowSprites) {
+        const nf = this.nightFactor || 0;
+        for (let g = 0; g < tr.nightGlowSprites.length; g++) {
+          const item = tr.nightGlowSprites[g];
+          item.obj.material.opacity = THREE.MathUtils.lerp(item.baseOpacity, item.nightOpacity, nf);
+        }
+      }
       for (let s = 0; s < tr.steamPuffs.length; s++) {
         const sp = tr.steamPuffs[s];
         const p = (elapsed * 0.85 + sp.phase) % 1;
-        sp.mesh.position.set(Math.sin(p * 5 + s) * 0.025, 0.36 + p * 0.42, 0.14 - p * 0.24);
-        const sc = 0.55 + p * 1.35;
-        sp.mesh.scale.setScalar(sc);
-        sp.mesh.material.opacity = (1 - p) * 0.68;
+        sp.mesh.position.set(Math.sin(p * 5 + s) * 0.032, 0.38 + p * 0.48, 0.2 - p * 0.28);
+        const sc = 0.1 + p * 0.24;
+        sp.mesh.scale.set(sc, sc, 1);
+        sp.mesh.material.opacity = Math.sin(p * Math.PI) * 0.72;
       }
     }
 
-    // Animate all living movie-style articulated 3D elves + Boutique companions!
+    // Animate all living skeletal-articulated 3D characters + Boutique companions!
     this.updateLivingElves(dt, elapsed);
     // Animate 3D Burning Tree Flames, Rising Smoke & Embers when kingdom HP === 0!
     this.updateTreeFireFX(dt, elapsed);
@@ -2112,6 +2536,7 @@ export class TreeScene {
 
       if (e.isHyperModel) {
         const strideSin = Math.sin(e.walkPhase);
+        const strideCos = Math.cos(e.walkPhase);
         const stepBounce = isWalkingLike ? Math.abs(strideSin) * (e.isQuadruped ? 0.068 : 0.052) : 0;
         const effectiveHopY =
           e.state === 'cry'
@@ -2128,42 +2553,162 @@ export class TreeScene {
         let targetScaleXZ = 1 - breath * 0.45;
         if (e.state === 'cry') {
           const sob = Math.abs(Math.sin(elapsed * 8.5 + i * 1.7));
-          targetScaleY = 0.91 + sob * 0.055;
-          targetScaleXZ = 1.055 - sob * 0.025;
+          targetScaleY = 0.92 + sob * 0.05;
+          targetScaleXZ = 1.045 - sob * 0.02;
         } else if (e.state === 'celebrate') {
           targetScaleY = 1 + Math.min(0.14, effectiveHopY * 0.65);
           targetScaleXZ = 1 / Math.sqrt(targetScaleY);
         } else if (isWalkingLike) {
-          targetScaleY = 0.97 + Math.abs(strideSin) * 0.065;
+          targetScaleY = 0.975 + Math.abs(strideSin) * 0.055;
           targetScaleXZ = 1 / Math.sqrt(targetScaleY);
         } else if (e.state === 'sit') {
-          targetScaleY = 0.95 + breath;
-          targetScaleXZ = 1.03 - breath * 0.35;
+          targetScaleY = 0.96 + breath;
+          targetScaleXZ = 1.025 - breath * 0.35;
         }
         e.rig.scale.y = THREE.MathUtils.lerp(e.rig.scale.y, targetScaleY, Math.min(1, dt * 12));
         const xz = THREE.MathUtils.lerp(e.rig.scale.x, targetScaleXZ, Math.min(1, dt * 12));
         e.rig.scale.x = xz;
         e.rig.scale.z = xz;
 
-        // Lively waddle tilt, curious leaning, wind breeze reaction & conversation nods
-        const waddleRoll = isWalkingLike ? strideSin * (e.isQuadruped ? 0.075 : 0.095) : 0;
-        const chatSway = e.state === 'chat' ? Math.sin(elapsed * 4.5 + i) * 0.065 : 0;
+        // Subtle root tilt while skeletal bones handle rich dynamic joint articulations!
+        const waddleRoll = isWalkingLike ? strideSin * (e.isQuadruped ? 0.05 : 0.055) : 0;
         const targetPitch =
           e.state === 'cry'
-            ? 0.14 + Math.abs(Math.sin(elapsed * 8.5 + i)) * 0.06
-            : THREE.MathUtils.clamp(torsoPitch * 0.72 + (isWalkingLike ? 0.05 : 0), -0.18, 0.24);
-        const targetRoll = THREE.MathUtils.clamp(
-          torsoRoll * 0.6 + waddleRoll + chatSway + Math.cos(elapsed * 3.2 + i) * breeze * 0.08,
-          -0.22,
-          0.22
-        );
+            ? 0.08
+            : THREE.MathUtils.clamp(torsoPitch * 0.35 + (isWalkingLike ? 0.03 : 0), -0.14, 0.16);
+        const targetRoll = THREE.MathUtils.clamp(torsoRoll * 0.32 + waddleRoll, -0.15, 0.15);
         e.torso.rotation.x = THREE.MathUtils.lerp(e.torso.rotation.x, targetPitch, Math.min(1, dt * 10));
         e.torso.rotation.z = THREE.MathUtils.lerp(e.torso.rotation.z, targetRoll, Math.min(1, dt * 10));
 
-        // Gentle brass lantern swing while walking or in winter breeze
+        // REAL 8-BONE GPU SKELETAL ARTICULATION — fluid, dynamic, Pixar-alive joints!
+        if (e.bones) {
+          const b = e.bones;
+          const k = Math.min(1, dt * 13);
+          const idleSway = Math.sin(elapsed * 2.1 + i * 1.7);
+          const idleLook = Math.sin(elapsed * 1.35 + i * 2.3);
+
+          // 1. Hips sway & Spine contrapposto counter-twist
+          const hipRoll = isWalkingLike ? strideSin * 0.11 : idleSway * 0.04;
+          const spineYaw = isWalkingLike
+            ? -strideSin * 0.18
+            : e.state === 'chat'
+              ? Math.sin(elapsed * 3.6 + i) * 0.16
+              : idleLook * 0.08;
+          const spinePitch =
+            e.state === 'cry'
+              ? 0.24 + Math.abs(Math.sin(elapsed * 8.5 + i)) * 0.12
+              : e.state === 'inspect'
+                ? 0.22
+                : THREE.MathUtils.clamp(torsoPitch * 0.55 + (isWalkingLike ? 0.06 : 0), -0.22, 0.28);
+          b.hips.rotation.z = THREE.MathUtils.lerp(b.hips.rotation.z, hipRoll, k);
+          b.spine.rotation.y = THREE.MathUtils.lerp(b.spine.rotation.y, spineYaw, k);
+          b.spine.rotation.x = THREE.MathUtils.lerp(b.spine.rotation.x, spinePitch, k);
+          b.spine.rotation.z = THREE.MathUtils.lerp(b.spine.rotation.z, -hipRoll * 0.65, k);
+
+          // 2. Expressive Head turning, nodding, & curious tilting
+          const bHeadYaw =
+            e.state === 'cry'
+              ? Math.sin(elapsed * 4.2 + i) * 0.26
+              : e.state === 'chat'
+                ? Math.sin(elapsed * 4.8 + i) * 0.24
+                : THREE.MathUtils.clamp(headYaw * 0.85 + idleLook * 0.18, -0.45, 0.45);
+          const bHeadPitch =
+            e.state === 'cry'
+              ? 0.28 + Math.abs(Math.sin(elapsed * 8.5 + i)) * 0.1
+              : THREE.MathUtils.clamp(headPitch * 0.85 + Math.sin(elapsed * 3.1 + i) * 0.06, -0.28, 0.34);
+          const bHeadRoll = THREE.MathUtils.clamp(
+            headRoll * 0.8 + (isWalkingLike ? -strideSin * 0.09 : Math.cos(elapsed * 2.4 + i) * 0.09),
+            -0.28,
+            0.28
+          );
+          b.head.rotation.y = THREE.MathUtils.lerp(b.head.rotation.y, bHeadYaw, k);
+          b.head.rotation.x = THREE.MathUtils.lerp(b.head.rotation.x, bHeadPitch, k);
+          b.head.rotation.z = THREE.MathUtils.lerp(b.head.rotation.z, bHeadRoll, k);
+
+          // 3. Bouncy secondary-motion Hat Tip / Crown / Antlers reacting to stride & spin breeze!
+          const hatLagX = Math.sin(e.walkPhase - 0.8) * (isWalkingLike ? 0.22 : 0.06) - effectiveHopY * 1.1;
+          const hatLagZ = Math.cos(elapsed * 3.4 + i) * (0.12 + breeze * 0.38);
+          b.hatTip.rotation.x = THREE.MathUtils.lerp(b.hatTip.rotation.x, THREE.MathUtils.clamp(hatLagX, -0.4, 0.4), k);
+          b.hatTip.rotation.z = THREE.MathUtils.lerp(b.hatTip.rotation.z, THREE.MathUtils.clamp(hatLagZ, -0.45, 0.45), k);
+
+          if (e.rigType === 'fairy') {
+            // Battle Fairy: rapid shimmering 3D wing flutter + graceful trailing legs in flight!
+            const wingFlap = Math.sin(elapsed * 19 + i) * 0.44;
+            b.leftArm.rotation.y = THREE.MathUtils.lerp(b.leftArm.rotation.y, -0.18 + wingFlap, k);
+            b.rightArm.rotation.y = THREE.MathUtils.lerp(b.rightArm.rotation.y, 0.18 - wingFlap, k);
+            b.leftArm.rotation.z = THREE.MathUtils.lerp(b.leftArm.rotation.z, Math.cos(elapsed * 19 + i) * 0.12, k);
+            b.rightArm.rotation.z = THREE.MathUtils.lerp(b.rightArm.rotation.z, -Math.cos(elapsed * 19 + i) * 0.12, k);
+            b.leftLeg.rotation.x = THREE.MathUtils.lerp(b.leftLeg.rotation.x, 0.16 + Math.sin(elapsed * 4.5 + i) * 0.18, k);
+            b.rightLeg.rotation.x = THREE.MathUtils.lerp(b.rightLeg.rotation.x, 0.16 - Math.sin(elapsed * 4.5 + i) * 0.18, k);
+          } else if (e.rigType === 'quadruped') {
+            // Zombie Reindeer: lively diagonal prancing trot across all 4 articulated hooves!
+            const trot = isWalkingLike ? strideSin * 0.46 : Math.sin(elapsed * 2.5 + i) * 0.06;
+            const trotAlt = isWalkingLike ? strideCos * 0.42 : -Math.sin(elapsed * 2.5 + i) * 0.06;
+            b.leftArm.rotation.x = THREE.MathUtils.lerp(b.leftArm.rotation.x, trot, k);
+            b.rightArm.rotation.x = THREE.MathUtils.lerp(b.rightArm.rotation.x, -trot, k);
+            b.leftLeg.rotation.x = THREE.MathUtils.lerp(b.leftLeg.rotation.x, -trotAlt, k);
+            b.rightLeg.rotation.x = THREE.MathUtils.lerp(b.rightLeg.rotation.x, trotAlt, k);
+          } else {
+            // Biped Elves (Noel, Nieve, Beto), Krampus & Cyborg Elf:
+            // Counter-swinging arms & legs, expressive chatting gestures, joyful waves, carrying & sobbing!
+            const bLegL = isWalkingLike
+              ? strideSin * 0.48
+              : e.state === 'celebrate'
+                ? Math.sin(elapsed * 11) * 0.28
+                : 0;
+            const bLegR = -bLegL;
+            b.leftLeg.rotation.x = THREE.MathUtils.lerp(b.leftLeg.rotation.x, bLegL, k);
+            b.rightLeg.rotation.x = THREE.MathUtils.lerp(b.rightLeg.rotation.x, bLegR, k);
+
+            let bArmLX = isWalkingLike ? -strideSin * 0.52 : Math.sin(elapsed * 2.3 + i) * 0.08;
+            let bArmRX = isWalkingLike ? strideSin * 0.52 : -Math.sin(elapsed * 2.3 + i) * 0.08;
+            let bArmLZ = 0.06 + breeze * 0.16;
+            let bArmRZ = -0.06 - breeze * 0.16;
+
+            if (e.state === 'deliver_carry') {
+              bArmLX = -0.72 + Math.sin(e.walkPhase * 2) * 0.08;
+              bArmRX = -0.72 + Math.sin(e.walkPhase * 2) * 0.08;
+              bArmLZ = -0.18;
+              bArmRZ = 0.18;
+            } else if (e.state === 'celebrate') {
+              bArmLX = -0.95 + Math.sin(elapsed * 14) * 0.24;
+              bArmRX = -0.95 - Math.sin(elapsed * 14) * 0.24;
+              bArmLZ = 0.36;
+              bArmRZ = -0.36;
+            } else if (e.state === 'cry') {
+              const sob = Math.sin(elapsed * 8.5 + i * 1.7);
+              bArmLX = -0.82 + sob * 0.22;
+              bArmRX = -0.82 - sob * 0.22;
+              bArmLZ = -0.28;
+              bArmRZ = 0.28;
+            } else if (e.state === 'chat') {
+              bArmLX = -0.35 + Math.sin(elapsed * 5.8 + i) * 0.28;
+              bArmRX = -0.35 + Math.cos(elapsed * 5.2 + i) * 0.28;
+              bArmLZ = 0.18;
+              bArmRZ = -0.18;
+            } else if (e.state === 'inspect') {
+              bArmLX = -0.42;
+              bArmRX = -0.52 + Math.sin(elapsed * 6.5) * 0.18;
+            }
+
+            b.leftArm.rotation.x = THREE.MathUtils.lerp(b.leftArm.rotation.x, bArmLX, k);
+            b.rightArm.rotation.x = THREE.MathUtils.lerp(b.rightArm.rotation.x, bArmRX, k);
+            b.leftArm.rotation.z = THREE.MathUtils.lerp(b.leftArm.rotation.z, bArmLZ, k);
+            b.rightArm.rotation.z = THREE.MathUtils.lerp(b.rightArm.rotation.z, bArmRZ, k);
+          }
+        }
+
+        // Gentle brass lantern swing & warm nighttime luminescence!
         if (e.lanternGroup) {
-          e.lanternGroup.rotation.z = Math.sin(e.walkPhase - 0.5) * (isWalkingLike ? 0.24 : 0.06) + breeze * 0.18;
+          e.lanternGroup.rotation.z = Math.sin(e.walkPhase - 0.5) * (isWalkingLike ? 0.28 : 0.07) + breeze * 0.18;
           e.lanternGroup.rotation.x = Math.cos(elapsed * 2.6 + i) * 0.08;
+          const glowSpr = e.lanternGroup.userData?.glowSprite;
+          if (glowSpr) {
+            const nf = this.nightFactor || 0;
+            glowSpr.material.opacity = THREE.MathUtils.lerp(0.65, 1.0, nf);
+            const gSc = 0.3 + nf * 0.22;
+            glowSpr.scale.set(gSc, gSc, 1);
+          }
         }
         if (e.cryBubble && e.cryBubble.visible) {
           e.cryBubble.position.y = (e.hyperHeight || 0.92) + 0.18 + Math.sin(elapsed * 5.2 + i) * 0.045;

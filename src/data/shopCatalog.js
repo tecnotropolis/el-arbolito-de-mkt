@@ -6,6 +6,7 @@ import { BATTLE_UNITS } from './battleCatalog.js';
  */
 export const SHOP_CATEGORIES = [
   { id: 'all', label: 'Todo' },
+  { id: 'houses', label: '🏡 Casas 3D' },
   { id: 'battle', label: '⚔️ Batalla' },
   { id: 'companions', label: 'Compañeros 3D' },
   { id: 'baubles', label: 'Bambalinas' },
@@ -18,6 +19,7 @@ const BATTLE_SHOP_ITEMS = BATTLE_UNITS.map((u) => ({
   id: `shop-battle-${u.key}`,
   category: 'battle',
   icon: u.icon,
+  thumb: u.thumb || '',
   name: `${u.name}`,
   desc: u.desc,
   price: u.price,
@@ -26,6 +28,51 @@ const BATTLE_SHOP_ITEMS = BATTLE_UNITS.map((u) => ({
 }));
 
 export const SHOP_ITEMS = [
+  // Casas Navideñas 3D Realistas para decorar el fondo nevado del árbol
+  {
+    id: 'shop-house-cabin-nordic',
+    category: 'houses',
+    icon: '🏡',
+    thumb: './houses/thumbs/cabin_nordic.jpg',
+    name: 'Cabaña Nórdica Nevada 3D',
+    desc: 'Acogedora cabaña alpina de troncos con techo nevado, chimenea humeante y ventanas iluminadas cálidas para el fondo de tu árbol.',
+    price: 20,
+    featured: true,
+    effect: { type: 'house', value: 'cabin_nordic' },
+  },
+  {
+    id: 'shop-house-gingerbread',
+    category: 'houses',
+    icon: '🍪',
+    thumb: './houses/thumbs/gingerbread_mansion.jpg',
+    name: 'Mansión de Jengibre 3D',
+    desc: 'Encantador chalet bávaro de jengibre realista con glaseado nevado, pilares de caramelo, luces cálidas y cúpula navideña.',
+    price: 25,
+    featured: true,
+    effect: { type: 'house', value: 'gingerbread_mansion' },
+  },
+  {
+    id: 'shop-house-victorian',
+    category: 'houses',
+    icon: '🏘️',
+    thumb: './houses/thumbs/victorian_manor.jpg',
+    name: 'Mansión Victoriana Navideña 3D',
+    desc: 'Elegante mansión victoriana con torreón nevado, guirnaldas luminosas y ventanales con arbolitos brillando en su interior.',
+    price: 25,
+    featured: true,
+    effect: { type: 'house', value: 'victorian_manor' },
+  },
+  {
+    id: 'shop-house-alpine-palace',
+    category: 'houses',
+    icon: '🏰',
+    thumb: './houses/thumbs/alpine_palace.jpg',
+    name: 'Palacio Alpino de Cristal 3D',
+    desc: 'Majestuoso palacio invernal de piedra marfil con torres azules nevadas, reloj dorado y ventanales catedral iluminados de noche.',
+    price: 30,
+    featured: true,
+    effect: { type: 'house', value: 'alpine_palace' },
+  },
   ...BATTLE_SHOP_ITEMS,
   // Compañeros Animados 3D (con la misma vida y dinámica interactiva de los duendes!)
   {

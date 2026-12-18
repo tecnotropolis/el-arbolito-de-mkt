@@ -40,6 +40,7 @@ import { Soundscape } from './audio/soundscape.js';
 import { TreeScene } from './scene/TreeScene.js';
 import { closeDialogSmoothly, enhanceDialog, initAccessibleValidation, openDialogSmoothly } from './ui/dialogs.js';
 import { createChristmasBattleController } from './ui/christmasBattle.js';
+import { createGiftMarketController } from './ui/giftMarket.js';
 
 const SHAPE_SVGS = {
   cube: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="9" width="18" height="14" rx="2"/><rect x="4" y="6" width="20" height="4" rx="1"/><line x1="14" y1="6" x2="14" y2="23"/></svg>`,
@@ -209,10 +210,23 @@ const el = {
   inputRugColor: document.getElementById('input-rug-color'),
   trainGrid: document.getElementById('train-grid'),
   trainWagonStatus: document.getElementById('train-wagon-status'),
+  housesGrid: document.getElementById('houses-grid'),
   topperGrid: document.getElementById('topper-grid'),
   lightsGrid: document.getElementById('lights-grid'),
   baublesGrid: document.getElementById('baubles-grid'),
   btnTreeSave: document.getElementById('btn-tree-save'),
+
+  btnDayNight: document.getElementById('btn-daynight'),
+  daynightIcon: document.getElementById('daynight-icon'),
+  daynightLabel: document.getElementById('daynight-label'),
+  btnGiftMarket: document.getElementById('btn-gift-market'),
+  giftMarketDialog: document.getElementById('gift-market-dialog'),
+  megaUpdateBanner: document.getElementById('mega-update-banner'),
+  megaUpdateBannerText: document.getElementById('mega-update-banner-text'),
+  btnCloseMegaBanner: document.getElementById('btn-close-mega-banner'),
+  btnMegaOpenHouses: document.getElementById('btn-mega-open-houses'),
+  btnMegaOpenMarket: document.getElementById('btn-mega-open-market'),
+  btnMegaOpenBattle: document.getElementById('btn-mega-open-battle'),
 
   // Modals
   unwrapDialog: document.getElementById('unwrap-dialog'),
@@ -1092,6 +1106,51 @@ function renderTreePickers() {
       extraWagons > 0
         ? `🚂 Tienes la locomotora líder + 1 vagón inicial + ${extraWagons}/5 vagones extra comprados en la Boutique ❤️.`
         : '🚂 Incluye locomotora líder + 1 vagón inicial. Compra hasta 5 vagones extra en la Boutique de Corazones ❤️.';
+  }
+
+  // 3D Realistic Background Houses (toggle active if owned, or buy directly via Boutique ❤️)
+  if (el.housesGrid) {
+    el.housesGrid.innerHTML = '';
+    const myRecForHouses = getOwnParticipantRecord();
+    const ownedHousesSet = new Set(Array.isArray(myRecForHouses?.ownedHouses) ? myRecForHouses.ownedHouses : []);
+    const activeHouses = Array.isArray(state.tree.houses) ? state.tree.houses : [];
+    activeHouses.forEach((h) => ownedHousesSet.add(h));
+
+    const houseShopItems = SHOP_ITEMS.filter((it) => it.category === 'houses');
+    houseShopItems.forEach((item) => {
+      const houseId = item.effect?.value;
+      const isOwned = ownedHousesSet.has(houseId);
+      const isActive = activeHouses.includes(houseId);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `option-card option-card--house${!isOwned ? ' option-card--for-sale' : ''}`;
+      btn.setAttribute('aria-pressed', String(isActive));
+      const badgeHtml = isActive
+        ? `<span class="option-card__tag option-card__tag--active">🏡 Activa</span>`
+        : isOwned
+          ? `<span class="option-card__tag option-card__tag--owned">✓ Tuya · Poner</span>`
+          : `<span class="option-card__tag option-card__tag--price">❤️ ${item.price}</span>`;
+      btn.innerHTML = `
+        <img class="house-opt-thumb" src="${item.thumb}" alt="" loading="lazy" />
+        <span class="option-card__title">${item.name.replace(' 3D', '')}</span>
+        ${badgeHtml}
+      `;
+      btn.addEventListener('click', () => {
+        sound.playSoftClick();
+        if (isOwned) {
+          const cur = Array.isArray(state.tree.houses) ? [...state.tree.houses] : [];
+          const idx = cur.indexOf(houseId);
+          if (idx >= 0) cur.splice(idx, 1);
+          else cur.push(houseId);
+          state.tree.houses = cur;
+          applyThemeAndTree();
+          renderTreePickers();
+          return;
+        }
+        redeemShopItem(item);
+      });
+      el.housesGrid.appendChild(btn);
+    });
   }
 
   // Toppers (Estrellas 3D — a la venta tanto en la Tienda ❤️ como directamente aquí en Decorar!)
@@ -2750,6 +2809,7 @@ function renderShopUI() {
       const isKrampus = item.effect?.type === 'krampus_heist';
       const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
       const isCompanion = item.effect?.type === 'companion';
+      const isHouse = item.effect?.type === 'house';
       const isTrainWagon = item.effect?.type === 'train_wagon';
       const isBattleUnit = item.effect?.type === 'battle_unit';
       const isHeist = isKrampus || isSuperKrampus;
@@ -2759,18 +2819,22 @@ function renderShopUI() {
       const canAfford = Boolean(currentUser) && bal >= item.price && !alreadyUsed;
 
       const row = document.createElement('div');
-      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}${isCompanion ? ' shop-card--companion' : ''}`;
+      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}${isCompanion ? ' shop-card--companion' : ''}${isHouse ? ' shop-card--house' : ''}`;
       let badgeLabel = '';
       if (isSuperKrampus) badgeLabel = 'Poder Supremo · Roba TODOS los regalos (1 vez)';
       else if (isKrampus) badgeLabel = 'Edición Única · 1 sola vez por participante';
+      else if (isHouse) badgeLabel = '🏡 Casa 3D Realista · Fondo Nevado con Luces de Noche';
       else if (isCompanion) badgeLabel = 'Compañero 3D Animado · Dinámica de Duendes';
       else if (isBattleUnit) badgeLabel = `⚔️ Christmas Battle · ${item.battleUnit?.badge || 'Tropa / Defensa'}`;
       else if (isTrainWagon) {
         const myExtra = Math.max(0, Math.min(5, Number(state.tree.extraTrainWagons) || 0));
         badgeLabel = `Tren Navideño · Tus vagones extra: ${myExtra}/5`;
       }
+      const mediaHtml = item.thumb
+        ? `<img class="shop-item__thumb" src="${item.thumb}" alt="" loading="lazy" />`
+        : `<span class="shop-item__icon" aria-hidden="true">${item.icon}</span>`;
       row.innerHTML = `
-        <span class="shop-item__icon" aria-hidden="true">${item.icon}</span>
+        ${mediaHtml}
         <div class="shop-item__info">
           ${badgeLabel ? `<span class="shop-card__badge">${badgeLabel}</span>` : ''}
           <div class="shop-item__name"></div>
@@ -3781,12 +3845,99 @@ setInterval(checkSessionInactivity, 15000);
 // ============================================================================
 let handledDeepLink = false;
 let battleController = null;
+let marketController = null;
+
+function openShopToCategory(catId = 'all') {
+  activeShopCategory = catId || 'all';
+  openDrawer('shop');
+}
+
+function showMegaUpdateBannerIfNeeded(notice) {
+  if (!notice?.id || !el.megaUpdateBanner || !el.megaUpdateBannerText) return;
+  const dismissedKey = `mi_arbol_dismissed_notice_${notice.id}`;
+  try {
+    if (localStorage.getItem(dismissedKey)) return;
+  } catch {
+    // ignore
+  }
+  el.megaUpdateBannerText.textContent = notice.message || '';
+  el.megaUpdateBanner.hidden = false;
+}
+
+el.btnCloseMegaBanner?.addEventListener('click', () => {
+  sound.playSoftClick();
+  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
+  if (community.latestBonusNotice?.id) {
+    try {
+      localStorage.setItem(`mi_arbol_dismissed_notice_${community.latestBonusNotice.id}`, '1');
+    } catch {
+      // ignore
+    }
+  }
+});
+
+el.btnMegaOpenHouses?.addEventListener('click', () => {
+  sound.playSoftClick();
+  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
+  openShopToCategory('houses');
+});
+
+el.btnMegaOpenMarket?.addEventListener('click', () => {
+  sound.playSoftClick();
+  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
+  closeDrawers(true);
+  marketController?.open?.('browse');
+});
+
+el.btnMegaOpenBattle?.addEventListener('click', () => {
+  sound.playSoftClick();
+  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
+  closeDrawers(true);
+  battleController?.open?.('map');
+});
+
+// 15-Minute Day/Night Cycle HUD Pill (Auto 15m -> Día -> Noche)
+const DAYNIGHT_MODES = ['auto', 'day', 'night'];
+let activeDayNightMode = 'auto';
+
+function updateDayNightHud() {
+  if (!el.daynightIcon || !el.daynightLabel) return;
+  const info = treeScene.getDayNightState?.() || { mode: activeDayNightMode, isNight: false, hourLabel: '12:00' };
+  el.daynightIcon.textContent = info.isNight ? '🌙' : '☀️';
+  if (info.mode === 'day') {
+    el.daynightLabel.textContent = 'Día ☀️';
+  } else if (info.mode === 'night') {
+    el.daynightLabel.textContent = 'Noche 🌙';
+  } else {
+    el.daynightLabel.textContent = `${info.isNight ? 'Noche' : 'Día'} · ${info.hourLabel}`;
+  }
+  el.btnDayNight?.classList.toggle('is-night', Boolean(info.isNight));
+}
+
+el.btnDayNight?.addEventListener('click', () => {
+  sound.playSoftClick();
+  const nextIdx = (DAYNIGHT_MODES.indexOf(activeDayNightMode) + 1) % DAYNIGHT_MODES.length;
+  activeDayNightMode = DAYNIGHT_MODES[nextIdx];
+  treeScene.setDayNightMode?.(activeDayNightMode);
+  updateDayNightHud();
+  const labelMsg =
+    activeDayNightMode === 'auto'
+      ? '🔄 Ciclo automático Día y Noche activado (cada 15 minutos completa un día entero).'
+      : activeDayNightMode === 'day'
+        ? '☀️ Modo Día activado · Sol brillando sobre el paisaje nevado.'
+        : '🌙 Modo Noche activado · Cielo estrellado, luna y casas navideñas iluminadas.';
+  showToast(labelMsg, 3600);
+});
+
+updateDayNightHud();
+setInterval(updateDayNightHud, 1000);
 
 function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   community = {
     participants: Array.isArray(fresh.participants) ? fresh.participants : [],
     chat: Array.isArray(fresh.chat) ? fresh.chat : [],
     krampusLog: Array.isArray(fresh.krampusLog) ? fresh.krampusLog : [],
+    giftMarket: Array.isArray(fresh.giftMarket) ? fresh.giftMarket : [],
     revealAt: fresh.revealAt || PUBLIC_REVEAL_ISO,
     isPublicRevealOpen: Boolean(fresh.isPublicRevealOpen),
     onlineClients: Number(fresh.onlineClients) || 1,
@@ -3804,15 +3955,15 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   syncOwnStateFromCommunity();
   updateGiftQuotaBanner();
 
-  // Show one-time celebratory notification for global gift bonuses (e.g. Día del Popó +200 ❤️!)
-  if (currentUser?.id && community.latestBonusNotice?.id) {
-    const seenKey = `mi_arbol_seen_bonus_${currentUser.id}_${community.latestBonusNotice.id}`;
+  // Show celebratory notification banner to ALL visitors & members (Casas 3D, Día/Noche 15m, Battle 3D, Vender Regalos)
+  if (community.latestBonusNotice?.id) {
+    showMegaUpdateBannerIfNeeded(community.latestBonusNotice);
+    const seenToastKey = `mi_arbol_seen_bonus_${currentUser?.id || 'guest'}_${community.latestBonusNotice.id}`;
     try {
-      if (!localStorage.getItem(seenKey)) {
-        localStorage.setItem(seenKey, '1');
+      if (!localStorage.getItem(seenToastKey)) {
+        localStorage.setItem(seenToastKey, '1');
         sound.playSparkle();
         treeScene.triggerMagicWave();
-        showToast(community.latestBonusNotice.message, 10500);
       }
     } catch {
       // ignore storage errors
@@ -3844,11 +3995,12 @@ function applyLiveSnapshot(fresh, { animateNewGiftId = null } = {}) {
   renderCommunityUI();
   renderShopUI();
   battleController?.sync?.();
+  marketController?.sync?.();
   if (el.adminDialog?.open) renderAdminPanel();
 }
 
 // ============================================================================
-// CHRISTMAS BATTLE — Interactive War Room, Territory Map & Daily Poop Garden
+// CHRISTMAS BATTLE 3D — Interactive 3D Kingdom Arena, Invasions & Poop Garden
 // ============================================================================
 const battleDialogEl = document.getElementById('battle-dialog');
 battleController = createChristmasBattleController({
@@ -3866,6 +4018,9 @@ battleController = createChristmasBattleController({
       switchToTreeView(participantId);
     }
   },
+  onToggleOpen: (isOpen) => {
+    treeScene.isPaused = Boolean(isOpen);
+  },
   openAuthModal,
   openDialogSmoothly,
 });
@@ -3874,6 +4029,32 @@ document.getElementById('btn-christmas-battle')?.addEventListener('click', () =>
   sound.playSoftClick();
   closeDrawers(true);
   battleController.open('map');
+});
+
+// ============================================================================
+// VENDER REGALOS — Mercado de Regalos Sorpresa e Inventario Personal
+// ============================================================================
+marketController = createGiftMarketController({
+  dialog: el.giftMarketDialog,
+  getCommunity: () => community,
+  getCurrentUser: () => currentUser,
+  getHeartsBalance: () => Number(heartsWallet.balance) || 0,
+  applyLiveSnapshot,
+  showToast,
+  sound,
+  openAuthModal,
+  openDialogSmoothly,
+  onGiftSentToTree: (recipientId, giftId) => {
+    if (recipientId && recipientId === visitingParticipantId && giftId) {
+      treeScene.updateGifts(getActiveParticipant()?.gifts || [], giftId);
+    }
+  },
+});
+
+el.btnGiftMarket?.addEventListener('click', () => {
+  sound.playSoftClick();
+  closeDrawers(true);
+  marketController.open('browse');
 });
 
 let isRefreshingApp = false;
@@ -4057,6 +4238,7 @@ enhanceDialog(el.termsDialog);
 enhanceDialog(el.adminDialog);
 enhanceDialog(shopConfirmDialog);
 enhanceDialog(battleDialogEl);
+enhanceDialog(el.giftMarketDialog);
 enhanceDialog(el.unwrapDialog, {
   onClose: () => {
     sound.stopSong();

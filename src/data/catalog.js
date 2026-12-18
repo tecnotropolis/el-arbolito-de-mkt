@@ -152,6 +152,7 @@ export const DEFAULT_TREE_CONFIG = {
   trainEnabled: false,
   extraTrainWagons: 0,
   companions: [],
+  houses: [],
 };
 
 export const STARTER_GIFTS = [];

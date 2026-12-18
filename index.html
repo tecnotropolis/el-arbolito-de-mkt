@@ -153,10 +153,20 @@
         <div class="topbar__controls">
           <button
             type="button"
+            id="btn-daynight"
+            class="pill-toggle pill-toggle--daynight"
+            title="Ciclo Día y Noche cada 15 minutos (toca para alternar Auto · Día · Noche)"
+          >
+            <span id="daynight-icon" aria-hidden="true">☀️</span>
+            <span id="daynight-label" class="num">Auto · 12:00</span>
+          </button>
+
+          <button
+            type="button"
             id="btn-hearts-shop"
             class="pill-toggle pill-toggle--hearts"
             aria-expanded="false"
-            title="Tus Corazones · Boutique de decoraciones, Batalla y Krampus"
+            title="Tus Corazones · Casas 3D, Boutique de decoraciones, Batalla y Krampus"
           >
             <span class="hearts-icon" aria-hidden="true">❤️</span>
             <span id="hearts-balance-label" class="num">0</span>
@@ -165,9 +175,20 @@
 
           <button
             type="button"
+            id="btn-gift-market"
+            class="pill-toggle pill-toggle--market"
+            title="Vender Regalos · Mercado de regalos sorpresa y tu inventario"
+          >
+            <span aria-hidden="true">🏷️</span>
+            <span>Vender Regalos</span>
+            <span id="market-count-badge" class="live-badge" hidden>0</span>
+          </button>
+
+          <button
+            type="button"
             id="btn-christmas-battle"
             class="pill-toggle pill-toggle--battle"
-            title="Christmas Battle · Mapa de territorios, ejércitos y Jardín de Popó (+100 ❤️ / 1h)"
+            title="Christmas Battle 3D · Mapa interactivo 3D, Santas Zombis, Unicornios Carnívoros y Jardín (+100 ❤️/1h)"
           >
             <span aria-hidden="true">⚔️</span>
             <span>Battle</span>
@@ -241,6 +262,20 @@
           Tu cuenta está pendiente de aprobación. Mientras tanto puedes ver los árboles y cajas; al aprobarse se activará todo automáticamente.
         </span>
       </div>
+
+      <!-- Celebratory Mega-Update Notification Banner (Casas 3D, Día/Noche 15m, Battle 3D, Vender Regalos, Tren HD) -->
+      <aside id="mega-update-banner" class="mega-update-banner" role="status" aria-live="polite" hidden>
+        <div class="mega-update-banner__head">
+          <span class="mega-update-banner__badge">✨ NUEVA ACTUALIZACIÓN</span>
+          <button type="button" id="btn-close-mega-banner" class="mega-update-banner__close" aria-label="Cerrar aviso">✕</button>
+        </div>
+        <p id="mega-update-banner-text" class="mega-update-banner__text"></p>
+        <div class="mega-update-banner__actions">
+          <button type="button" id="btn-mega-open-houses" class="mega-update-btn mega-update-btn--accent">🏡 Ver Casas 3D</button>
+          <button type="button" id="btn-mega-open-market" class="mega-update-btn">🏷️ Vender Regalos</button>
+          <button type="button" id="btn-mega-open-battle" class="mega-update-btn">⚔️ Battle 3D</button>
+        </div>
+      </aside>
 
       <!-- Live 3D Self-Defense Interception Alert Banner (appears when your turrets fire at an attacker!) -->
       <div id="defense-alert-banner" class="defense-alert-banner" role="alert" aria-live="assertive" hidden></div>
@@ -561,10 +596,18 @@
         </fieldset>
 
         <fieldset class="option-group">
-          <legend id="legend-train" class="option-group__label">Tren navideño sobre rieles 3D</legend>
+          <legend id="legend-train" class="option-group__label">Tren navideño hiperrealista sobre rieles 3D</legend>
           <div id="train-grid" class="card-grid card-grid--2" role="radiogroup" aria-label="Tren navideño"></div>
           <p id="train-wagon-status" class="field__hint" style="margin-top:6px">
             🚂 Incluye locomotora líder + 1 vagón. Puedes añadir hasta 5 vagones extra en la Boutique ❤️.
+          </p>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend id="legend-houses" class="option-group__label">🏡 Casas 3D para el fondo nevado (❤️ Tienda y Decorar)</legend>
+          <div id="houses-grid" class="card-grid card-grid--2" role="group" aria-label="Casas 3D en el fondo del árbol"></div>
+          <p class="field__hint" style="margin-top:6px">
+            🏡 Compra casas navideñas hiperrealistas desde <strong>20 ❤️</strong> en la Boutique y actívalas aquí para decorar el paisaje nevado detrás de tu árbol.
           </p>
         </fieldset>
 
@@ -1192,6 +1235,125 @@
           <div id="battle-ranking-list" class="battle-ranking-list"></div>
           <p class="option-group__label" style="margin:14px 0 6px">📜 Últimas Batallas en Vivo</p>
           <div id="battle-warlog-list" class="battle-warlog-list"></div>
+        </section>
+      </div>
+    </dialog>
+
+    <!-- MODAL 7: VENDER REGALOS — Mercado de Regalos Sorpresa e Inventario Personal -->
+    <dialog id="gift-market-dialog" class="modal modal--market" closedby="any" aria-labelledby="market-title">
+      <div class="modal__inner market-modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar Vender Regalos">✕</button>
+
+        <div class="market-header">
+          <div>
+            <p class="drawer__eyebrow">🏷️ Mercado Navideño · Regalos Sorpresa</p>
+            <h2 id="market-title" class="modal__title">Vender Regalos</h2>
+          </div>
+          <div class="battle-wallet-pill" title="Tus Corazones disponibles">
+            <span aria-hidden="true">❤️</span>
+            <strong id="market-hearts-balance" class="num">0</strong>
+          </div>
+        </div>
+
+        <p class="modal__desc" style="margin-bottom:12px">
+          Vende regalos sorpresa al precio que quieras y con el contenido que quieras (texto, foto, GIF, video o música). Al comprarlos puedes <strong>enviarlos directo a otro participante</strong> o <strong>guardarlos en tu inventario</strong> para después.
+        </p>
+
+        <div class="battle-tabs market-tabs" role="tablist" aria-label="Secciones de Vender Regalos">
+          <button type="button" class="battle-tab is-active" role="tab" data-market-tab="browse" aria-selected="true">
+            🛒 Mercado (<span id="market-tab-browse-count" class="num">0</span>)
+          </button>
+          <button type="button" class="battle-tab" role="tab" data-market-tab="sell" aria-selected="false">
+            ➕ Publicar Regalo
+          </button>
+          <button type="button" class="battle-tab" role="tab" data-market-tab="inventory" aria-selected="false">
+            🎒 Mi Inventario (<span id="market-tab-inv-count" class="num">0</span>)
+          </button>
+        </div>
+
+        <!-- TAB 1: MERCADO DE REGALOS SORPRESA -->
+        <section id="market-panel-browse" class="market-panel">
+          <div id="market-listings-grid" class="mkt-grid"></div>
+        </section>
+
+        <!-- TAB 2: PUBLICAR / VENDER UN REGALO SORPRESA -->
+        <section id="market-panel-sell" class="market-panel" hidden>
+          <form id="market-sell-form" class="mkt-sell-form" novalidate>
+            <div class="mkt-form-row">
+              <div class="field" style="flex:2">
+                <label for="market-sell-title" class="field__label">Título o pista misteriosa (visible en el mercado)</label>
+                <input type="text" id="market-sell-title" maxlength="70" required placeholder="Ej. Caja VIP misteriosa con meme y canción 🎁🔥" />
+              </div>
+              <div class="field" style="flex:1;min-width:130px">
+                <label for="market-sell-price" class="field__label">Tu precio (❤️)</label>
+                <input type="number" id="market-sell-price" min="1" max="10000" value="25" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field__label">Tamaño de la caja 3D</span>
+              <div class="card-grid card-grid--2" role="radiogroup">
+                <button type="button" class="option-card size-card" role="radio" data-market-size="small" aria-checked="true">
+                  <span class="option-card__title">🎁 Caja Pequeña</span>
+                  <span class="size-card__hearts">Da +10 ❤️ al recibirla</span>
+                </button>
+                <button type="button" class="option-card size-card" role="radio" data-market-size="large" aria-checked="false">
+                  <span class="option-card__title">🎁 Caja Grande</span>
+                  <span class="size-card__hearts">Da +20 ❤️ al recibirla</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mkt-form-row">
+              <div class="field" style="flex:1">
+                <span class="field__label">Color de papel</span>
+                <div id="market-color-swatches" class="swatch-grid"></div>
+              </div>
+              <div class="field" style="flex:1">
+                <span class="field__label">Color del lazo</span>
+                <div id="market-ribbon-swatches" class="swatch-grid"></div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="market-sell-message" class="field__label">Mensaje secreto (oculto hasta abrir el regalo)</label>
+              <textarea id="market-sell-message" rows="3" maxlength="600" placeholder="Escribe la sorpresa, pista, vale, broma o dedicatoria que irá dentro..."></textarea>
+            </div>
+
+            <div class="mkt-media-box">
+              <span class="field__label">Adjuntar sorpresa (Foto, GIF, Video o Música · opcional)</span>
+              <div class="mkt-media-row">
+                <select id="market-media-kind" class="glass-select" style="max-width:130px">
+                  <option value="photo">📸 Foto</option>
+                  <option value="gif">🎞️ GIF</option>
+                  <option value="video">🎬 Video</option>
+                  <option value="music">🎵 Música</option>
+                </select>
+                <input type="url" id="market-media-url" placeholder="Pega enlace (imagen, YouTube, Spotify, GIPHY...)" />
+                <button type="button" id="market-btn-add-url" class="btn btn--ghost btn--sm">Añadir</button>
+              </div>
+              <div class="mkt-media-upload-row">
+                <label class="mkt-file-btn">
+                  <span>📎 Subir foto, GIF o audio</span>
+                  <input type="file" id="market-media-file" accept="image/*,audio/*" hidden />
+                </label>
+                <div id="market-media-presets" class="mkt-presets"></div>
+              </div>
+              <div id="market-draft-attachments" class="mkt-draft-list" hidden></div>
+            </div>
+
+            <button type="submit" id="market-btn-publish" class="btn btn--primary btn--full">
+              🏷️ Publicar Regalo Sorpresa en Venta ✨
+            </button>
+          </form>
+        </section>
+
+        <!-- TAB 3: MI INVENTARIO DE REGALOS COMPRADOS -->
+        <section id="market-panel-inventory" class="market-panel" hidden>
+          <p class="drawer__sub" style="margin:0 0 10px">
+            Aquí están los regalos sorpresa que compraste y guardaste. Elige un participante y envíalos cuando quieras:
+          </p>
+          <div id="market-inventory-grid" class="mkt-grid"></div>
         </section>
       </div>
     </dialog>
