@@ -488,9 +488,45 @@ export class BattleMap3D {
 
   zoomBy(factor) {
     const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
-    const newLen = Math.max(7.5, Math.min(32, dir.length() / factor));
+    const newLen = Math.max(7.5, Math.min(32, dir.length() * factor));
     dir.setLength(newLen);
     this.camera.position.copy(this.controls.target).add(dir);
+  }
+
+  syncState({ participants = [], meId = null, selectedId = null, getBattle = null, getCastleLevel = null } = {}) {
+    this.syncTerritories(participants, {
+      meId,
+      selectedId,
+      getBattle,
+      getCastleLevel,
+    });
+  }
+
+  playBattle(battleRecord) {
+    if (!battleRecord) return;
+    this.playBattleAnimation({
+      attackerId: battleRecord.attackerId,
+      targetId: battleRecord.defenderId || battleRecord.targetId,
+      deployment: battleRecord.sent || battleRecord.deployment || {},
+      report: {
+        attackerWon: Boolean(battleRecord.attackerWon),
+        destroyed: Boolean(battleRecord.treeStripped || battleRecord.defenderHpAfter === 0),
+        hpDamage: Number(battleRecord.hpDamage) || 0,
+        defensePower: Number(battleRecord.defensePower) || 0,
+      },
+    });
+  }
+
+  renderFrame(nowMs) {
+    const tSec = (Number(nowMs) || performance.now()) * 0.001;
+    if (this._lastFrameSec == null) {
+      this._lastFrameSec = tSec;
+      this._startFrameSec = tSec;
+    }
+    const dt = Math.max(0.001, Math.min(0.05, tSec - this._lastFrameSec));
+    this._lastFrameSec = tSec;
+    const elapsed = tSec - this._startFrameSec;
+    this.update(dt, elapsed);
   }
 
   toggleAutoOrbit() {
@@ -701,7 +737,7 @@ export class BattleMap3D {
     return { group: g, hitMesh, shield, selRing, runeRing, torchGlow, fireGroup, citadelMats };
   }
 
-  syncTerritories(participants, { meId, selectedId, computeMight }) {
+  syncTerritories(participants, { meId, selectedId, computeMight, getBattle, getCastleLevel } = {}) {
     this.meId = meId;
     this.selectedId = selectedId;
     const coords = this.computePositions(participants);
@@ -719,10 +755,12 @@ export class BattleMap3D {
       const pos = coords.get(p.id) || new THREE.Vector3();
       const isMe = Boolean(meId && p.id === meId);
       const isSelected = p.id === selectedId;
-      const hp = typeof p.battle?.territoryHp === 'number' ? p.battle.territoryHp : 100;
-      const might = computeMight ? computeMight(p) : 100;
-      const level = Math.max(1, Math.min(25, Math.floor(1 + might / 220 + (p.gifts?.length || 0) * 0.35)));
-      const conqueredBy = p.battle?.conqueredBy || '';
+      const b = getBattle ? getBattle(p) : p.battle || {};
+      const hp = typeof b?.territoryHp === 'number' ? b.territoryHp : 100;
+      const level = getCastleLevel
+        ? getCastleLevel(p, b)
+        : Math.max(1, Math.min(25, Math.floor(1 + (computeMight ? computeMight(p) : 100) / 220 + (p.gifts?.length || 0) * 0.35)));
+      const conqueredBy = b?.conqueredBy || '';
       const metaKey = `${p.name}|${hp}|${level}|${isMe}|${isSelected}|${conqueredBy}`;
 
       let entry = this.territories.get(p.id);

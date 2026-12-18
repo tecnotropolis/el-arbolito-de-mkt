@@ -283,11 +283,18 @@ export function createChristmasBattleController({
     Object.entries(panels).forEach(([id, node]) => {
       if (node) node.hidden = id !== tabId;
     });
-    if (tabId === 'map') {
-      ensureMap3D()?.resize();
-      startMapLoop();
-    }
     renderAll();
+    if (tabId === 'map') {
+      try {
+        ensureMap3D()?.resize();
+        startMapLoop();
+      } catch (err) {
+        console.warn('[BattleMap3D] init warning:', err);
+      }
+    } else if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   };
 
   tabs.forEach((btn) => {

@@ -3902,14 +3902,14 @@ let activeDayNightMode = 'auto';
 
 function updateDayNightHud() {
   if (!el.daynightIcon || !el.daynightLabel) return;
-  const info = treeScene.getDayNightState?.() || { mode: activeDayNightMode, isNight: false, hourLabel: '12:00' };
+  const info = treeScene.getDayNightState?.() || { mode: activeDayNightMode, isNight: false, clockLabel: '12:00' };
   el.daynightIcon.textContent = info.isNight ? '🌙' : '☀️';
   if (info.mode === 'day') {
     el.daynightLabel.textContent = 'Día ☀️';
   } else if (info.mode === 'night') {
     el.daynightLabel.textContent = 'Noche 🌙';
   } else {
-    el.daynightLabel.textContent = `${info.isNight ? 'Noche' : 'Día'} · ${info.hourLabel}`;
+    el.daynightLabel.textContent = `${info.isNight ? 'Noche' : 'Día'} · ${info.clockLabel || '12:00'}`;
   }
   el.btnDayNight?.classList.toggle('is-night', Boolean(info.isNight));
 }

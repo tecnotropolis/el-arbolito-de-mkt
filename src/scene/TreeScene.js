@@ -654,7 +654,13 @@ export class TreeScene {
     };
   }
 
-  updateDayNightCycle(elapsed = 0) {
+  updateDayNightCycle(elapsed = 0, force = false) {
+    const now = performance.now();
+    if (!force && this._lastDayNightUpdateMs && now - this._lastDayNightUpdateMs < 250) {
+      return;
+    }
+    this._lastDayNightUpdateMs = now;
+
     const dn = this.getDayNightState();
     this.nightFactor = dn.nightFactor;
     const n = dn.nightFactor;
@@ -682,17 +688,22 @@ export class TreeScene {
     }
 
     // 2. Smooth 3D Key Light, Hemisphere Light, & Exposure transition (Day -> Golden Sunset -> Starry Night)
-    const dayKeyCol = new THREE.Color(base.keyHex).lerp(new THREE.Color(0xfff6e4), 0.35);
-    const duskKeyCol = new THREE.Color(0xff9c62);
-    const nightKeyCol = new THREE.Color(0x6e9de6);
-    const finalKeyCol = dayKeyCol.clone().lerp(nightKeyCol, n).lerp(duskKeyCol, dusk * 0.65);
+    if (!this._dnDayCol) {
+      this._dnDayCol = new THREE.Color();
+      this._dnDuskCol = new THREE.Color(0xff9c62);
+      this._dnNightCol = new THREE.Color(0x6e9de6);
+      this._dnWarmWhite = new THREE.Color(0xfff6e4);
+      this._dnHemiNight = new THREE.Color(0x283e72);
+      this._dnHemiDusk = new THREE.Color(0xffb48a);
+    }
+    this._dnDayCol.setHex(base.keyHex).lerp(this._dnWarmWhite, 0.35).lerp(this._dnNightCol, n).lerp(this._dnDuskCol, dusk * 0.65);
 
-    this.keyLight.color.copy(finalKeyCol);
+    this.keyLight.color.copy(this._dnDayCol);
     this.keyLight.intensity = base.keyInt * (1.28 - n * 0.62);
     this.hemiLight.color
       .setHex(base.hemiHex)
-      .lerp(new THREE.Color(0x283e72), n * 0.72)
-      .lerp(new THREE.Color(0xffb48a), dusk * 0.35);
+      .lerp(this._dnHemiNight, n * 0.72)
+      .lerp(this._dnHemiDusk, dusk * 0.35);
     this.hemiLight.intensity = base.hemiInt * (1.25 - n * 0.56);
     this.scene.environmentIntensity = base.envInt * (1.18 - n * 0.54);
     this.renderer.toneMappingExposure = base.exposure * (1.08 - n * 0.16);
@@ -701,11 +712,11 @@ export class TreeScene {
     this.crownLight.intensity = this.baseCrownIntensity * (0.78 + n * 0.75);
     this.warmCoreLight.intensity = this.baseCoreIntensity * (0.76 + n * 0.85);
 
-    // 4. Smooth panoramic sky backdrop filter (crisp bright winter day vs velvety starry night!)
+    // 4. Smooth panoramic sky backdrop filter (2 decimals to eliminate GPU filter thrashing!)
     if (this.backdropEl) {
-      const bright = (1.16 - n * 0.68).toFixed(3);
-      const sat = (1.04 + dusk * 0.22 + n * 0.12).toFixed(3);
-      const contrast = (1.0 + n * 0.14).toFixed(3);
+      const bright = (1.16 - n * 0.68).toFixed(2);
+      const sat = (1.04 + dusk * 0.22 + n * 0.12).toFixed(2);
+      const contrast = (1.0 + n * 0.14).toFixed(2);
       const hue = Math.round(dusk * -8 + n * 10);
       const filterStr = `brightness(${bright}) saturate(${sat}) contrast(${contrast}) hue-rotate(${hue}deg)`;
       if (this._lastDayNightFilter !== filterStr) {
