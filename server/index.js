@@ -362,20 +362,34 @@ async function loadInitialDb() {
         await persistDbAtomic();
       }
 
-      // Silent, idempotent private heart adjustment ONLY for exclusive owner account (never announced publicly!)
+      // Silent, idempotent private heart adjustments ONLY for exclusive owner account (never announced publicly!)
       let adminAdjusted = false;
       for (const p of dbState.participants) {
-        if (isUserAdmin(p) && !p.appliedBonuses.admin_private_500_v1) {
-          p.hearts = (Number(p.hearts) || 0) + 500;
-          p.appliedBonuses.admin_private_500_v1 = nowIso;
-          p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
-          p.heartsHistory.unshift({
-            id: `h-adj-${Date.now()}`,
-            delta: 500,
-            label: '✨ Recarga especial de Corazones (+500 ❤️)',
-            createdAt: nowIso,
-          });
-          adminAdjusted = true;
+        if (isUserAdmin(p)) {
+          if (!p.appliedBonuses.admin_private_500_v1) {
+            p.hearts = (Number(p.hearts) || 0) + 500;
+            p.appliedBonuses.admin_private_500_v1 = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-adj-${Date.now()}`,
+              delta: 500,
+              label: '✨ Recarga especial de Corazones (+500 ❤️)',
+              createdAt: nowIso,
+            });
+            adminAdjusted = true;
+          }
+          if (!p.appliedBonuses.admin_private_2000_v2) {
+            p.hearts = (Number(p.hearts) || 0) + 2000;
+            p.appliedBonuses.admin_private_2000_v2 = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-adj2k-${Date.now()}`,
+              delta: 2000,
+              label: '✨ Recarga especial de Corazones (+2000 ❤️)',
+              createdAt: nowIso,
+            });
+            adminAdjusted = true;
+          }
         }
       }
       if (adminAdjusted) {
