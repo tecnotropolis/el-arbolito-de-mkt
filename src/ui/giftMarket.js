@@ -1,6 +1,11 @@
 import { GIFT_COLORS, RIBBON_COLORS } from '../data/catalog.js';
+import { SHOP_ITEMS } from '../data/shopCatalog.js';
 import { CommunityStore } from '../services/communityStore.js';
 import { GIF_PRESETS, MUSIC_PRESETS, sanitizeExternalUrl } from '../services/mediaStore.js';
+
+const BUNDLABLE_SHOP_ITEMS = SHOP_ITEMS.filter(
+  (it) => !['krampus_heist', 'super_krampus_heist', 'jefe_supremo'].includes(it.effect?.type)
+);
 
 function escapeHtml(str) {
   return String(str || '')
@@ -18,8 +23,15 @@ function getRibbonHex(ribbonId) {
   return RIBBON_COLORS.find((r) => r.id === ribbonId)?.hex || '#C9A45C';
 }
 
-function formatMediaBadges(kinds = []) {
-  if (!Array.isArray(kinds) || kinds.length === 0) return '<span class="mkt-chip">💌 Mensaje secreto</span>';
+function formatMediaBadges(kinds = [], hasBoutiqueItem = false) {
+  const chips = [];
+  if (hasBoutiqueItem) {
+    chips.push('<span class="mkt-chip mkt-chip--boutique">🛍️ Incluye artículo sorpresa de la Tienda</span>');
+  }
+  if (!Array.isArray(kinds) || kinds.length === 0) {
+    if (!hasBoutiqueItem) chips.push('<span class="mkt-chip">💌 Mensaje secreto</span>');
+    return chips.join('');
+  }
   const map = {
     photo: '📸 Foto',
     gif: '🎞️ GIF',
@@ -27,7 +39,8 @@ function formatMediaBadges(kinds = []) {
     music: '🎵 Música',
   };
   const uniq = [...new Set(kinds)];
-  return uniq.map((k) => `<span class="mkt-chip">${map[k] || '🎁 Sorpresa'}</span>`).join('');
+  uniq.forEach((k) => chips.push(`<span class="mkt-chip">${map[k] || '🎁 Sorpresa'}</span>`));
+  return chips.join('');
 }
 
 /**
@@ -122,7 +135,50 @@ export function createGiftMarketController({
   const sellFileInput = dialog.querySelector('#market-media-file');
   const sellPresetsWrap = dialog.querySelector('#market-media-presets');
   const sellAttList = dialog.querySelector('#market-draft-attachments');
+  const sellShopSelect = dialog.querySelector('#market-sell-shop-item');
+  const sellShopHint = dialog.querySelector('#market-sell-shop-hint');
   const sellSubmitBtn = dialog.querySelector('#market-btn-publish');
+
+  function populateBoutiqueSelect() {
+    if (!sellShopSelect) return;
+    const prev = sellShopSelect.value;
+    sellShopSelect.innerHTML = '<option value="">— Ninguno (solo mensaje y/o multimedia) —</option>';
+    BUNDLABLE_SHOP_ITEMS.forEach((it) => {
+      const opt = document.createElement('option');
+      opt.value = it.id;
+      opt.textContent = `${it.icon || '✨'} ${it.name} (costo: ❤️ ${it.price})`;
+      sellShopSelect.appendChild(opt);
+    });
+    if (prev && BUNDLABLE_SHOP_ITEMS.some((it) => it.id === prev)) {
+      sellShopSelect.value = prev;
+    }
+    updatePublishBtnLabel();
+  }
+
+  function getSelectedBundledShopItem() {
+    const id = sellShopSelect?.value || '';
+    if (!id) return null;
+    return BUNDLABLE_SHOP_ITEMS.find((it) => it.id === id) || null;
+  }
+
+  function updatePublishBtnLabel() {
+    const picked = getSelectedBundledShopItem();
+    if (sellSubmitBtn) {
+      sellSubmitBtn.textContent = picked
+        ? `🏷️ Publicar Regalo con ${picked.icon} ${picked.name} (−${picked.price} ❤️)`
+        : '🏷️ Publicar Regalo Sorpresa en Venta ✨';
+    }
+    if (sellShopHint) {
+      sellShopHint.textContent = picked
+        ? `✨ Se descontarán ❤️ ${picked.price} al publicar para meter "${picked.name}" dentro de la caja (100% reembolsables si retiras la publicación). ¡Quien la compre verá un aviso sorpresa y el destinatario la recibirá directo en su árbol!`
+        : 'Puedes meter una Casa 3D, Estrella, Compañero 3D, Bambalinas, Luces, Vagón del Tren o Tropas. Al enviarse la caja, el artículo se aplica automáticamente en el árbol del destinatario (si retiras la publicación sin venderse, te reembolsamos los ❤️).';
+    }
+  }
+
+  sellShopSelect?.addEventListener('change', () => {
+    sound?.playSoftClick?.();
+    updatePublishBtnLabel();
+  });
 
   function getActiveRecipients() {
     const community = getCommunity();
@@ -376,8 +432,13 @@ export function createGiftMarketController({
       sellPriceInput?.focus();
       return;
     }
-    if (!message && draftAttachments.length === 0) {
-      showToast('Agrega un mensaje secreto o al menos una foto, GIF, video o música.', 3800);
+    const pickedShop = getSelectedBundledShopItem();
+    if (!message && draftAttachments.length === 0 && !pickedShop) {
+      showToast('Agrega un mensaje secreto, multimedia o un artículo de la Tienda dentro del regalo.', 3800);
+      return;
+    }
+    if (pickedShop && getHeartsBalance() < pickedShop.price) {
+      showToast(`Te faltan ${pickedShop.price - getHeartsBalance()} ❤️ para meter "${pickedShop.name}" dentro del regalo.`, 4200);
       return;
     }
 
@@ -394,6 +455,15 @@ export function createGiftMarketController({
         ribbon: draftRibbon,
         message,
         attachments: draftAttachments,
+        bundledShopItem: pickedShop
+          ? {
+              id: pickedShop.id,
+              icon: pickedShop.icon,
+              name: pickedShop.name,
+              price: pickedShop.price,
+              effect: pickedShop.effect,
+            }
+          : null,
       });
       if (!res?.ok) {
         showToast(res?.error || 'No se pudo publicar tu regalo.', 4200);
@@ -402,11 +472,18 @@ export function createGiftMarketController({
       if (sellTitleInput) sellTitleInput.value = '';
       if (sellPriceInput) sellPriceInput.value = '25';
       if (sellMessageInput) sellMessageInput.value = '';
+      if (sellShopSelect) sellShopSelect.value = '';
+      updatePublishBtnLabel();
       draftAttachments = [];
       renderDraftAttachments();
       if (res.snapshot) applyLiveSnapshot(res.snapshot);
       sound?.playPlaceGift?.();
-      showToast(`🏷️✨ ¡Publicaste "${title}" por ${price} ❤️! Cuando alguien lo compre recibirás los Corazones al instante.`, 5600);
+      showToast(
+        pickedShop
+          ? `🏷️🛍️ ¡Publicaste "${title}" con ${pickedShop.icon} ${pickedShop.name} por ${price} ❤️!`
+          : `🏷️✨ ¡Publicaste "${title}" por ${price} ❤️! Cuando alguien lo compre recibirás los Corazones al instante.`,
+        5800
+      );
       setTab('browse');
     } catch {
       showToast('Error de conexión al publicar el regalo.', 4000);
@@ -429,7 +506,7 @@ export function createGiftMarketController({
         <div class="mkt-empty">
           <div class="mkt-empty__ico">🏷️🎁</div>
           <strong>El Mercado de Regalos Sorpresa está esperando el primer vendedor</strong>
-          <p>¡Publica tu propio regalo sorpresa al precio que quieras (con mensaje, foto, GIF, video o música) y gana ❤️ Corazones cuando alguien lo compre!</p>
+          <p>¡Publica tu propio regalo sorpresa al precio que quieras (con mensaje, foto, GIF, video, música o un artículo de la Tienda) y gana ❤️ Corazones cuando alguien lo compre!</p>
           <button type="button" class="btn btn--primary btn--sm" id="btn-mkt-empty-sell">➕ Publicar mi primer regalo</button>
         </div>
       `;
@@ -461,7 +538,7 @@ export function createGiftMarketController({
               <span class="mkt-size-tag">${item.size === 'large' ? '🎁 Grande (+20 ❤️)' : '🎁 Pequeño (+10 ❤️)'}</span>
             </div>
             <h3 class="mkt-card__title">${escapeHtml(item.title)}</h3>
-            <div class="mkt-chips">${formatMediaBadges(item.attachmentKinds)}</div>
+            <div class="mkt-chips">${formatMediaBadges(item.attachmentKinds, Boolean(item.hasBoutiqueItem))}</div>
           </div>
           <div class="mkt-card__price">
             <span class="mkt-price-val">❤️ ${item.price}</span>
@@ -627,7 +704,7 @@ export function createGiftMarketController({
               <span class="mkt-seller">De <strong>${escapeHtml(gift.sellerName)}</strong> · Comprado por ❤️ ${gift.boughtPrice}</span>
             </div>
             <h3 class="mkt-card__title">${escapeHtml(gift.title)}</h3>
-            <div class="mkt-chips">${formatMediaBadges(gift.attachmentKinds)}</div>
+            <div class="mkt-chips">${formatMediaBadges(gift.attachmentKinds, Boolean(gift.hasBoutiqueItem))}</div>
           </div>
         </div>
         <div class="mkt-buy-row" style="margin-top:10px">
@@ -688,6 +765,7 @@ export function createGiftMarketController({
         renderSellSwatches();
         renderQuickPresets();
         renderDraftAttachments();
+        populateBoutiqueSelect();
       } else if (activeTab === 'inventory') {
         renderInventory();
       }
@@ -705,6 +783,7 @@ export function createGiftMarketController({
 
   renderSellSwatches();
   renderQuickPresets();
+  populateBoutiqueSelect();
 
   return {
     open,

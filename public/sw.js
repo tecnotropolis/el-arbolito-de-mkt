@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-35';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-36';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -16,6 +16,8 @@ const CORE_ASSETS = [
   './battle/biplane.png',
   './battle/zombie_santa.png',
   './battle/carnivore_unicorn.png',
+  './battle/jefe_supremo.png',
+  './battle/jefe_supremo_thumb.jpg',
   './houses/thumbs/cabin_nordic.jpg',
   './houses/thumbs/gingerbread_mansion.jpg',
   './houses/thumbs/victorian_manor.jpg',

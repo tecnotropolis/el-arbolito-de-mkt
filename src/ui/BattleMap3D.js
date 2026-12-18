@@ -1068,6 +1068,151 @@ export class BattleMap3D {
     }
   }
 
+  /**
+   * Colossal 3D Animation for EL JEFE SUPREMO (2000 ❤️):
+   * Soars over the kingdom with a blazing golden-crimson aura, fires simultaneous destruction beams
+   * into up to 5 kingdoms (explosions + shockwaves), and pulls stolen gifts & hearts back to the invoker!
+   */
+  playSupremeBoss(bossEvent) {
+    if (!bossEvent) return;
+    this.clearBattleFx();
+
+    const attackerEntry = this.territories.get(bossEvent.attackerId);
+    const attackerPos = attackerEntry ? attackerEntry.pos.clone() : new THREE.Vector3(0, 0, 0);
+    const destroyPositions = (Array.isArray(bossEvent.destroyIds) ? bossEvent.destroyIds : [])
+      .map((id) => this.territories.get(id)?.pos?.clone())
+      .filter(Boolean);
+    const lootOrigins = [
+      ...(Array.isArray(bossEvent.stealGiftsIds) ? bossEvent.stealGiftsIds : []),
+      ...(bossEvent.stealHeartsId ? [bossEvent.stealHeartsId] : []),
+    ]
+      .map((id) => ({ id, pos: this.territories.get(id)?.pos?.clone(), isHeart: id === bossEvent.stealHeartsId }))
+      .filter((x) => x.pos);
+
+    // Wide cinematic angle over the whole winter kingdom
+    this.cameraGoalTarget = new THREE.Vector3(0, 1.4, 0);
+    this.cameraGoalPos = new THREE.Vector3(0, 15.8, 21.5);
+
+    const bossGroup = new THREE.Group();
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xffa62b,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    halo.scale.set(7.8, 7.8, 1);
+    bossGroup.add(halo);
+
+    const bossSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: getCachedTexture('./battle/jefe_supremo.png', true),
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    bossSprite.scale.set(3.2, 7.0, 1);
+    bossSprite.renderOrder = 25;
+    bossGroup.add(bossSprite);
+
+    bossGroup.position.set(attackerPos.x, 12.5, attackerPos.z);
+    this.battleFxGroup.add(bossGroup);
+
+    // Multi-target destruction beams + shockwaves
+    const beams = destroyPositions.map((targetPos, idx) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 6.2, 0),
+        targetPos.clone().add(new THREE.Vector3(0, 1.1, 0)),
+      ]);
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineBasicMaterial({
+          color: idx % 2 === 0 ? 0xff421a : 0xffd24c,
+          transparent: true,
+          opacity: 0,
+        })
+      );
+      this.battleFxGroup.add(line);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 1.1, 28),
+        new THREE.MeshBasicMaterial({
+          color: 0xff5a1f,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(targetPos).add(new THREE.Vector3(0, 0.18, 0));
+      this.battleFxGroup.add(ring);
+
+      return { line, ring, targetPos };
+    });
+
+    // Stolen gifts & hearts streaming back into the invoker's citadel
+    const lootOrbs = [];
+    lootOrigins.forEach((src) => {
+      for (let k = 0; k < 5; k++) {
+        const orb = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.glowTex,
+            color: src.isHeart ? 0xff4d7e : 0xffe066,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        orb.scale.set(1.05, 1.05, 1);
+        orb.position.copy(src.pos).add(new THREE.Vector3(0, 1.4, 0));
+        this.battleFxGroup.add(orb);
+        lootOrbs.push({
+          mesh: orb,
+          start: src.pos.clone().add(new THREE.Vector3(0, 1.4, 0)),
+          end: attackerPos.clone().add(new THREE.Vector3(0, 1.6, 0)),
+          delay: 1.55 + k * 0.18,
+          duration: 1.25,
+        });
+      }
+    });
+
+    const callout = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: createCalloutTexture('👑🔥 ¡EL JEFE SUPREMO ARRASÓ!', true),
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+      })
+    );
+    callout.position.set(0, 9.6, 0);
+    callout.scale.set(6.4, 1.42, 1);
+    callout.renderOrder = 35;
+    this.battleFxGroup.add(callout);
+
+    this.activeBattle = {
+      isSupremeBoss: true,
+      elapsed: 0,
+      duration: 5.4,
+      bossGroup,
+      halo,
+      bossSprite,
+      startPos: new THREE.Vector3(attackerPos.x, 12.5, attackerPos.z),
+      hoverPos: new THREE.Vector3(0, 5.6, 0),
+      beams,
+      lootOrbs,
+      callout,
+      particles: [],
+      impacted: false,
+    };
+  }
+
   clearBattleFx() {
     while (this.battleFxGroup.children.length > 0) {
       this.battleFxGroup.remove(this.battleFxGroup.children[0]);
@@ -1168,10 +1313,73 @@ export class BattleMap3D {
       }
     });
 
-    // 6. Active multi-wave 3D siege choreography
+    // 6. Active multi-wave 3D siege OR Colossal Jefe Supremo choreography
     if (this.activeBattle) {
       const b = this.activeBattle;
       b.elapsed += dt;
+
+      if (b.isSupremeBoss) {
+        const arriveT = Math.min(1, b.elapsed / 1.1);
+        const ease = 1 - Math.pow(1 - arriveT, 3);
+        b.bossGroup.position.lerpVectors(b.startPos, b.hoverPos, ease);
+        b.bossGroup.position.y += Math.sin(elapsed * 4.5) * 0.32;
+        const haloSc = 7.4 + Math.sin(elapsed * 9) * 1.1;
+        b.halo.scale.set(haloSc, haloSc, 1);
+
+        if (!b.impacted && b.elapsed >= 1.15) {
+          b.impacted = true;
+          this.shakeTime = 1.25;
+          b.beams.forEach((bm) => this.spawnExplosionParticles(bm.targetPos, 18));
+        }
+
+        if (b.impacted) {
+          const beamP = Math.min(1, (b.elapsed - 1.15) / 1.5);
+          const beamAlpha = beamP < 0.75 ? 0.95 : Math.max(0, 1 - (beamP - 0.75) / 0.25);
+          b.beams.forEach((bm) => {
+            bm.line.material.opacity = beamAlpha;
+            const rSc = 0.8 + beamP * 5.8;
+            bm.ring.scale.set(rSc, rSc, 1);
+            bm.ring.material.opacity = Math.max(0, (1 - beamP) * 0.95);
+          });
+        }
+
+        b.lootOrbs.forEach((o) => {
+          const lt = (b.elapsed - o.delay) / o.duration;
+          if (lt < 0 || lt > 1) {
+            o.mesh.material.opacity = 0;
+            return;
+          }
+          o.mesh.position.lerpVectors(o.start, o.end, lt);
+          o.mesh.position.y += Math.sin(lt * Math.PI) * 3.8;
+          o.mesh.material.opacity = Math.sin(lt * Math.PI) * 0.98;
+        });
+
+        b.callout.material.opacity =
+          b.elapsed < 0.45
+            ? b.elapsed / 0.45
+            : b.elapsed > 4.4
+              ? Math.max(0, 1 - (b.elapsed - 4.4) / 0.95)
+              : 1;
+        if (b.elapsed > 4.4) {
+          const fade = Math.max(0, 1 - (b.elapsed - 4.4) / 1.0);
+          b.bossSprite.material.opacity = fade;
+          b.halo.material.opacity = fade * 0.9;
+        }
+
+        b.particles.forEach((pt) => {
+          pt.life += dt;
+          const k = Math.min(1, pt.life / pt.maxLife);
+          pt.vel.y -= 9.8 * dt;
+          pt.mesh.position.addScaledVector(pt.vel, dt);
+          pt.mesh.material.opacity = Math.max(0, 1 - k);
+        });
+
+        if (b.elapsed >= b.duration) {
+          this.clearBattleFx();
+        }
+        this.renderer.render(this.scene, this.camera);
+        return;
+      }
 
       b.units.forEach((u) => {
         const localT = (b.elapsed - u.delay) / u.duration;

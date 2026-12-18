@@ -1325,7 +1325,7 @@ export function buildTreeAssembly(config) {
     baseSnowColor.lerp(branchColorObj, 0.62);
   }
   if (glazeEntry.id !== 'snow_white') {
-    baseSnowColor.lerp(new THREE.Color(glazeEntry.hex), 0.44);
+    baseSnowColor.lerp(new THREE.Color(glazeEntry.hex), 0.62);
   }
 
   const pineGeom = createPineUnderBoughGeometry();
@@ -1615,28 +1615,36 @@ export function buildTreeAssembly(config) {
     fairyLights = [buildLightLayer(36, true), buildLightLayer(82, false)];
   }
 
-  // 7. 26 Real 3D Hanging Couture Ornaments (glossy Phong reflections keep 60fps & sparkle!)
+  // 7. 38 Real 3D Hanging Couture Ornaments (large, bright, glossy with metallic gold caps so bought baubles pop unmistakably!)
   const hangingOrnaments = [];
   if (config.baubles !== 'none') {
-    const sphereGeom = new THREE.SphereGeometry(0.086, 10, 8);
-    const dropGeom = new THREE.OctahedronGeometry(0.068, 0);
-    dropGeom.scale(0.68, 1.55, 0.68);
+    const sphereGeom = new THREE.SphereGeometry(0.118, 12, 10);
+    const dropGeom = new THREE.OctahedronGeometry(0.095, 0);
+    dropGeom.scale(0.72, 1.52, 0.72);
+    const capGeom = new THREE.CylinderGeometry(0.026, 0.032, 0.036, 8);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0xf7d780,
+      emissive: 0x7c5512,
+      emissiveIntensity: 0.35,
+      metalness: 0.9,
+      roughness: 0.18,
+    });
 
     const baubleConfigs = {
       glass: [
-        { color: 0xf4cf82, emissive: 0x6b4710, specular: 0xfff5dc, shininess: 110 },
-        { color: 0xfff2dc, emissive: 0x4d3a20, specular: 0xffffff, shininess: 120 },
-        { color: 0xe6b4c6, emissive: 0x4a2434, specular: 0xffeef4, shininess: 95 },
+        { color: 0xffd778, emissive: 0x8a5b12, specular: 0xfff8e2, shininess: 120 },
+        { color: 0xfff3de, emissive: 0x624b28, specular: 0xffffff, shininess: 130 },
+        { color: 0xf09bb8, emissive: 0x6b2640, specular: 0xffeef4, shininess: 110 },
       ],
       vintage: [
-        { color: 0xe6bc6c, emissive: 0x5c3e0e, specular: 0xfff0cc, shininess: 115 },
-        { color: 0xa62a26, emissive: 0x3c0b09, specular: 0xffd4cc, shininess: 100 },
-        { color: 0xf8f0e4, emissive: 0x3d3020, specular: 0xffffff, shininess: 85 },
+        { color: 0xf4c45c, emissive: 0x7c4e0e, specular: 0xfff0cc, shininess: 125 },
+        { color: 0xd42c28, emissive: 0x6b1210, specular: 0xffd8d0, shininess: 115 },
+        { color: 0xfff3e2, emissive: 0x523f24, specular: 0xffffff, shininess: 95 },
       ],
       ceramic: [
-        { color: 0xf9f3ea, emissive: 0x352c22, specular: 0xfff8ee, shininess: 70 },
-        { color: 0xe4bd82, emissive: 0x4d3410, specular: 0xfff2d6, shininess: 80 },
-        { color: 0x263858, emissive: 0x101c30, specular: 0xdbe6ff, shininess: 85 },
+        { color: 0xfcf6ee, emissive: 0x4b3f30, specular: 0xfff8ee, shininess: 85 },
+        { color: 0xf0c272, emissive: 0x6d4812, specular: 0xfff2d6, shininess: 95 },
+        { color: 0x2f538c, emissive: 0x1a335e, specular: 0xdbe8ff, shininess: 100 },
       ],
     };
 
@@ -1646,34 +1654,40 @@ export function buildTreeAssembly(config) {
         new THREE.MeshPhongMaterial({
           color: s.color,
           emissive: s.emissive,
-          emissiveIntensity: 0.32,
+          emissiveIntensity: 0.48,
           specular: s.specular,
           shininess: s.shininess,
         })
     );
 
     const rows = [
-      { y: 0.92, count: 6, offset: 0.18 },
-      { y: 1.44, count: 6, offset: 0.6 },
-      { y: 1.98, count: 5, offset: 0.28 },
-      { y: 2.52, count: 5, offset: 0.78 },
-      { y: 3.04, count: 4, offset: 0.4 },
+      { y: 0.86, count: 8, offset: 0.14 },
+      { y: 1.32, count: 8, offset: 0.56 },
+      { y: 1.78, count: 7, offset: 0.24 },
+      { y: 2.24, count: 6, offset: 0.74 },
+      { y: 2.72, count: 5, offset: 0.36 },
+      { y: 3.18, count: 4, offset: 0.88 },
     ];
 
     let idx = 0;
     rows.forEach((row) => {
-      const r = outerRadiusAtY(row.y) * 0.97 + 0.06;
-      const sc = THREE.MathUtils.lerp(1.06, 0.72, (row.y - 0.85) / 2.4);
+      const r = outerRadiusAtY(row.y) * 1.03 + 0.11;
+      const sc = THREE.MathUtils.lerp(1.12, 0.78, (row.y - 0.82) / 2.45);
       for (let i = 0; i < row.count; i++) {
         const angle = (i / row.count) * Math.PI * 2 + row.offset;
         const pivot = new THREE.Group();
-        pivot.position.set(Math.cos(angle) * r, row.y + 0.04, Math.sin(angle) * r);
+        pivot.position.set(Math.cos(angle) * r, row.y + 0.05, Math.sin(angle) * r);
 
         const isDrop = idx % 3 === 1;
         const orb = new THREE.Mesh(isDrop ? dropGeom : sphereGeom, materials[idx % materials.length]);
-        orb.position.y = isDrop ? -0.1 * sc : -0.09 * sc;
+        orb.position.y = isDrop ? -0.11 * sc : -0.1 * sc;
         orb.scale.setScalar(sc);
         pivot.add(orb);
+
+        const cap = new THREE.Mesh(capGeom, capMat);
+        cap.position.y = isDrop ? -0.015 * sc : -0.005 * sc;
+        cap.scale.setScalar(sc);
+        pivot.add(cap);
 
         root.add(pivot);
         hangingOrnaments.push({

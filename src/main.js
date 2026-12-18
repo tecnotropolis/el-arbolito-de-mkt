@@ -2806,6 +2806,7 @@ function renderShopUI() {
         : SHOP_ITEMS.filter((it) => it.category === activeShopCategory);
 
     items.forEach((item) => {
+      const isJefeSupremo = item.effect?.type === 'jefe_supremo';
       const isKrampus = item.effect?.type === 'krampus_heist';
       const isSuperKrampus = item.effect?.type === 'super_krampus_heist';
       const isCompanion = item.effect?.type === 'companion';
@@ -2819,9 +2820,10 @@ function renderShopUI() {
       const canAfford = Boolean(currentUser) && bal >= item.price && !alreadyUsed;
 
       const row = document.createElement('div');
-      row.className = `shop-item${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}${isCompanion ? ' shop-card--companion' : ''}${isHouse ? ' shop-card--house' : ''}`;
+      row.className = `shop-item${isJefeSupremo ? ' shop-card--jefe-supremo' : ''}${isHeist ? ' shop-card--krampus' : ''}${isSuperKrampus ? ' shop-card--super-krampus' : ''}${isCompanion ? ' shop-card--companion' : ''}${isHouse ? ' shop-card--house' : ''}`;
       let badgeLabel = '';
-      if (isSuperKrampus) badgeLabel = 'Poder Supremo · Roba TODOS los regalos (1 vez)';
+      if (isJefeSupremo) badgeLabel = '👑🔥 JEFE SUPREMO · Destruye 5 reinos · Roba 2 regalos · Roba 1 corazones';
+      else if (isSuperKrampus) badgeLabel = 'Poder Supremo · Roba TODOS los regalos (1 vez)';
       else if (isKrampus) badgeLabel = 'Edición Única · 1 sola vez por participante';
       else if (isHouse) badgeLabel = '🏡 Casa 3D Realista · Fondo Nevado con Luces de Noche';
       else if (isCompanion) badgeLabel = 'Compañero 3D Animado · Dinámica de Duendes';
@@ -2853,7 +2855,7 @@ function renderShopUI() {
     });
   }
 
-  // Public Krampus & Súper Krampus Attack Log (visible to ALL participants!)
+  // Public Krampus, Súper Krampus & Jefe Supremo Attack Log (visible to ALL participants!)
   const krampusLogEl = document.getElementById('shop-krampus-log');
   if (krampusLogEl) {
     krampusLogEl.innerHTML = '';
@@ -2861,21 +2863,26 @@ function renderShopUI() {
     if (attacks.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'drawer__sub';
-      empty.textContent = 'Aún nadie ha invocado a Krampus ni al Súper Krampus... ¡todos los regalos están a salvo por ahora!';
+      empty.textContent = 'Aún nadie ha invocado a Krampus, al Súper Krampus ni al Jefe Supremo... ¡todos los reinos están a salvo por ahora!';
       krampusLogEl.appendChild(empty);
     } else {
       attacks.forEach((a) => {
+        const isBoss = a.type === 'jefe_supremo';
         const isSuper = a.type === 'super_krampus';
         const row = document.createElement('div');
-        row.className = `krampus-log-row${isSuper ? ' krampus-log-row--super' : ''}`;
+        row.className = `krampus-log-row${isSuper || isBoss ? ' krampus-log-row--super' : ''}`;
         const strong = document.createElement('strong');
-        strong.textContent = isSuper
-          ? `👑🔥 SÚPER KRAMPUS · ${a.attackerName} → ${a.victimName}`
-          : `😈 DUENDE KRAMPUS · ${a.attackerName} → ${a.victimName}`;
+        strong.textContent = isBoss
+          ? `👑🔥 JEFE SUPREMO · ${a.attackerName}`
+          : isSuper
+            ? `👑🔥 SÚPER KRAMPUS · ${a.attackerName} → ${a.victimName}`
+            : `😈 DUENDE KRAMPUS · ${a.attackerName} → ${a.victimName}`;
         const sub = document.createElement('span');
-        sub.textContent = isSuper
-          ? `${a.attackerName} le mandó al Súper Krampus a ${a.victimName} y le robó TODOS sus regalos (${a.stolenCount} 🎁).`
-          : `${a.attackerName} le mandó al Duende Krampus a ${a.victimName} y le robó 1 regalo 🎁.`;
+        sub.textContent = isBoss
+          ? `${a.attackerName} desató al Jefe Supremo: destruyó ${(a.destroyedNames || []).length} reinos (${(a.destroyedNames || []).join(', ') || '—'}), robó ${a.stolenCount || 0} 🎁 y ${a.stolenHearts || 0} ❤️.`
+          : isSuper
+            ? `${a.attackerName} le mandó al Súper Krampus a ${a.victimName} y le robó TODOS sus regalos (${a.stolenCount} 🎁).`
+            : `${a.attackerName} le mandó al Duende Krampus a ${a.victimName} y le robó 1 regalo 🎁.`;
         row.appendChild(strong);
         row.appendChild(sub);
         krampusLogEl.appendChild(row);
@@ -2890,7 +2897,7 @@ function renderShopUI() {
       const empty = document.createElement('p');
       empty.className = 'drawer__sub';
       empty.textContent = currentUser
-        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones, Krampus (500 ❤️) o Súper Krampus (1000 ❤️).'
+        ? 'Recibe regalos (+10 ❤️ pequeño / +20 ❤️ grande) para canjear decoraciones, Krampus (500 ❤️), Súper Krampus (1000 ❤️) o el Jefe Supremo (2000 ❤️).'
         : 'Regístrate para recibir 50 ❤️ de bienvenida.';
       el.shopHistoryList.appendChild(empty);
     } else {
@@ -2925,6 +2932,132 @@ const btnShopModeSelf = document.getElementById('btn-shop-mode-self');
 const btnShopModeOther = document.getElementById('btn-shop-mode-other');
 const btnShopConfirmPay = document.getElementById('btn-shop-confirm-pay');
 
+const jefeSupremoDialog = document.getElementById('jefe-supremo-dialog');
+const jefeSupremoForm = document.getElementById('jefe-supremo-form');
+const bossDestroyList = document.getElementById('boss-destroy-list');
+const bossDestroyCounter = document.getElementById('boss-destroy-counter');
+const bossGiftsTarget1 = document.getElementById('boss-gifts-target-1');
+const bossGiftsTarget2 = document.getElementById('boss-gifts-target-2');
+const bossHeartsTarget = document.getElementById('boss-hearts-target');
+const btnJefeSupremoLaunch = document.getElementById('btn-jefe-supremo-launch');
+
+function openJefeSupremoModal() {
+  if (!currentUser?.id) {
+    openAuthModal('Inicia sesión para invocar al Jefe Supremo (2000 ❤️).');
+    return;
+  }
+  const others = getOtherParticipants();
+  if (others.length === 0) {
+    showToast('Aún no hay otros participantes para desatar al Jefe Supremo.', 4000);
+    return;
+  }
+  if (heartsWallet.balance < 2000) {
+    showToast(`Necesitas ❤️ 2000 Corazones para comprar al Jefe Supremo (tienes ${heartsWallet.balance} ❤️).`, 4400);
+    return;
+  }
+
+  if (bossDestroyList) {
+    bossDestroyList.innerHTML = '';
+    others.forEach((p, idx) => {
+      const hp = typeof p.battle?.territoryHp === 'number' ? p.battle.territoryHp : 100;
+      const lbl = document.createElement('label');
+      lbl.className = 'boss-check-item';
+      const checked = idx < Math.min(5, others.length);
+      lbl.innerHTML = `
+        <input type="checkbox" name="boss_destroy" value="${p.id}" ${checked ? 'checked' : ''} />
+        <span>🏰 <strong>${p.name}</strong> <small>(${hp}% HP · ${(p.gifts || []).length} 🎁)</small></span>
+      `;
+      bossDestroyList.appendChild(lbl);
+    });
+    const syncCounter = () => {
+      const checkedBoxes = bossDestroyList.querySelectorAll('input[type="checkbox"]:checked');
+      if (bossDestroyCounter) bossDestroyCounter.textContent = `${checkedBoxes.length} / 5`;
+    };
+    bossDestroyList.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const checkedBoxes = bossDestroyList.querySelectorAll('input[type="checkbox"]:checked');
+        if (checkedBoxes.length > 5) {
+          cb.checked = false;
+          showToast('El Jefe Supremo destruye hasta 5 reinos a la vez 💥', 2600);
+        }
+        syncCounter();
+      });
+    });
+    syncCounter();
+  }
+
+  const fillSelect = (sel, allowNoneLabel, preselectIdx = 0) => {
+    if (!sel) return;
+    sel.innerHTML = '';
+    if (allowNoneLabel) {
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = allowNoneLabel;
+      sel.appendChild(noneOpt);
+    }
+    others.forEach((p) => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `🎄 ${p.name} (${(p.gifts || []).length} 🎁)`;
+      sel.appendChild(opt);
+    });
+    if (others[preselectIdx]) {
+      sel.value = others[preselectIdx].id;
+    }
+  };
+  fillSelect(bossGiftsTarget1, '— Reino 1 (sin robar) —', 0);
+  fillSelect(bossGiftsTarget2, '— Reino 2 (opcional) —', others.length > 1 ? 1 : -1);
+  if (others.length <= 1 && bossGiftsTarget2) bossGiftsTarget2.value = '';
+  fillSelect(bossHeartsTarget, null, 0);
+
+  if (battleDialogEl?.open) battleDialogEl.close();
+  sound.playSoftClick();
+  openDialogSmoothly(jefeSupremoDialog);
+}
+
+jefeSupremoForm?.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!currentUser?.id) return;
+  const destroyIds = Array.from(
+    bossDestroyList?.querySelectorAll('input[type="checkbox"]:checked') || []
+  ).map((el) => el.value);
+  const stealGiftsIds = Array.from(
+    new Set([bossGiftsTarget1?.value || '', bossGiftsTarget2?.value || ''].filter(Boolean))
+  ).slice(0, 2);
+  const stealHeartsId = bossHeartsTarget?.value || '';
+
+  if (destroyIds.length === 0 && stealGiftsIds.length === 0 && !stealHeartsId) {
+    showToast('Elige al menos un reino objetivo para el Jefe Supremo.', 3600);
+    return;
+  }
+
+  if (btnJefeSupremoLaunch) btnJefeSupremoLaunch.disabled = true;
+  try {
+    const res = await CommunityStore.invokeJefeSupremo(currentUser.id, {
+      destroyIds,
+      stealGiftsIds,
+      stealHeartsId,
+    });
+    if (!res?.ok) {
+      showToast(res?.error || 'No se pudo invocar al Jefe Supremo.', 4400);
+      return;
+    }
+    closeDialogSmoothly(jefeSupremoDialog);
+    closeDrawers(true);
+    if (res.snapshot) applyLiveSnapshot(res.snapshot);
+    sound.playElfDelivery();
+    treeScene.triggerMagicWave();
+    showToast(res.message || '👑🔥 ¡EL JEFE SUPREMO ARRASÓ LOS REINOS!', 7800);
+    if (res.bossEvent) {
+      battleController?.playSupremeBoss?.(res.bossEvent);
+    }
+  } catch {
+    showToast('Error de conexión al invocar al Jefe Supremo.', 4000);
+  } finally {
+    if (btnJefeSupremoLaunch) btnJefeSupremoLaunch.disabled = false;
+  }
+});
+
 function setShopConfirmMode(mode) {
   shopConfirmMode = mode === 'other' ? 'other' : 'self';
   btnShopModeSelf?.setAttribute('aria-selected', String(shopConfirmMode === 'self'));
@@ -2944,6 +3077,11 @@ btnShopModeOther?.addEventListener('click', () => {
 function redeemShopItem(item) {
   if (!currentUser?.id) {
     openAuthModal('Regístrate para recibir 50 ❤️ de bienvenida y usar la Boutique de Corazones.');
+    return;
+  }
+
+  if (item.effect?.type === 'jefe_supremo') {
+    openJefeSupremoModal();
     return;
   }
 
@@ -3089,6 +3227,11 @@ btnShopConfirmPay?.addEventListener('click', async () => {
       applyThemeAndTree();
     }
 
+    // Automatically close the shop drawer for visual tree items so the user IMMEDIATELY sees what they bought on the 3D tree!
+    if (item.effect?.type !== 'battle_unit') {
+      closeDrawers(true);
+    }
+
     treeScene.triggerMagicWave();
     if (item.effect?.type === 'magic_show') {
       treeScene.summonElfVisit();
@@ -3098,8 +3241,10 @@ btnShopConfirmPay?.addEventListener('click', async () => {
     renderShopUI();
     showToast(
       res.giftedToOther
-        ? `🎁✨ ¡Enviaste ${item.icon || '✨'} ${item.name} al árbol de ${res.targetName}! Ya le llegó la notificación y se anunció en el Chat Grupal ❤️`
-        : `❤️ ¡Aplicaste ${item.icon || '✨'} ${item.name} en tu árbol (-${item.price} ❤️)! ✨`,
+        ? `🎁✨ ¡Enviaste ${item.icon || '✨'} ${item.name} al árbol de ${res.targetName}! Ya se ve en su árbol y se anunció en el Chat Grupal ❤️`
+        : res.alreadyOwned
+          ? `✨ ¡Colocaste de nuevo ${item.icon || '✨'} ${item.name} en tu árbol (ya lo tenías gratis)! 🎄`
+          : `❤️✨ ¡Ya está puesto ${item.icon || '✨'} ${item.name} en tu árbol 3D (-${item.price} ❤️)!`,
       5600
     );
   } catch {
@@ -4025,6 +4170,9 @@ battleController = createChristmasBattleController({
   onToggleOpen: (isOpen) => {
     treeScene.isPaused = Boolean(isOpen);
   },
+  onOpenJefeSupremo: () => {
+    openJefeSupremoModal();
+  },
   openAuthModal,
   openDialogSmoothly,
 });
@@ -4170,7 +4318,19 @@ CommunityStore.initLiveSync(
     applyLiveSnapshot(fresh, { animateNewGiftId: animateGiftId });
 
     // Live Christmas Battle animation exclusively inside Battle Mode (keep main 3D tree peaceful & clean!)
-    if (meta?.reason === 'christmas_battle' && meta.battle) {
+    if (meta?.reason === 'jefe_supremo' && meta.bossEvent) {
+      const ev = meta.bossEvent;
+      sound.playRattle();
+      if (battleDialogEl?.open) {
+        battleController?.playSupremeBoss?.(ev);
+      }
+      if (currentUser?.id && ev.attackerId !== currentUser.id) {
+        showToast(
+          `👑🔥 ¡EL JEFE SUPREMO! ${ev.attackerName} desató al Jefe Supremo: destruyó ${(ev.destroyedNames || []).length} reinos, robó ${ev.totalStolenGifts || 0} 🎁 y ${ev.stolenHearts || 0} ❤️ 💥`,
+          8500
+        );
+      }
+    } else if (meta?.reason === 'christmas_battle' && meta.battle) {
       battleController?.playLiveBattle?.(meta.battle);
       const isMyTreeUnderAttack = Boolean(currentUser?.id && meta.battle.defenderId === currentUser.id);
 
@@ -4243,6 +4403,7 @@ enhanceDialog(el.adminDialog);
 enhanceDialog(shopConfirmDialog);
 enhanceDialog(battleDialogEl);
 enhanceDialog(el.giftMarketDialog);
+enhanceDialog(jefeSupremoDialog);
 enhanceDialog(el.unwrapDialog, {
   onClose: () => {
     sound.stopSong();

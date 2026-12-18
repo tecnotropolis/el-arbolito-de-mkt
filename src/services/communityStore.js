@@ -253,6 +253,15 @@ export const CommunityStore = {
     return res.json();
   },
 
+  async invokeJefeSupremo(attackerId, { destroyIds = [], stealGiftsIds = [], stealHeartsId = '' } = {}) {
+    const res = await fetch('./api/battle/jefe-supremo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attackerId, destroyIds, stealGiftsIds, stealHeartsId }),
+    });
+    return res.json();
+  },
+
   async createMarketListing(payload) {
     const res = await fetch('./api/market/list', {
       method: 'POST',

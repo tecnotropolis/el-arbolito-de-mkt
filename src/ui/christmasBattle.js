@@ -105,12 +105,14 @@ export function createChristmasBattleController({
   openAuthModal,
   openDialogSmoothly,
   onToggleOpen,
+  onOpenJefeSupremo,
 }) {
   if (!dialog) {
     return {
       open: () => {},
       sync: () => {},
       playLiveBattle: () => {},
+      playSupremeBoss: () => {},
       updateGardenBadge: () => {},
     };
   }
@@ -702,6 +704,35 @@ export function createChristmasBattleController({
     const bal = getHeartsBalance();
 
     armoryGridEl.innerHTML = '';
+
+    // 👑🔥 EL JEFE SUPREMO (2000 ❤️) Hero Card at the top of Armory!
+    const bossCanAfford = Boolean(me) && bal >= 2000;
+    const bossCard = document.createElement('div');
+    bossCard.className = 'battle-armory-card jefe-supremo-hero';
+    bossCard.innerHTML = `
+      <div class="battle-armory-card__top">
+        <img class="battle-armory-card__thumb jefe-supremo-hero__img" src="./battle/jefe_supremo_thumb.jpg" alt="El Jefe Supremo" />
+        <div class="battle-armory-card__head">
+          <span class="battle-armory-card__badge jefe-supremo-hero__badge">👑🔥 PODER SUPREMO · JEFE FINAL</span>
+          <strong>El Jefe Supremo (Destructor de Reinos)</strong>
+        </div>
+        <button type="button" class="shop-item__buy jefe-supremo-hero__btn ${bossCanAfford ? '' : 'is-locked-price'}">❤️ 2000</button>
+      </div>
+      <p class="battle-armory-card__desc">
+        ¡Poder legendario! Destruye <strong>5 reinos de una vez</strong> (0% HP en llamas), roba <strong>TODOS los regalos de 2 reinos</strong> y roba <strong>TODOS los Corazones de 1 reino</strong>.
+      </p>
+    `;
+    bossCard.querySelector('.shop-item__buy').addEventListener('click', () => {
+      if (!me) {
+        dialog.close();
+        openAuthModal?.('Inicia sesión para invocar al Jefe Supremo.');
+        return;
+      }
+      sound?.playSoftClick?.();
+      onOpenJefeSupremo?.();
+    });
+    armoryGridEl.appendChild(bossCard);
+
     BATTLE_UNITS.forEach((u) => {
       const owned = u.role === 'defense' ? myB.defenses[u.key] || 0 : myB.army[u.key] || 0;
       const canAfford = Boolean(me) && bal >= u.price;
@@ -786,9 +817,18 @@ export function createChristmasBattleController({
         logListEl.innerHTML = `<p class="drawer__sub">Aún no se han librado batallas. ¡Lanza la primera invasión 3D!</p>`;
       } else {
         logs.slice(0, 20).forEach((b) => {
+          const isBoss = b.type === 'jefe_supremo';
           const item = document.createElement('div');
           item.className = `battle-log-row ${b.attackerWon ? 'is-win' : 'is-def'}`;
-          item.innerHTML = `
+          item.innerHTML = isBoss
+            ? `
+            <div>
+              <strong>👑🔥 JEFE SUPREMO · ${b.attackerName} arrasó ${b.defenderName}</strong>
+              <small>💥 Destruyó ${(b.bossEvent?.destroyedNames || []).length} reinos · 🎁 Robó ${b.bossEvent?.totalStolenGifts || 0} regalos · ❤️ Robó ${b.bossEvent?.stolenHearts || 0} Corazones</small>
+            </div>
+            <button type="button" class="pill-toggle btn-xs">🎬 3D</button>
+          `
+            : `
             <div>
               <strong>${b.treeStripped ? '💥' : b.attackerWon ? '🏆' : '🛡️'} ${b.attackerName} ⚔️ ${b.defenderName}</strong>
               <small>Muralla −${b.hpDamage}% (quedó ${b.defenderHpAfter}%) · Bajas: ${summarizeCasualties(b.attackerLost)}</small>
@@ -796,9 +836,13 @@ export function createChristmasBattleController({
             <button type="button" class="pill-toggle btn-xs">🎬 3D</button>
           `;
           item.querySelector('button').addEventListener('click', () => {
-            lastBattleReport = b;
-            setActiveTab('map');
-            playLiveBattle(b);
+            if (isBoss && b.bossEvent) {
+              playSupremeBoss(b.bossEvent);
+            } else {
+              lastBattleReport = b;
+              setActiveTab('map');
+              playLiveBattle(b);
+            }
           });
           logListEl.appendChild(item);
         });
@@ -853,6 +897,22 @@ export function createChristmasBattleController({
     }
   }
 
+  function playSupremeBoss(bossEvent) {
+    if (!bossEvent) return;
+    onToggleOpen?.(true);
+    if (!dialog.open) {
+      typeof openDialogSmoothly === 'function' ? openDialogSmoothly(dialog) : dialog.showModal();
+    }
+    setActiveTab('map');
+    requestAnimationFrame(() => {
+      const m = ensureMap3D();
+      m?.resize();
+      syncMap3DState();
+      m?.playSupremeBoss(bossEvent);
+      startMapLoop();
+    });
+  }
+
   setInterval(() => {
     updateGardenBadge();
     if (dialog.open && activeTab === 'garden') {
@@ -891,6 +951,7 @@ export function createChristmasBattleController({
       renderAll();
     },
     playLiveBattle,
+    playSupremeBoss,
     updateGardenBadge,
   };
 }

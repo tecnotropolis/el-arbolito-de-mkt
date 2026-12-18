@@ -28,6 +28,20 @@ const BATTLE_SHOP_ITEMS = BATTLE_UNITS.map((u) => ({
 }));
 
 export const SHOP_ITEMS = [
+  // EL JEFE SUPREMO — Poder Legendario Definitivo (2000 ❤️)
+  {
+    id: 'shop-jefe-supremo',
+    category: 'battle',
+    icon: '👑',
+    thumb: './battle/jefe_supremo_thumb.jpg',
+    sprite: './battle/jefe_supremo.png',
+    name: 'El Jefe Supremo (Destructor de Reinos)',
+    desc: '¡PODER SUPREMO! Destruye 5 reinos de una vez (0% HP en llamas), roba TODOS los regalos de 2 reinos para tu árbol y roba TODOS los Corazones de 1 reino.',
+    price: 2000,
+    featured: true,
+    superFeatured: true,
+    effect: { type: 'jefe_supremo', value: true },
+  },
   // Casas Navideñas 3D Realistas para decorar el fondo nevado del árbol
   {
     id: 'shop-house-cabin-nordic',

@@ -70,6 +70,7 @@ const MAX_GIFTS_PER_HOUR = 5;
 const GIFT_QUOTA_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
 const KRAMPUS_PRICE = 500;
 const SUPER_KRAMPUS_PRICE = 1000;
+const JEFE_SUPREMO_PRICE = 2000;
 
 function getHourlyGiftQuota(participant, now = Date.now()) {
   const cutoff = now - GIFT_QUOTA_WINDOW_MS;
@@ -223,6 +224,94 @@ const BATTLE_UNITS_SERVER = {
     hp: 16,
   },
 };
+
+const VALID_SHOP_COMPANIONS = new Set(['cyborg_elf', 'battle_fairy', 'zombie_reindeer']);
+const VALID_SHOP_HOUSES = new Set(['cabin_nordic', 'gingerbread_mansion', 'victorian_manor', 'alpine_palace']);
+const DISALLOWED_BUNDLE_EFFECTS = new Set(['krampus_heist', 'super_krampus_heist', 'jefe_supremo']);
+
+function sanitizeBundledShopItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const effect = raw.effect && typeof raw.effect === 'object' ? raw.effect : null;
+  if (!effect || !effect.type || DISALLOWED_BUNDLE_EFFECTS.has(String(effect.type))) return null;
+  const allowedTypes = new Set([
+    'baubles',
+    'lights',
+    'topper',
+    'glaze',
+    'atmosphere',
+    'companion',
+    'house',
+    'train_wagon',
+    'battle_unit',
+    'magic_show',
+  ]);
+  const type = String(effect.type);
+  if (!allowedTypes.has(type)) return null;
+  if (type === 'companion' && !VALID_SHOP_COMPANIONS.has(String(effect.value || ''))) return null;
+  if (type === 'house' && !VALID_SHOP_HOUSES.has(String(effect.value || ''))) return null;
+  if (type === 'battle_unit' && !BATTLE_UNITS_SERVER[String(effect.value || '')]) return null;
+  const price = Math.max(1, Math.min(500, Math.floor(Number(raw.price) || 0)));
+  return {
+    id: String(raw.id || `shop-${type}`).slice(0, 60),
+    icon: String(raw.icon || '✨').slice(0, 8),
+    name: String(raw.name || 'Artículo de la Tienda').trim().slice(0, 72),
+    price,
+    effect: {
+      type,
+      value: effect.value,
+      ...(effect.packSize ? { packSize: Number(effect.packSize) } : {}),
+    },
+  };
+}
+
+function applyBoutiqueEffectToRecipient(target, item) {
+  const effect = item?.effect || {};
+  target.treeConfig = { ...BARE_TREE_CONFIG, ...(target.treeConfig || {}) };
+  if (effect.type === 'baubles') target.treeConfig.baubles = String(effect.value || 'glass');
+  else if (effect.type === 'lights') target.treeConfig.lights = String(effect.value || 'warm');
+  else if (effect.type === 'topper') {
+    const val = String(effect.value || 'star');
+    target.treeConfig.topper = val;
+    target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
+    if (val && val !== 'none' && !target.ownedToppers.includes(val)) {
+      target.ownedToppers.push(val);
+    }
+  } else if (effect.type === 'glaze') {
+    target.treeConfig.glaze = String(effect.value || 'snow_white');
+  } else if (effect.type === 'atmosphere') {
+    target.treeConfig.atmosphere = String(effect.value || 'sunset_snow');
+  } else if (effect.type === 'companion') {
+    const val = String(effect.value || '');
+    if (VALID_SHOP_COMPANIONS.has(val)) {
+      const currentComps = Array.isArray(target.treeConfig.companions) ? [...target.treeConfig.companions] : [];
+      if (!currentComps.includes(val)) currentComps.push(val);
+      target.treeConfig.companions = currentComps;
+    }
+  } else if (effect.type === 'house') {
+    const houseVal = String(effect.value || '');
+    if (VALID_SHOP_HOUSES.has(houseVal)) {
+      const currentHouses = Array.isArray(target.treeConfig.houses) ? [...target.treeConfig.houses] : [];
+      if (!currentHouses.includes(houseVal)) currentHouses.push(houseVal);
+      target.treeConfig.houses = currentHouses;
+      target.ownedHouses = Array.isArray(target.ownedHouses) ? target.ownedHouses : [];
+      if (!target.ownedHouses.includes(houseVal)) target.ownedHouses.push(houseVal);
+    }
+  } else if (effect.type === 'train_wagon') {
+    const currentExtra = Math.max(0, Math.floor(Number(target.treeConfig.extraTrainWagons) || 0));
+    target.treeConfig.extraTrainWagons = Math.min(5, currentExtra + 1);
+    target.treeConfig.trainEnabled = true;
+  } else if (effect.type === 'battle_unit') {
+    const unit = BATTLE_UNITS_SERVER[String(effect.value || '')];
+    if (!unit) return { ok: false, error: 'Unidad de batalla no reconocida.' };
+    const b = ensureBattleState(target);
+    if (unit.role === 'defense') {
+      b.defenses[unit.key] = (b.defenses[unit.key] || 0) + unit.packSize;
+    } else {
+      b.army[unit.key] = (b.army[unit.key] || 0) + unit.packSize;
+    }
+  }
+  return { ok: true };
+}
 
 function ensureBattleState(participant) {
   if (!participant.battle || typeof participant.battle !== 'object') {
@@ -938,6 +1027,7 @@ function buildSanitizedSnapshot(viewerId) {
                 ribbon: ig.ribbon || 'brass',
                 hasMedia: atts.length > 0,
                 attachmentKinds: atts.map((a) => a.kind).filter(Boolean),
+                hasBoutiqueItem: Boolean(ig.bundledShopItem),
                 purchasedAt: ig.purchasedAt || nowIso,
               };
             }),
@@ -977,6 +1067,7 @@ function buildSanitizedSnapshot(viewerId) {
       ribbon: item.ribbon || 'brass',
       hasMedia: atts.length > 0,
       attachmentKinds: atts.map((a) => a.kind).filter(Boolean),
+      hasBoutiqueItem: Boolean(item.bundledShopItem),
       createdAt: item.createdAt,
     };
   });
@@ -1870,6 +1961,36 @@ async function handleApi(req, res, url) {
       const price = Math.max(0, Number(item.price) || 0);
       const effect = item.effect || {};
 
+      // Free re-equip of already-owned toppers or 3D houses (e.g. after territory hit 0% HP!)
+      if (buyer.id === target.id && effect.type === 'topper') {
+        target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
+        const starVal = String(effect.value || '');
+        if (target.ownedToppers.includes(starVal)) {
+          target.treeConfig.topper = starVal;
+          notifyAllClients('tree_updated', { participantId: target.id });
+          return sendJson(res, 200, {
+            ok: true,
+            alreadyOwned: true,
+            snapshot: buildSanitizedSnapshot(buyer.id),
+          });
+        }
+      }
+      if (buyer.id === target.id && effect.type === 'house') {
+        target.ownedHouses = Array.isArray(target.ownedHouses) ? target.ownedHouses : [];
+        const houseVal = String(effect.value || '');
+        const activeHouses = Array.isArray(target.treeConfig.houses) ? [...target.treeConfig.houses] : [];
+        if (target.ownedHouses.includes(houseVal) && !activeHouses.includes(houseVal)) {
+          activeHouses.push(houseVal);
+          target.treeConfig.houses = activeHouses;
+          notifyAllClients('tree_updated', { participantId: target.id });
+          return sendJson(res, 200, {
+            ok: true,
+            alreadyOwned: true,
+            snapshot: buildSanitizedSnapshot(buyer.id),
+          });
+        }
+      }
+
       if (buyer.hearts < price) {
         return sendJson(res, 400, {
           ok: false,
@@ -2057,11 +2178,9 @@ async function handleApi(req, res, url) {
       }
 
       // Validate 3D Boutique companions, 3D Background Houses (no duplicates), and extra train wagons (max 5 extra)
-      const VALID_COMPANIONS = new Set(['cyborg_elf', 'battle_fairy', 'zombie_reindeer']);
-      const VALID_HOUSES = new Set(['cabin_nordic', 'gingerbread_mansion', 'victorian_manor', 'alpine_palace']);
       if (effect.type === 'companion') {
         const compType = String(effect.value || '');
-        if (!VALID_COMPANIONS.has(compType)) {
+        if (!VALID_SHOP_COMPANIONS.has(compType)) {
           return sendJson(res, 400, { ok: false, error: 'Compañero 3D no reconocido.' });
         }
         const existingComps = Array.isArray(target.treeConfig.companions) ? target.treeConfig.companions : [];
@@ -2074,7 +2193,7 @@ async function handleApi(req, res, url) {
       }
       if (effect.type === 'house') {
         const houseType = String(effect.value || '');
-        if (!VALID_HOUSES.has(houseType)) {
+        if (!VALID_SHOP_HOUSES.has(houseType)) {
           return sendJson(res, 400, { ok: false, error: 'Casa 3D no reconocida.' });
         }
         const existingHouses = Array.isArray(target.treeConfig.houses) ? target.treeConfig.houses : [];
@@ -2095,62 +2214,11 @@ async function handleApi(req, res, url) {
         }
       }
 
-      if (effect.type === 'topper') {
-        target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
-        const starVal = String(effect.value || '');
-        if (buyer.id === target.id && target.ownedToppers.includes(starVal)) {
-          target.treeConfig.topper = starVal;
-          notifyAllClients('tree_updated', { participantId: target.id });
-          return sendJson(res, 200, {
-            ok: true,
-            alreadyOwned: true,
-            snapshot: buildSanitizedSnapshot(buyer.id),
-          });
-        }
-      }
-
       buyer.hearts -= price;
-      if (effect.type === 'baubles') target.treeConfig.baubles = effect.value;
-      if (effect.type === 'lights') target.treeConfig.lights = effect.value;
-      if (effect.type === 'topper') {
-        target.treeConfig.topper = effect.value;
-        target.ownedToppers = Array.isArray(target.ownedToppers) ? target.ownedToppers : [];
-        if (effect.value && effect.value !== 'none' && !target.ownedToppers.includes(effect.value)) {
-          target.ownedToppers.push(effect.value);
-        }
-      }
-      if (effect.type === 'glaze') target.treeConfig.glaze = effect.value;
-      if (effect.type === 'atmosphere') target.treeConfig.atmosphere = effect.value;
-      if (effect.type === 'companion') {
-        const currentComps = Array.isArray(target.treeConfig.companions) ? [...target.treeConfig.companions] : [];
-        if (!currentComps.includes(effect.value)) currentComps.push(effect.value);
-        target.treeConfig.companions = currentComps;
-      }
-      if (effect.type === 'house') {
-        const houseVal = String(effect.value || '');
-        const currentHouses = Array.isArray(target.treeConfig.houses) ? [...target.treeConfig.houses] : [];
-        if (!currentHouses.includes(houseVal)) currentHouses.push(houseVal);
-        target.treeConfig.houses = currentHouses;
-        target.ownedHouses = Array.isArray(target.ownedHouses) ? target.ownedHouses : [];
-        if (!target.ownedHouses.includes(houseVal)) target.ownedHouses.push(houseVal);
-      }
-      if (effect.type === 'train_wagon') {
-        const currentExtra = Math.max(0, Math.floor(Number(target.treeConfig.extraTrainWagons) || 0));
-        target.treeConfig.extraTrainWagons = Math.min(5, currentExtra + 1);
-        target.treeConfig.trainEnabled = true;
-      }
-      if (effect.type === 'battle_unit') {
-        const unit = BATTLE_UNITS_SERVER[String(effect.value || '')];
-        if (!unit) {
-          buyer.hearts += price;
-          return sendJson(res, 400, { ok: false, error: 'Unidad de batalla no reconocida.' });
-        }
-        const b = ensureBattleState(target);
-        if (unit.role === 'defense') {
-          b.defenses[unit.key] = (b.defenses[unit.key] || 0) + unit.packSize;
-        } else {
-          b.army[unit.key] = (b.army[unit.key] || 0) + unit.packSize;
-        }
+      const applied = applyBoutiqueEffectToRecipient(target, item);
+      if (!applied.ok) {
+        buyer.hearts += price;
+        return sendJson(res, 400, { ok: false, error: applied.error || 'Artículo no reconocido.' });
       }
 
       const nowIso = new Date().toISOString();
@@ -2868,7 +2936,209 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 16A. VENDER REGALOS — Publish a custom surprise gift for sale at any price in ❤️ Corazones
+  // 15G. EL JEFE SUPREMO (2000 ❤️) — Destroys 5 kingdoms at once (0% HP), steals ALL gifts from 2 kingdoms, steals ALL hearts from 1 kingdom!
+  if (pathname === '/api/battle/jefe-supremo' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const attacker = dbState.participants.find((p) => p.id === body.attackerId);
+      if (!attacker) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para invocar al Jefe Supremo.' });
+      if (attacker.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+      if (!isParticipantApproved(attacker)) {
+        return sendJson(res, 403, { ok: false, error: '⏳ Tu cuenta debe estar aprobada para invocar al Jefe Supremo.' });
+      }
+      if ((Number(attacker.hearts) || 0) < JEFE_SUPREMO_PRICE) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Te faltan ${JEFE_SUPREMO_PRICE - (Number(attacker.hearts) || 0)} ❤️ para comprar al Jefe Supremo (${JEFE_SUPREMO_PRICE} ❤️).`,
+        });
+      }
+
+      const activeOthers = dbState.participants.filter(
+        (p) => p.id !== attacker.id && !p.banned && isParticipantApproved(p)
+      );
+      if (activeOthers.length === 0) {
+        return sendJson(res, 400, { ok: false, error: 'Aún no hay otros reinos disponibles para desatar al Jefe Supremo.' });
+      }
+      const byId = new Map(activeOthers.map((p) => [p.id, p]));
+
+      const destroyIds = Array.from(
+        new Set((Array.isArray(body.destroyIds) ? body.destroyIds : []).map((x) => String(x || '').trim()))
+      )
+        .filter((id) => byId.has(id))
+        .slice(0, 5);
+      const stealGiftsIds = Array.from(
+        new Set((Array.isArray(body.stealGiftsIds) ? body.stealGiftsIds : []).map((x) => String(x || '').trim()))
+      )
+        .filter((id) => byId.has(id))
+        .slice(0, 2);
+      const stealHeartsId = byId.has(String(body.stealHeartsId || '').trim())
+        ? String(body.stealHeartsId).trim()
+        : '';
+
+      if (destroyIds.length === 0 && stealGiftsIds.length === 0 && !stealHeartsId) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Elige los reinos objetivo para destruir (hasta 5), robar regalos (hasta 2) y robar corazones (1).',
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      attacker.hearts = (Number(attacker.hearts) || 0) - JEFE_SUPREMO_PRICE;
+      attacker.heartsHistory = attacker.heartsHistory || [];
+      attacker.gifts = Array.isArray(attacker.gifts) ? attacker.gifts : [];
+      const atkBattle = ensureBattleState(attacker);
+
+      // 1. DESTROY up to 5 kingdoms at once (0% HP, walls shattered, trees stripped & set ablaze!)
+      const destroyedNames = [];
+      for (const id of destroyIds) {
+        const victim = byId.get(id);
+        const vb = ensureBattleState(victim);
+        vb.territoryHp = 0;
+        vb.conqueredBy = { id: attacker.id, name: attacker.name, at: nowIso };
+        vb.defenses = { anti_air: 0, ground_defense: 0 };
+        vb.stats.losses = (Number(vb.stats.losses) || 0) + 1;
+        victim.treeConfig = { ...BARE_TREE_CONFIG, companions: [], houses: [] };
+        destroyedNames.push(victim.name);
+        atkBattle.stats.wins = (Number(atkBattle.stats.wins) || 0) + 1;
+      }
+
+      // 2. STEAL ALL gifts from up to 2 kingdoms!
+      const giftVictimNames = [];
+      let totalStolenGifts = 0;
+      for (const id of stealGiftsIds) {
+        const victim = byId.get(id);
+        victim.gifts = Array.isArray(victim.gifts) ? victim.gifts : [];
+        const stolen = victim.gifts.splice(0, victim.gifts.length);
+        stolen.forEach((g) => {
+          g.stolenByKrampus = true;
+          g.stolenBySuperKrampus = true;
+          g.stolenByJefeSupremo = true;
+          g.krampusSenderName = attacker.name;
+          g.stolenFromName = victim.name;
+          attacker.gifts.push(g);
+        });
+        totalStolenGifts += stolen.length;
+        giftVictimNames.push(`${victim.name} (${stolen.length} 🎁)`);
+      }
+
+      // 3. STEAL ALL ❤️ Corazones from 1 kingdom!
+      let stolenHearts = 0;
+      let heartsVictimName = '';
+      if (stealHeartsId) {
+        const hv = byId.get(stealHeartsId);
+        heartsVictimName = hv.name;
+        stolenHearts = Math.max(0, Math.floor(Number(hv.hearts) || 0));
+        if (stolenHearts > 0) {
+          hv.hearts = 0;
+          hv.heartsHistory = hv.heartsHistory || [];
+          hv.heartsHistory.unshift({
+            id: `h-boss-robbed-${Date.now()}`,
+            delta: -stolenHearts,
+            label: `👑🔥 El Jefe Supremo de ${attacker.name} te robó todos tus Corazones (-${stolenHearts} ❤️)`,
+            createdAt: nowIso,
+          });
+          attacker.hearts += stolenHearts;
+        }
+      }
+
+      attacker.heartsHistory.unshift({
+        id: `h-jefe-supremo-${Date.now()}`,
+        delta: -JEFE_SUPREMO_PRICE,
+        label: `👑🔥 Invocaste al JEFE SUPREMO (destruiste ${destroyedNames.length} reinos, robaste ${totalStolenGifts} 🎁)`,
+        createdAt: nowIso,
+      });
+      if (stolenHearts > 0) {
+        attacker.heartsHistory.unshift({
+          id: `h-jefe-supremo-loot-${Date.now()}`,
+          delta: stolenHearts,
+          label: `💰👑 El Jefe Supremo robó TODOS los corazones de ${heartsVictimName} (+${stolenHearts} ❤️)`,
+          createdAt: nowIso,
+        });
+      }
+
+      const bossEvent = {
+        id: `boss-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'jefe_supremo',
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        destroyIds,
+        destroyedNames,
+        stealGiftsIds,
+        giftVictimNames,
+        totalStolenGifts,
+        stealHeartsId,
+        heartsVictimName,
+        stolenHearts,
+        createdAt: nowIso,
+      };
+
+      dbState.krampusLog = dbState.krampusLog || [];
+      dbState.krampusLog.unshift({
+        id: `klog-boss-${Date.now()}`,
+        type: 'jefe_supremo',
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        victimName: destroyedNames.join(', ') || heartsVictimName || 'Varios reinos',
+        destroyedNames,
+        giftVictimNames,
+        heartsVictimName,
+        stolenCount: totalStolenGifts,
+        stolenHearts,
+        createdAt: nowIso,
+      });
+      if (dbState.krampusLog.length > 100) dbState.krampusLog.length = 100;
+
+      dbState.battleLog = dbState.battleLog || [];
+      dbState.battleLog.unshift({
+        id: bossEvent.id,
+        type: 'jefe_supremo',
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        defenderId: destroyIds[0] || stealGiftsIds[0] || stealHeartsId || '',
+        defenderName: destroyedNames.length > 0 ? `${destroyedNames.length} reinos (${destroyedNames.slice(0, 3).join(', ')}${destroyedNames.length > 3 ? '…' : ''})` : heartsVictimName,
+        formation: 'balanced',
+        attackerWon: true,
+        hpBefore: 100,
+        hpDamage: 100,
+        defenderHpAfter: 0,
+        treeStripped: true,
+        lootHearts: stolenHearts,
+        bossEvent,
+        createdAt: nowIso,
+      });
+      if (dbState.battleLog.length > 60) dbState.battleLog.length = 60;
+
+      const summaryParts = [];
+      if (destroyedNames.length > 0) summaryParts.push(`💥 destruyó ${destroyedNames.length} reinos (${destroyedNames.join(', ')})`);
+      if (giftVictimNames.length > 0) summaryParts.push(`🎁 robó ${totalStolenGifts} regalos de ${giftVictimNames.join(' y ')}`);
+      if (heartsVictimName) summaryParts.push(`❤️ robó ${stolenHearts} Corazones a ${heartsVictimName}`);
+
+      dbState.chat.unshift({
+        id: `chat-boss-${Date.now()}`,
+        type: 'krampus_alert',
+        authorId: attacker.id,
+        authorName: attacker.name,
+        authorRole: 'member',
+        text: `👑🔥🔥 ¡EL JEFE SUPREMO HA LLEGADO! @${attacker.name} desató al JEFE SUPREMO (${JEFE_SUPREMO_PRICE} ❤️) y ${summaryParts.join(' · ')} 💥🎄`,
+        mentions: Array.from(new Set([attacker.name, ...destroyedNames, heartsVictimName].filter(Boolean))),
+        createdAt: nowIso,
+      });
+      if (dbState.chat.length > 180) dbState.chat.length = 180;
+
+      notifyAllClients('jefe_supremo', { bossEvent });
+      sendJson(res, 200, {
+        ok: true,
+        bossEvent,
+        message: `👑🔥 ¡EL JEFE SUPREMO ARRASÓ! Destruiste ${destroyedNames.length} reinos, robaste ${totalStolenGifts} 🎁 y ${stolenHearts} ❤️.`,
+        snapshot: buildSanitizedSnapshot(attacker.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error al invocar al Jefe Supremo' });
+    }
+    return;
+  }
+
+  // 16A. VENDER REGALOS — Publish a custom surprise gift for sale at any price in ❤️ Corazones (optionally bundling a Boutique item!)
   if (pathname === '/api/market/list' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -2910,11 +3180,40 @@ async function handleApi(req, res, url) {
         })
         .filter((a) => a.url || a.presetId);
 
-      if (!message && attachments.length === 0) {
-        return sendJson(res, 400, { ok: false, error: 'Agrega un mensaje secreto, foto, video, GIF o música dentro del regalo.' });
+      const bundledShopItem = body.bundledShopItem ? sanitizeBundledShopItem(body.bundledShopItem) : null;
+      if (body.bundledShopItem && !bundledShopItem) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Ese artículo de la Tienda no se puede empaquetar dentro de un regalo sorpresa.',
+        });
       }
-      const size = body.size === 'large' ? 'large' : 'small';
+
+      if (!message && attachments.length === 0 && !bundledShopItem) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Agrega un mensaje secreto, foto, video, GIF, música o un artículo de la Tienda dentro del regalo.',
+        });
+      }
+
       const nowIso = new Date().toISOString();
+      if (bundledShopItem) {
+        if ((Number(seller.hearts) || 0) < bundledShopItem.price) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: `Te faltan ${bundledShopItem.price - (Number(seller.hearts) || 0)} ❤️ para meter "${bundledShopItem.name}" dentro de este regalo.`,
+          });
+        }
+        seller.hearts = (Number(seller.hearts) || 0) - bundledShopItem.price;
+        seller.heartsHistory = seller.heartsHistory || [];
+        seller.heartsHistory.unshift({
+          id: `h-mkt-bundle-${Date.now()}`,
+          delta: -bundledShopItem.price,
+          label: `🛍️ Metiste ${bundledShopItem.icon} ${bundledShopItem.name} dentro de "${title}"`,
+          createdAt: nowIso,
+        });
+      }
+
+      const size = body.size === 'large' ? 'large' : 'small';
       const listing = {
         id: `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         sellerId: seller.id,
@@ -2926,8 +3225,9 @@ async function handleApi(req, res, url) {
         material: String(body.material || 'glossy').slice(0, 20),
         color: String(body.color || 'sealing_red').slice(0, 24),
         ribbon: String(body.ribbon || 'brass').slice(0, 24),
-        message: message || '¡Regalo sorpresa especial! 🎁✨',
+        message: message || (bundledShopItem ? `¡Incluye ${bundledShopItem.icon} ${bundledShopItem.name} de la Tienda de Corazones! 🎁✨` : '¡Regalo sorpresa especial! 🎁✨'),
         attachments,
+        bundledShopItem,
         createdAt: nowIso,
       };
       dbState.giftMarket = Array.isArray(dbState.giftMarket) ? dbState.giftMarket : [];
@@ -2940,7 +3240,7 @@ async function handleApi(req, res, url) {
         authorId: seller.id,
         authorName: seller.name,
         authorRole: 'member',
-        text: `🏷️🎁 @${seller.name} publicó un regalo sorpresa en "Vender Regalos": "${title}" por ${price} ❤️. ¡Cómpralo para regalarlo o guardarlo en tu inventario! ✨`,
+        text: `🏷️🎁 @${seller.name} publicó un regalo sorpresa en "Vender Regalos": "${title}" por ${price} ❤️${bundledShopItem ? ' (🛍️ ¡incluye artículo sorpresa de la Tienda!)' : ''}. ¡Cómpralo para regalarlo o guardarlo en tu inventario! ✨`,
         mentions: [seller.name],
         createdAt: nowIso,
       });
@@ -2954,7 +3254,7 @@ async function handleApi(req, res, url) {
     return;
   }
 
-  // 16B. VENDER REGALOS — Cancel own unsold listing
+  // 16B. VENDER REGALOS — Cancel own unsold listing (refunds bundled Boutique item ❤️ if any!)
   if (pathname === '/api/market/cancel' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
@@ -2965,7 +3265,21 @@ async function handleApi(req, res, url) {
         (m) => m.id === body.listingId && (m.sellerId === seller.id || isUserAdmin(seller))
       );
       if (idx < 0) return sendJson(res, 404, { ok: false, error: 'Ese regalo ya no está disponible.' });
-      dbState.giftMarket.splice(idx, 1);
+      const [removed] = dbState.giftMarket.splice(idx, 1);
+      if (removed?.bundledShopItem?.price > 0) {
+        const listingOwner = dbState.participants.find((p) => p.id === removed.sellerId) || seller;
+        const refund = Math.floor(Number(removed.bundledShopItem.price) || 0);
+        if (refund > 0) {
+          listingOwner.hearts = (Number(listingOwner.hearts) || 0) + refund;
+          listingOwner.heartsHistory = listingOwner.heartsHistory || [];
+          listingOwner.heartsHistory.unshift({
+            id: `h-mkt-refund-${Date.now()}`,
+            delta: refund,
+            label: `↩️ Reembolso por retirar "${removed.title}" (${removed.bundledShopItem.icon || '🛍️'} ${removed.bundledShopItem.name})`,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
       notifyAllClients('market_updated', { listingId: body.listingId });
       sendJson(res, 200, { ok: true, snapshot: buildSanitizedSnapshot(seller.id) });
     } catch (err) {
@@ -3034,12 +3348,15 @@ async function handleApi(req, res, url) {
       let deliveredGift = null;
       if (mode === 'send' && recipient) {
         const earned = listing.size === 'large' ? 20 : 10;
+        const bundleLine = listing.bundledShopItem
+          ? `\n🛍️ Incluye artículo de la Tienda aplicado a tu árbol: ${listing.bundledShopItem.icon || '✨'} ${listing.bundledShopItem.name}`
+          : '';
         deliveredGift = {
           id: `gift-mkt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           senderId: buyer.id,
           sender: buyer.name,
           category: 'memory',
-          message: `🎁 [Regalo Sorpresa: ${listing.title}]\n${listing.message}`,
+          message: `🎁 [Regalo Sorpresa: ${listing.title}]\n${listing.message}${bundleLine}`,
           shape: listing.shape || 'cube',
           material: listing.material || 'glossy',
           color: listing.color || 'sealing_red',
@@ -3059,6 +3376,15 @@ async function handleApi(req, res, url) {
           label: `🎁 Regalo sorpresa recibido (${listing.size === 'large' ? 'grande' : 'pequeño'} · +${earned} ❤️)`,
           createdAt: nowIso,
         });
+        if (listing.bundledShopItem) {
+          applyBoutiqueEffectToRecipient(recipient, listing.bundledShopItem);
+          recipient.heartsHistory.unshift({
+            id: `h-gift-mkt-shop-${Date.now()}`,
+            delta: 0,
+            label: `🛍️ ¡El regalo sorpresa trajo ${listing.bundledShopItem.icon || '✨'} ${listing.bundledShopItem.name} directo a tu árbol!`,
+            createdAt: nowIso,
+          });
+        }
         notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
       } else {
         buyer.inventoryGifts = Array.isArray(buyer.inventoryGifts) ? buyer.inventoryGifts : [];
@@ -3074,6 +3400,7 @@ async function handleApi(req, res, url) {
           ribbon: listing.ribbon || 'brass',
           message: listing.message,
           attachments: Array.isArray(listing.attachments) ? listing.attachments : [],
+          bundledShopItem: listing.bundledShopItem || null,
           purchasedAt: nowIso,
         });
         notifyAllClients('market_updated', { listingId: listing.id });
@@ -3087,7 +3414,7 @@ async function handleApi(req, res, url) {
         recipientName: recipient?.name || null,
         message:
           mode === 'send' && recipient
-            ? `🎁 ¡Compraste "${listing.title}" y los duendes ya lo llevaron al árbol de ${recipient.name}!`
+            ? `🎁 ¡Compraste "${listing.title}" y los duendes ya lo llevaron al árbol de ${recipient.name}${listing.bundledShopItem ? ' junto con su artículo sorpresa de la Tienda 🛍️' : ''}!`
             : `🎒 ¡Compraste "${listing.title}" y quedó guardado en tu Inventario para regalarlo cuando quieras!`,
         snapshot: buildSanitizedSnapshot(buyer.id),
       });
@@ -3116,12 +3443,15 @@ async function handleApi(req, res, url) {
       const stored = owner.inventoryGifts.splice(idx, 1)[0];
       const nowIso = new Date().toISOString();
       const earned = stored.size === 'large' ? 20 : 10;
+      const bundleLine = stored.bundledShopItem
+        ? `\n🛍️ Incluye artículo de la Tienda aplicado a tu árbol: ${stored.bundledShopItem.icon || '✨'} ${stored.bundledShopItem.name}`
+        : '';
       const deliveredGift = {
         id: `gift-inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         senderId: owner.id,
         sender: owner.name,
         category: 'memory',
-        message: `🎁 [Regalo Sorpresa: ${stored.title}]\n${stored.message}`,
+        message: `🎁 [Regalo Sorpresa: ${stored.title}]\n${stored.message}${bundleLine}`,
         shape: stored.shape || 'cube',
         material: stored.material || 'glossy',
         color: stored.color || 'sealing_red',
@@ -3141,6 +3471,15 @@ async function handleApi(req, res, url) {
         label: `🎁 Regalo sorpresa recibido (${stored.size === 'large' ? 'grande' : 'pequeño'} · +${earned} ❤️)`,
         createdAt: nowIso,
       });
+      if (stored.bundledShopItem) {
+        applyBoutiqueEffectToRecipient(recipient, stored.bundledShopItem);
+        recipient.heartsHistory.unshift({
+          id: `h-gift-inv-shop-${Date.now()}`,
+          delta: 0,
+          label: `🛍️ ¡El regalo sorpresa trajo ${stored.bundledShopItem.icon || '✨'} ${stored.bundledShopItem.name} directo a tu árbol!`,
+          createdAt: nowIso,
+        });
+      }
 
       notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
       sendJson(res, 200, {
@@ -3148,7 +3487,7 @@ async function handleApi(req, res, url) {
         deliveredGiftId: deliveredGift.id,
         recipientId: recipient.id,
         recipientName: recipient.name,
-        message: `🎁✨ ¡Enviaste "${stored.title}" desde tu inventario al árbol de ${recipient.name}!`,
+        message: `🎁✨ ¡Enviaste "${stored.title}" desde tu inventario al árbol de ${recipient.name}${stored.bundledShopItem ? ' junto con su artículo de la Tienda 🛍️' : ''}!`,
         snapshot: buildSanitizedSnapshot(owner.id),
       });
     } catch (err) {

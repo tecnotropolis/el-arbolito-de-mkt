@@ -1342,6 +1342,16 @@
               <div id="market-draft-attachments" class="mkt-draft-list" hidden></div>
             </div>
 
+            <div class="mkt-media-box mkt-boutique-box">
+              <label for="market-sell-shop-item" class="field__label">🛍️ Meter artículo de la Tienda de Corazones dentro de la caja (opcional)</label>
+              <select id="market-sell-shop-item" class="glass-select">
+                <option value="">— Ninguno (solo mensaje y/o multimedia) —</option>
+              </select>
+              <p id="market-sell-shop-hint" class="drawer__sub" style="margin:6px 0 0;font-size:0.78rem">
+                Puedes meter una Casa 3D, Estrella, Compañero 3D, Bambalinas, Luces, Vagón del Tren o Tropas. Al enviarse la caja, el artículo se aplica automáticamente en el árbol del destinatario (si retiras la publicación sin venderse, te reembolsamos los ❤️).
+              </p>
+            </div>
+
             <button type="submit" id="market-btn-publish" class="btn btn--primary btn--full">
               🏷️ Publicar Regalo Sorpresa en Venta ✨
             </button>
@@ -1355,6 +1365,55 @@
           </p>
           <div id="market-inventory-grid" class="mkt-grid"></div>
         </section>
+      </div>
+    </dialog>
+
+    <!-- MODAL 8: EL JEFE SUPREMO (2000 ❤️) — Destruye 5 reinos, roba regalos de 2 reinos y corazones de 1 reino -->
+    <dialog id="jefe-supremo-dialog" class="modal modal--boss" closedby="any" aria-labelledby="jefe-supremo-title">
+      <div class="modal__inner boss-modal__inner">
+        <button type="button" class="modal__close" data-close-dialog aria-label="Cerrar Jefe Supremo">✕</button>
+
+        <div class="boss-hero-head">
+          <img class="boss-hero-head__img" src="./battle/jefe_supremo_thumb.jpg" alt="El Jefe Supremo" />
+          <div>
+            <p class="drawer__eyebrow boss-eyebrow">👑🔥 PODER SUPREMO · 2000 ❤️ CORAZONES</p>
+            <h2 id="jefe-supremo-title" class="modal__title">El Jefe Supremo</h2>
+            <p class="modal__desc" style="margin:4px 0 0">
+              Destruye <strong>5 reinos de una vez</strong> (0% HP en llamas), roba <strong>TODOS los regalos de 2 reinos</strong> para tu árbol y roba <strong>TODOS los Corazones de 1 reino</strong>.
+            </p>
+          </div>
+        </div>
+
+        <form id="jefe-supremo-form" class="boss-form" novalidate>
+          <div class="boss-step">
+            <div class="boss-step__head">
+              <strong>💥 1. Elige hasta 5 reinos para DESTRUIR de una vez (0% HP)</strong>
+              <span id="boss-destroy-counter" class="boss-counter">0 / 5</span>
+            </div>
+            <div id="boss-destroy-list" class="boss-check-grid"></div>
+          </div>
+
+          <div class="boss-step">
+            <div class="boss-step__head">
+              <strong>🎁 2. Elige hasta 2 reinos para ROBAR TODOS sus regalos</strong>
+            </div>
+            <div class="boss-select-row">
+              <select id="boss-gifts-target-1" class="glass-select"></select>
+              <select id="boss-gifts-target-2" class="glass-select"></select>
+            </div>
+          </div>
+
+          <div class="boss-step">
+            <div class="boss-step__head">
+              <strong>❤️ 3. Elige 1 reino para ROBAR TODOS sus Corazones</strong>
+            </div>
+            <select id="boss-hearts-target" class="glass-select"></select>
+          </div>
+
+          <button type="submit" id="btn-jefe-supremo-launch" class="btn btn--primary btn--full boss-launch-btn">
+            👑🔥 ¡DESATAR AL JEFE SUPREMO (-2000 ❤️)!
+          </button>
+        </form>
       </div>
     </dialog>
 
