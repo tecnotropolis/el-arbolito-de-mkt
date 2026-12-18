@@ -248,6 +248,8 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
   '.txt': 'text/plain; charset=utf-8',
 };
 

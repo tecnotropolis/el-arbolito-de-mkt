@@ -2102,46 +2102,106 @@ export class TreeScene {
       // Playful reaction when user spins the 3D tree quickly: hat & arms react to the snow breeze!
       const breeze = Math.min(1, this.spinEnergy * 0.65);
 
-      // Apply smooth articulated pose transforms (plus Battle Fairy hover/wings & Zombie Reindeer 4-leg trot!)
+      // Apply smooth pose transforms (Pixar squash-and-stretch waddle/breath for hyper-realistic GLB characters!)
       const hoverY = e.hoverOffset ? e.hoverOffset + Math.sin(elapsed * 4.2 + i) * 0.055 : 0;
-      const effectiveHopY = e.isQuadruped && e.state === 'sit' ? -0.05 : hopY;
+      const isWalkingLike =
+        e.state === 'walk' || e.state === 'run_to_greet' || e.state === 'deliver_carry' || e.state === 'krampus_steal';
 
       e.facingY = lerpAngle(e.facingY, desiredFacing, Math.min(1, dt * 8.5));
       e.root.rotation.y = e.facingY;
-      e.rig.position.y = effectiveHopY + hoverY;
 
-      const frontLegScale = e.isQuadruped && e.state === 'sit' ? 0.25 : 1;
-      e.leftLeg.rotation.x = THREE.MathUtils.lerp(e.leftLeg.rotation.x, lLegX * frontLegScale, Math.min(1, dt * 14));
-      e.rightLeg.rotation.x = THREE.MathUtils.lerp(e.rightLeg.rotation.x, rLegX * frontLegScale, Math.min(1, dt * 14));
-      if (e.rearLeftLeg && e.rearRightLeg) {
-        // Quadruped diagonal trotting gait for Zombie Reindeer!
-        e.rearLeftLeg.rotation.x = THREE.MathUtils.lerp(e.rearLeftLeg.rotation.x, rLegX * 0.9, Math.min(1, dt * 14));
-        e.rearRightLeg.rotation.x = THREE.MathUtils.lerp(e.rearRightLeg.rotation.x, lLegX * 0.9, Math.min(1, dt * 14));
+      if (e.isHyperModel) {
+        const strideSin = Math.sin(e.walkPhase);
+        const stepBounce = isWalkingLike ? Math.abs(strideSin) * (e.isQuadruped ? 0.068 : 0.052) : 0;
+        const effectiveHopY =
+          e.state === 'cry'
+            ? Math.abs(Math.sin(elapsed * 8.5 + i * 1.7)) * 0.015
+            : e.state === 'sit'
+              ? 0
+              : Math.max(0, hopY) + stepBounce;
+
+        e.rig.position.y = effectiveHopY + hoverY;
+
+        // Expressive Pixar squash & stretch + organic breathing
+        const breath = Math.sin(elapsed * 2.8 + i * 1.3) * 0.018;
+        let targetScaleY = 1 + breath;
+        let targetScaleXZ = 1 - breath * 0.45;
+        if (e.state === 'cry') {
+          const sob = Math.abs(Math.sin(elapsed * 8.5 + i * 1.7));
+          targetScaleY = 0.91 + sob * 0.055;
+          targetScaleXZ = 1.055 - sob * 0.025;
+        } else if (e.state === 'celebrate') {
+          targetScaleY = 1 + Math.min(0.14, effectiveHopY * 0.65);
+          targetScaleXZ = 1 / Math.sqrt(targetScaleY);
+        } else if (isWalkingLike) {
+          targetScaleY = 0.97 + Math.abs(strideSin) * 0.065;
+          targetScaleXZ = 1 / Math.sqrt(targetScaleY);
+        } else if (e.state === 'sit') {
+          targetScaleY = 0.95 + breath;
+          targetScaleXZ = 1.03 - breath * 0.35;
+        }
+        e.rig.scale.y = THREE.MathUtils.lerp(e.rig.scale.y, targetScaleY, Math.min(1, dt * 12));
+        const xz = THREE.MathUtils.lerp(e.rig.scale.x, targetScaleXZ, Math.min(1, dt * 12));
+        e.rig.scale.x = xz;
+        e.rig.scale.z = xz;
+
+        // Lively waddle tilt, curious leaning, wind breeze reaction & conversation nods
+        const waddleRoll = isWalkingLike ? strideSin * (e.isQuadruped ? 0.075 : 0.095) : 0;
+        const chatSway = e.state === 'chat' ? Math.sin(elapsed * 4.5 + i) * 0.065 : 0;
+        const targetPitch =
+          e.state === 'cry'
+            ? 0.14 + Math.abs(Math.sin(elapsed * 8.5 + i)) * 0.06
+            : THREE.MathUtils.clamp(torsoPitch * 0.72 + (isWalkingLike ? 0.05 : 0), -0.18, 0.24);
+        const targetRoll = THREE.MathUtils.clamp(
+          torsoRoll * 0.6 + waddleRoll + chatSway + Math.cos(elapsed * 3.2 + i) * breeze * 0.08,
+          -0.22,
+          0.22
+        );
+        e.torso.rotation.x = THREE.MathUtils.lerp(e.torso.rotation.x, targetPitch, Math.min(1, dt * 10));
+        e.torso.rotation.z = THREE.MathUtils.lerp(e.torso.rotation.z, targetRoll, Math.min(1, dt * 10));
+
+        // Gentle brass lantern swing while walking or in winter breeze
+        if (e.lanternGroup) {
+          e.lanternGroup.rotation.z = Math.sin(e.walkPhase - 0.5) * (isWalkingLike ? 0.24 : 0.06) + breeze * 0.18;
+          e.lanternGroup.rotation.x = Math.cos(elapsed * 2.6 + i) * 0.08;
+        }
+        if (e.cryBubble && e.cryBubble.visible) {
+          e.cryBubble.position.y = (e.hyperHeight || 0.92) + 0.18 + Math.sin(elapsed * 5.2 + i) * 0.045;
+        }
+      } else {
+        const effectiveHopY = e.isQuadruped && e.state === 'sit' ? -0.05 : hopY;
+        e.rig.position.y = effectiveHopY + hoverY;
+
+        const frontLegScale = e.isQuadruped && e.state === 'sit' ? 0.25 : 1;
+        e.leftLeg.rotation.x = THREE.MathUtils.lerp(e.leftLeg.rotation.x, lLegX * frontLegScale, Math.min(1, dt * 14));
+        e.rightLeg.rotation.x = THREE.MathUtils.lerp(e.rightLeg.rotation.x, rLegX * frontLegScale, Math.min(1, dt * 14));
+        if (e.rearLeftLeg && e.rearRightLeg) {
+          e.rearLeftLeg.rotation.x = THREE.MathUtils.lerp(e.rearLeftLeg.rotation.x, rLegX * 0.9, Math.min(1, dt * 14));
+          e.rearRightLeg.rotation.x = THREE.MathUtils.lerp(e.rearRightLeg.rotation.x, lLegX * 0.9, Math.min(1, dt * 14));
+        }
+        if (e.tailPivot) {
+          e.tailPivot.rotation.y = Math.sin(elapsed * 8.5 + i) * 0.42;
+        }
+        if (e.leftWing && e.rightWing) {
+          const flap = Math.sin(elapsed * 22 + i) * 0.55;
+          e.leftWing.rotation.y = -0.35 + flap;
+          e.rightWing.rotation.y = 0.35 - flap;
+        }
+
+        e.leftArm.rotation.x = THREE.MathUtils.lerp(e.leftArm.rotation.x, lArmX, Math.min(1, dt * 12));
+        e.rightArm.rotation.x = THREE.MathUtils.lerp(e.rightArm.rotation.x, rArmX, Math.min(1, dt * 12));
+        e.leftArm.rotation.z = THREE.MathUtils.lerp(e.leftArm.rotation.z, lArmZ + breeze * 0.25, Math.min(1, dt * 10));
+        e.rightArm.rotation.z = THREE.MathUtils.lerp(e.rightArm.rotation.z, rArmZ - breeze * 0.25, Math.min(1, dt * 10));
+
+        e.torso.rotation.x = THREE.MathUtils.lerp(e.torso.rotation.x, torsoPitch, Math.min(1, dt * 10));
+        e.torso.rotation.z = THREE.MathUtils.lerp(e.torso.rotation.z, torsoRoll, Math.min(1, dt * 10));
+        e.head.rotation.y = THREE.MathUtils.lerp(e.head.rotation.y, headYaw, Math.min(1, dt * 8));
+        e.head.rotation.x = THREE.MathUtils.lerp(e.head.rotation.x, headPitch, Math.min(1, dt * 8));
+        e.head.rotation.z = THREE.MathUtils.lerp(e.head.rotation.z, headRoll, Math.min(1, dt * 8));
+
+        e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - effectiveHopY * 1.4;
+        e.hatTipPivot.rotation.z = Math.cos(elapsed * 3.8 + i) * (0.1 + breeze * 0.35);
       }
-      if (e.tailPivot) {
-        e.tailPivot.rotation.y = Math.sin(elapsed * 8.5 + i) * 0.42;
-      }
-      if (e.leftWing && e.rightWing) {
-        // Rapid iridescent crystal wing flutter for Battle Fairy!
-        const flap = Math.sin(elapsed * 22 + i) * 0.55;
-        e.leftWing.rotation.y = -0.35 + flap;
-        e.rightWing.rotation.y = 0.35 - flap;
-      }
-
-      e.leftArm.rotation.x = THREE.MathUtils.lerp(e.leftArm.rotation.x, lArmX, Math.min(1, dt * 12));
-      e.rightArm.rotation.x = THREE.MathUtils.lerp(e.rightArm.rotation.x, rArmX, Math.min(1, dt * 12));
-      e.leftArm.rotation.z = THREE.MathUtils.lerp(e.leftArm.rotation.z, lArmZ + breeze * 0.25, Math.min(1, dt * 10));
-      e.rightArm.rotation.z = THREE.MathUtils.lerp(e.rightArm.rotation.z, rArmZ - breeze * 0.25, Math.min(1, dt * 10));
-
-      e.torso.rotation.x = THREE.MathUtils.lerp(e.torso.rotation.x, torsoPitch, Math.min(1, dt * 10));
-      e.torso.rotation.z = THREE.MathUtils.lerp(e.torso.rotation.z, torsoRoll, Math.min(1, dt * 10));
-      e.head.rotation.y = THREE.MathUtils.lerp(e.head.rotation.y, headYaw, Math.min(1, dt * 8));
-      e.head.rotation.x = THREE.MathUtils.lerp(e.head.rotation.x, headPitch, Math.min(1, dt * 8));
-      e.head.rotation.z = THREE.MathUtils.lerp(e.head.rotation.z, headRoll, Math.min(1, dt * 8));
-
-      // Secondary-motion floppy knit hat pom-pom / cyber-antenna / antlers sway with stride & winter breeze!
-      e.hatTipPivot.rotation.x = Math.sin(e.walkPhase * 1.0 - 0.5) * 0.16 - effectiveHopY * 1.4;
-      e.hatTipPivot.rotation.z = Math.cos(elapsed * 3.8 + i) * (0.1 + breeze * 0.35);
     }
     if (this.livingElves.some((e) => e._removeMe)) {
       this.livingElves = this.livingElves.filter((e) => !e._removeMe);
