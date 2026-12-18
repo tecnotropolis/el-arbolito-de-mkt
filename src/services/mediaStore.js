@@ -101,9 +101,40 @@ export async function deleteMediaFile(mediaKey) {
   }
 }
 
+export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB exact
+
+export async function uploadMediaFile(file) {
+  if (!file) throw new Error('Selecciona un archivo primero.');
+  if (file.size > MAX_UPLOAD_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`El archivo pesa ${mb} MB y supera el límite de 15 MB.`);
+  }
+  const resp = await fetch('./api/upload', {
+    method: 'POST',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name || 'archivo'),
+    },
+    body: file,
+  });
+  let data = null;
+  try {
+    data = await resp.json();
+  } catch {
+    data = null;
+  }
+  if (!resp.ok || !data?.ok || !data.url) {
+    throw new Error(data?.error || 'No se pudo subir el archivo (máximo 15 MB).');
+  }
+  return data;
+}
+
 export function sanitizeExternalUrl(raw) {
   const trimmed = (raw || '').trim();
   if (!trimmed) return '';
+  if (trimmed.startsWith('./uploads/') || trimmed.startsWith('/uploads/')) {
+    return trimmed;
+  }
   try {
     const u = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
@@ -116,6 +147,9 @@ export function sanitizeExternalUrl(raw) {
 export function parseVideoUrl(rawUrl) {
   const clean = sanitizeExternalUrl(rawUrl);
   if (!clean) return null;
+  if (clean.startsWith('./uploads/') || clean.startsWith('/uploads/')) {
+    return { provider: 'direct', src: clean };
+  }
   try {
     const u = new URL(clean);
     const host = u.hostname.replace(/^www\./, '');
@@ -143,6 +177,9 @@ export function parseVideoUrl(rawUrl) {
 export function parseMusicUrl(rawUrl) {
   const clean = sanitizeExternalUrl(rawUrl);
   if (!clean) return null;
+  if (clean.startsWith('./uploads/') || clean.startsWith('/uploads/')) {
+    return { provider: 'audio', src: clean };
+  }
   try {
     const u = new URL(clean);
     const host = u.hostname.replace(/^www\./, '');

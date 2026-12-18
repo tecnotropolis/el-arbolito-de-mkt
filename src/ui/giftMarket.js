@@ -1,7 +1,13 @@
 import { GIFT_COLORS, RIBBON_COLORS } from '../data/catalog.js';
 import { SHOP_ITEMS } from '../data/shopCatalog.js';
 import { CommunityStore } from '../services/communityStore.js';
-import { GIF_PRESETS, MUSIC_PRESETS, sanitizeExternalUrl } from '../services/mediaStore.js';
+import {
+  GIF_PRESETS,
+  MAX_UPLOAD_BYTES,
+  MUSIC_PRESETS,
+  sanitizeExternalUrl,
+  uploadMediaFile,
+} from '../services/mediaStore.js';
 
 const BUNDLABLE_SHOP_ITEMS = SHOP_ITEMS.filter(
   (it) => !['krampus_heist', 'super_krampus_heist', 'jefe_supremo'].includes(it.effect?.type)
@@ -371,43 +377,31 @@ export function createGiftMarketController({
       sellFileInput.value = '';
       return;
     }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      showToast(`El archivo pesa ${mb} MB y supera el límite de 15 MB. Elige uno de hasta 15 MB.`, 4400);
+      sellFileInput.value = '';
+      return;
+    }
+    const labelSpan = sellFileInput.parentElement?.querySelector('span');
+    const prevText = labelSpan?.textContent || '';
+    if (labelSpan) labelSpan.textContent = '⏳ Subiendo archivo...';
     try {
-      if (file.type.startsWith('image/')) {
-        const isGif = file.type === 'image/gif';
-        let dataUrl = '';
-        if (isGif && file.size <= 650 * 1024) {
-          dataUrl = await new Promise((res, rej) => {
-            const fr = new FileReader();
-            fr.onload = () => res(String(fr.result || ''));
-            fr.onerror = () => rej(new Error('No se pudo leer el GIF'));
-            fr.readAsDataURL(file);
-          });
-        } else {
-          dataUrl = await compressImageToDataUrl(file);
-        }
-        draftAttachments.push({
-          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          kind: isGif ? 'gif' : 'photo',
-          sourceType: 'url',
-          name: file.name.slice(0, 36),
-          url: dataUrl,
-        });
-      } else if (file.type.startsWith('audio/')) {
-        const dataUrl = await readAudioAsDataUrl(file);
-        draftAttachments.push({
-          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          kind: 'music',
-          sourceType: 'url',
-          name: file.name.slice(0, 36),
-          url: dataUrl,
-        });
-      } else {
-        showToast('Para videos largos pega el enlace (YouTube/Vimeo/MP4). Aquí puedes subir fotos, GIFs o audios cortos.', 4400);
-      }
+      const uploaded = await uploadMediaFile(file);
+      draftAttachments.push({
+        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        kind: uploaded.kind || 'photo',
+        sourceType: 'url',
+        name: (uploaded.name || file.name || 'archivo').slice(0, 48),
+        url: uploaded.url,
+      });
+      sound?.playSparkle?.();
       renderDraftAttachments();
+      showToast(`✅ Archivo "${(uploaded.name || file.name).slice(0, 32)}" subido listo para tu regalo ✨`, 3400);
     } catch (err) {
-      showToast(err?.message || 'No se pudo adjuntar ese archivo.', 4000);
+      showToast(err?.message || 'No se pudo adjuntar ese archivo (máximo 15 MB).', 4200);
     } finally {
+      if (labelSpan) labelSpan.textContent = prevText || '📎 Subir foto, GIF, video o audio (hasta 15 MB)';
       sellFileInput.value = '';
     }
   });

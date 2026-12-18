@@ -28,13 +28,14 @@ import {
 import { SHOP_CATEGORIES, SHOP_ITEMS } from './data/shopCatalog.js';
 import {
   GIF_PRESETS,
+  MAX_UPLOAD_BYTES,
   MUSIC_PRESETS,
   deleteMediaFile,
   getMediaObjectUrl,
   parseMusicUrl,
   parseVideoUrl,
   sanitizeExternalUrl,
-  saveMediaFile,
+  uploadMediaFile,
 } from './services/mediaStore.js';
 import { Soundscape } from './audio/soundscape.js';
 import { TreeScene } from './scene/TreeScene.js';
@@ -1805,26 +1806,26 @@ el.langSelect.addEventListener('change', (e) => {
 const MEDIA_TAB_META = {
   photo: {
     icon: '📷',
-    accept: 'image/jpeg,image/png,image/webp,image/avif',
-    uploadLabel: 'Subir foto desde tu dispositivo',
+    accept: 'image/jpeg,image/png,image/webp,image/avif,image/heic,image/*',
+    uploadLabel: 'Subir foto desde tu dispositivo (hasta 15 MB)',
     placeholder: 'O pega un enlace de imagen (https://...)',
   },
   gif: {
     icon: '✨',
     accept: 'image/gif,image/webp',
-    uploadLabel: 'Subir GIF animado (.gif)',
+    uploadLabel: 'Subir GIF animado (hasta 15 MB)',
     placeholder: 'O pega un enlace de GIF (https://...)',
   },
   video: {
     icon: '🎬',
-    accept: 'video/mp4,video/webm,video/quicktime',
-    uploadLabel: 'Subir video (.mp4, .webm, .mov)',
+    accept: 'video/mp4,video/webm,video/quicktime,video/*',
+    uploadLabel: 'Subir video .mp4/.mov/.webm (hasta 15 MB)',
     placeholder: 'O pega un enlace de YouTube, Vimeo o MP4...',
   },
   music: {
     icon: '🎵',
-    accept: 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/x-m4a',
-    uploadLabel: 'Subir canción o audio (.mp3, .wav, .m4a)',
+    accept: 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/x-m4a,audio/*',
+    uploadLabel: 'Subir canción o audio (hasta 15 MB)',
     placeholder: 'O pega un enlace de Spotify, YouTube o MP3...',
   },
 };
@@ -1934,30 +1935,41 @@ el.mediaFileInput?.addEventListener('change', async (e) => {
     showToast('Máximo 6 archivos adjuntos por regalo.', 3200);
     return;
   }
-  if (file.size > 28 * 1024 * 1024) {
-    showToast('El archivo supera 28 MB. Elige uno más liviano o pega un enlace.', 4000);
+  if (file.size > MAX_UPLOAD_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    showToast(`El archivo pesa ${mb} MB y supera el límite de 15 MB. Elige uno de hasta 15 MB.`, 4400);
     return;
   }
-  const saved = await saveMediaFile(file);
-  const detectedKind =
-    activeMediaTab === 'gif' || file.type === 'image/gif'
-      ? 'gif'
-      : file.type.startsWith('video/')
-        ? 'video'
-        : file.type.startsWith('audio/')
-          ? 'music'
-          : 'photo';
+  const prevLabel = el.mediaUploadText?.textContent || '';
+  if (el.mediaUploadText) el.mediaUploadText.textContent = '⏳ Subiendo archivo...';
+  try {
+    const uploaded = await uploadMediaFile(file);
+    const detectedKind =
+      uploaded.kind ||
+      (activeMediaTab === 'gif' || file.type === 'image/gif'
+        ? 'gif'
+        : file.type.startsWith('video/')
+          ? 'video'
+          : file.type.startsWith('audio/')
+            ? 'music'
+            : 'photo');
 
-  giftDraft.attachments.push({
-    id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    kind: detectedKind,
-    sourceType: 'file',
-    mediaKey: saved.mediaKey,
-    mimeType: saved.mimeType,
-    name: saved.name,
-  });
-  sound.playSparkle();
-  renderDraftAttachments();
+    giftDraft.attachments.push({
+      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: detectedKind,
+      sourceType: 'url',
+      url: uploaded.url,
+      mimeType: uploaded.mimeType || file.type || '',
+      name: (uploaded.name || file.name || 'archivo').slice(0, 60),
+    });
+    sound.playSparkle();
+    renderDraftAttachments();
+    showToast(`✅ Archivo "${(uploaded.name || file.name).slice(0, 32)}" subido listo para el regalo ✨`, 3400);
+  } catch (err) {
+    showToast(err?.message || 'No se pudo subir el archivo (máximo 15 MB).', 4400);
+  } finally {
+    if (el.mediaUploadText) el.mediaUploadText.textContent = prevLabel || (MEDIA_TAB_META[activeMediaTab]?.uploadLabel ?? '');
+  }
 });
 
 function addMediaFromUrl() {

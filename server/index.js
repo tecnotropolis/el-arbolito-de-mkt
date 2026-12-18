@@ -28,7 +28,8 @@ const APP_BUILD_VERSION = (process.env.APP_BUILD_VERSION || '').trim() || comput
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
-const MAX_BODY_BYTES = 6 * 1024 * 1024;
+const MAX_BODY_BYTES = 16 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB exact per uploaded media file
 const DRIVE_WEBHOOK_URL = (process.env.DRIVE_WEBHOOK_URL || '').trim();
 
 // Official Christmas Gift Opening: December 24, 2026 at 1:00 PM Venezuela Time (UTC-4)
@@ -352,6 +353,7 @@ function ensureBattleState(participant) {
 
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(ROOT_DIR, 'server', 'data'));
 const DB_PATH = path.join(DATA_DIR, 'arbolito-db-prod-v3.json');
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -365,15 +367,66 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.avif': 'image/avif',
   '.gif': 'image/gif',
+  '.heic': 'image/heic',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
   '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+const UPLOAD_MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/avif': '.avif',
+  'image/gif': '.gif',
+  'image/heic': '.heic',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/aac': '.aac',
+  'audio/ogg': '.ogg',
+  'audio/flac': '.flac',
+};
+const UPLOAD_ALLOWED_EXTS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.avif',
+  '.gif',
+  '.heic',
+  '.mp4',
+  '.m4v',
+  '.webm',
+  '.mov',
+  '.mp3',
+  '.wav',
+  '.m4a',
+  '.ogg',
+  '.aac',
+  '.flac',
+]);
 
 process.on('uncaughtException', (err) => {
   console.error('[server] uncaughtException (recovered):', err?.message || err);
@@ -405,6 +458,7 @@ let persistQueue = Promise.resolve();
 async function ensureDataDir() {
   try {
     await fsp.mkdir(DATA_DIR, { recursive: true });
+    await fsp.mkdir(UPLOADS_DIR, { recursive: true });
   } catch (err) {
     console.warn('[server] Could not create data dir:', err?.message);
   }
@@ -1877,7 +1931,7 @@ async function handleApi(req, res, url) {
         color: String(raw.color || 'ivory'),
         ribbon: String(raw.ribbon || 'charcoal'),
         size: raw.size === 'large' ? 'large' : 'small',
-        attachments: Array.isArray(raw.attachments) ? raw.attachments.slice(0, 4) : [],
+        attachments: Array.isArray(raw.attachments) ? raw.attachments.slice(0, 6) : [],
         reactions: {},
         createdAt: new Date(nowMs).toISOString(),
       };
@@ -3165,8 +3219,10 @@ async function handleApi(req, res, url) {
           const safeUrl =
             urlStr.startsWith('https://') ||
             urlStr.startsWith('http://') ||
-            (urlStr.startsWith('data:image/') && urlStr.length <= 900000) ||
-            (urlStr.startsWith('data:audio/') && urlStr.length <= 1500000)
+            urlStr.startsWith('./uploads/') ||
+            urlStr.startsWith('/uploads/') ||
+            (urlStr.startsWith('data:image/') && urlStr.length <= 1500000) ||
+            (urlStr.startsWith('data:audio/') && urlStr.length <= 2000000)
               ? urlStr
               : '';
           return {
@@ -3496,6 +3552,134 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  // 16E. Persistent Media Upload (Photos, GIFs, Videos, Music up to 15 MB stored in /data/uploads!)
+  if (pathname === '/api/upload' && req.method === 'POST') {
+    let tempPath = '';
+    let writeStream = null;
+    try {
+      await fsp.mkdir(UPLOADS_DIR, { recursive: true });
+      const rawContentType = String(req.headers['content-type'] || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      let rawName = 'archivo';
+      try {
+        rawName = decodeURIComponent(String(req.headers['x-file-name'] || 'archivo')).trim() || 'archivo';
+      } catch {
+        rawName = String(req.headers['x-file-name'] || 'archivo').trim() || 'archivo';
+      }
+      const cleanOrigName = path.basename(rawName).slice(0, 80) || 'archivo';
+      const origExt = path.extname(cleanOrigName).toLowerCase();
+      const mappedExt = UPLOAD_MIME_TO_EXT[rawContentType] || '';
+      const finalExt = UPLOAD_ALLOWED_EXTS.has(origExt)
+        ? origExt
+        : UPLOAD_ALLOWED_EXTS.has(mappedExt)
+          ? mappedExt
+          : '';
+      if (!finalExt) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Formato no permitido. Sube fotos (JPG/PNG/WEBP), GIF, videos (MP4/WEBM/MOV) o audios (MP3/WAV/M4A/OGG).',
+        });
+      }
+
+      const declaredLen = Number(req.headers['content-length'] || 0);
+      if (declaredLen > MAX_UPLOAD_BYTES) {
+        return sendJson(res, 413, {
+          ok: false,
+          error: 'El archivo supera el límite de 15 MB. Elige un archivo de máximo 15 MB.',
+        });
+      }
+
+      const fileId = `up-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+      const finalName = `${fileId}${finalExt}`;
+      const finalPath = path.join(UPLOADS_DIR, finalName);
+      tempPath = `${finalPath}.tmp`;
+
+      let receivedBytes = 0;
+      await new Promise((resolve, reject) => {
+        writeStream = fs.createWriteStream(tempPath);
+        let settled = false;
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          try {
+            writeStream.destroy();
+          } catch {
+            // ignore
+          }
+          reject(err);
+        };
+        writeStream.on('error', fail);
+        req.on('error', fail);
+        req.on('aborted', () => fail(Object.assign(new Error('Carga cancelada.'), { statusCode: 499 })));
+        req.on('data', (chunk) => {
+          receivedBytes += chunk.length;
+          if (receivedBytes > MAX_UPLOAD_BYTES) {
+            req.pause();
+            fail(
+              Object.assign(
+                new Error('El archivo supera el límite de 15 MB. Elige un archivo de máximo 15 MB.'),
+                { statusCode: 413 }
+              )
+            );
+            return;
+          }
+          if (!writeStream.write(chunk)) {
+            req.pause();
+            writeStream.once('drain', () => req.resume());
+          }
+        });
+        req.on('end', () => {
+          if (settled) return;
+          writeStream.end(() => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          });
+        });
+      });
+
+      if (receivedBytes <= 0) {
+        await fsp.unlink(tempPath).catch(() => {});
+        return sendJson(res, 400, { ok: false, error: 'El archivo está vacío.' });
+      }
+
+      await fsp.rename(tempPath, finalPath);
+      tempPath = '';
+
+      const mimeType = MIME_TYPES[finalExt] || rawContentType || 'application/octet-stream';
+      const kind =
+        finalExt === '.gif' || mimeType === 'image/gif'
+          ? 'gif'
+          : mimeType.startsWith('video/')
+            ? 'video'
+            : mimeType.startsWith('audio/')
+              ? 'music'
+              : 'photo';
+
+      sendJson(res, 200, {
+        ok: true,
+        url: `./uploads/${finalName}`,
+        kind,
+        name: cleanOrigName,
+        mimeType,
+        size: receivedBytes,
+        maxBytes: MAX_UPLOAD_BYTES,
+      });
+    } catch (err) {
+      if (tempPath) {
+        await fsp.unlink(tempPath).catch(() => {});
+      }
+      sendJson(res, err?.statusCode || 500, {
+        ok: false,
+        error: err?.message || 'Error al subir archivo (máximo 15 MB).',
+      });
+    }
+    return;
+  }
+
   // 16. Export CSV for Google Drive backup
   if (pathname === '/api/export/usuarios.csv' && req.method === 'GET') {
     res.writeHead(200, {
@@ -3508,6 +3692,91 @@ async function handleApi(req, res, url) {
   }
 
   sendJson(res, 404, { ok: false, error: 'Endpoint not found' });
+}
+
+async function serveUpload(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Method Not Allowed');
+    return;
+  }
+
+  const fileName = path.basename(decodeURIComponent(url.pathname.slice('/uploads/'.length)));
+  if (!fileName || !/^[a-zA-Z0-9._-]+$/.test(fileName)) {
+    res.writeHead(400);
+    res.end('Invalid upload filename');
+    return;
+  }
+  const filePath = path.join(UPLOADS_DIR, fileName);
+  if (!filePath.startsWith(UPLOADS_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  let stat;
+  try {
+    stat = await fsp.stat(filePath);
+    if (!stat.isFile()) throw new Error('Not a file');
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('File Not Found');
+    return;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const total = stat.size;
+  const rangeHeader = req.headers.range;
+
+  if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+    const parts = rangeHeader.replace(/^bytes=/, '').split('-');
+    const start = Math.max(0, parseInt(parts[0], 10) || 0);
+    const end = parts[1] ? Math.min(total - 1, parseInt(parts[1], 10)) : total - 1;
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+      res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+      res.end();
+      return;
+    }
+    const chunkSize = end - start + 1;
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${total}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize,
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    const stream = fs.createReadStream(filePath, { start, end });
+    stream.on('error', () => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+    stream.pipe(res);
+    return;
+  }
+
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': total,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => {
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  });
+  stream.pipe(res);
 }
 
 async function serveStatic(req, res, url) {
@@ -3592,6 +3861,10 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname.startsWith('/api/')) {
       await handleApi(req, res, url);
+      return;
+    }
+    if (url.pathname.startsWith('/uploads/')) {
+      await serveUpload(req, res, url);
       return;
     }
     await serveStatic(req, res, url);
