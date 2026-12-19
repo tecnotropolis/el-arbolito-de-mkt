@@ -1004,6 +1004,9 @@
           <li>
             <strong>5. Moderación y facultad de baneo:</strong> El <strong>Administrador de la comunidad</strong> cuenta con plenas facultades para supervisar la experiencia, revisar el contenido de los regalos en caso de reporte o control, eliminar contenido inapropiado y <strong>banear o suspender de inmediato</strong> a cualquier participante que no sea amable o incumpla estas condiciones.
           </li>
+          <li>
+            <strong>6. Propiedad Intelectual y Derechos de Autor — © 2026 Marlon Pérez Gómez:</strong> Todo el código fuente, arquitectura, interfaz visual, sistema de diseño Dark Premium MOBA, mecánicas de juego de <em>Mi Árbol de Navidad · 3D</em>, <em>Lords Christmas Battle</em> y sus 16 personajes originales son propiedad intelectual exclusiva de <strong>Marlon Pérez Gómez</strong>. Todos los derechos reservados. Queda estrictamente prohibida su copia, redistribución, extracción (<em>scraping</em>), alojamiento no autorizado o ingeniería inversa sin autorización previa y por escrito del titular.
+          </li>
         </ul>
 
         <button type="button" class="btn btn--primary btn--full" data-close-dialog>
@@ -1225,12 +1228,12 @@
           <div id="battle-selected-territory" class="battle-target-card"></div>
         </section>
 
-        <!-- TAB 2: ARENA MOBA EN VIVO ESTILO MOBILE LEGENDS -->
+        <!-- TAB 2: ARENA MOBA EN VENTANA ÚNICA AISLADA (VALLE DE BASALTO HELADO) -->
         <section id="battle-panel-arena" class="battle-panel" hidden>
-          <div class="moba-lobby-bar">
+          <div class="moba-lobby-bar" style="background:rgba(18,23,34,0.88);border:1px solid rgba(212,175,55,0.38);border-radius:14px;padding:12px;backdrop-filter:blur(14px);">
             <div class="moba-lobby-selects">
               <label class="moba-select-field">
-                <span>Tu Héroe 3D</span>
+                <span>Tu Héroe 3D (16 Oficiales)</span>
                 <select id="moba-hero-select"></select>
               </label>
               <label class="moba-select-field">
@@ -1249,80 +1252,25 @@
             </div>
           </div>
 
-          <div class="moba-stage-wrap">
-            <canvas id="moba-arena-canvas" class="moba-arena-canvas" aria-label="Arena MOBA 3D jugable estilo Mobile Legends"></canvas>
-
-            <!-- Top-left Minimap -->
-            <canvas id="moba-minimap-canvas" class="moba-minimap" width="136" height="58" aria-label="Minimapa táctico"></canvas>
-
-            <!-- Top-center Scoreboard & Timer -->
-            <div class="moba-top-hud">
-              <span class="moba-score-pill moba-score-pill--blue">🟦 <strong id="moba-kills-val">0</strong> K.O.</span>
-              <span id="moba-timer-val" class="moba-timer-pill">00:00</span>
-              <span class="moba-score-pill moba-score-pill--red">🟥 <strong id="moba-deaths-val">0</strong> Bajas</span>
+          <div style="margin-top:12px;border-radius:16px;padding:24px 20px;background:radial-gradient(ellipse at 50% 25%, rgba(30,94,255,0.18), rgba(7,9,14,0.95));border:1.5px solid rgba(212,175,55,0.42);text-align:center;">
+            <p style="margin:0 0 6px;font-size:0.74rem;font-weight:900;letter-spacing:0.14em;color:#D4AF37;">⚔️ VALLE DE BASALTO HELADO · PANTALLA COMPLETA DEDICADA</p>
+            <h3 style="margin:0 0 10px;font-size:1.35rem;font-weight:900;color:#fff;">Arena MOBA Navideña — Ventana Única 60 FPS</h3>
+            <p style="margin:0 auto 16px;max-width:560px;font-size:0.84rem;color:#cbd5e1;line-height:1.5;">
+              Al iniciar partida se abrirá la Arena a pantalla completa aislando totalmente la GPU del Árbol principal. Destruye la Torre defensiva con láser y el Nexo giroscópico rival para ganar <strong>+25 ❤️</strong> (o <strong>+35 ❤️</strong> en Duelo 1v1 en Vivo).
+            </p>
+            <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:16px;font-size:0.75rem;color:#e2e8f0;">
+              <span style="padding:5px 11px;border-radius:999px;background:rgba(18,23,34,0.88);border:1px solid rgba(0,229,255,0.38);">📱 Móvil Horizontal: Multi-Touch Joystick + Arco 95°</span>
+              <span style="padding:5px 11px;border-radius:999px;background:rgba(18,23,34,0.88);border:1px solid rgba(212,175,55,0.42);">💻 Web PC: WASD + Espacio + Q / E / R / F / Esc</span>
+              <span style="padding:5px 11px;border-radius:999px;background:rgba(18,23,34,0.88);border:1px solid rgba(255,59,0,0.42);">🔥 16 Héroes 3D Articulados + VFX</span>
             </div>
-
-            <!-- Live Kill / Tower Banner -->
-            <div id="moba-arena-banner" class="moba-arena-banner" hidden></div>
-
-            <!-- Floating Damage Numbers Layer -->
-            <div id="moba-float-layer" class="moba-float-layer" aria-hidden="true"></div>
-
-            <!-- Bottom-Left Virtual Analog Joystick (Touch + Mouse) -->
-            <div id="moba-joystick" class="moba-joystick" aria-label="Joystick de movimiento">
-              <div class="moba-joystick__ring"></div>
-              <div id="moba-joystick-knob" class="moba-joystick__knob"></div>
-            </div>
-
-            <!-- Bottom-Right Mobile Legends Curved Skill Arc -->
-            <div class="moba-skill-arc" role="toolbar" aria-label="Habilidades de combate">
-              <button type="button" class="moba-skill-btn moba-skill-btn--regen" data-moba-skill="regen" title="Curar HP (F)">
-                <span class="moba-skill-ico">💚</span>
-                <span class="moba-skill-lbl">Curar</span>
-                <span class="moba-skill-cd" hidden></span>
-              </button>
-              <button type="button" class="moba-skill-btn moba-skill-btn--s1" data-moba-skill="s1" title="Habilidad 1 (Q / 1)">
-                <span class="moba-skill-ico" id="moba-s1-ico">⚡</span>
-                <span class="moba-skill-lbl" id="moba-s1-lbl">Hab. 1</span>
-                <span class="moba-skill-cd" hidden></span>
-              </button>
-              <button type="button" class="moba-skill-btn moba-skill-btn--s2" data-moba-skill="s2" title="Habilidad 2 (E / 2)">
-                <span class="moba-skill-ico" id="moba-s2-ico">🛡️</span>
-                <span class="moba-skill-lbl" id="moba-s2-lbl">Hab. 2</span>
-                <span class="moba-skill-cd" hidden></span>
-              </button>
-              <button type="button" class="moba-skill-btn moba-skill-btn--ult" data-moba-skill="ult" title="Ultimate (R / 3)">
-                <span class="moba-skill-ico" id="moba-ult-ico">☄️</span>
-                <span class="moba-skill-lbl" id="moba-ult-lbl">ULT</span>
-                <span class="moba-skill-cd" hidden></span>
-              </button>
-              <button type="button" class="moba-skill-btn moba-skill-btn--basic" data-moba-skill="basic" title="Ataque Básico (Espacio)">
-                <span class="moba-skill-ico">⚔️</span>
-                <span class="moba-skill-lbl">Atacar</span>
-              </button>
-            </div>
-
-            <!-- Match Start / End Overlay -->
-            <div id="moba-result-overlay" class="moba-result-overlay">
-              <div class="moba-result-card">
-                <p id="moba-result-eyebrow" class="moba-result-eyebrow">⚔️ ARENA MOBA NAVIDEÑA</p>
-                <h3 id="moba-result-title" class="moba-result-title">¡Destruye la Torre y el Nexo Rival!</h3>
-                <p id="moba-result-desc" class="moba-result-desc">
-                  Usa el joystick izquierdo (o WASD) para moverte y los botones derechos (o Q/E/R/Espacio) para lanzar tus poderes y Ultimate. ¡Gana +25 ❤️ por victoria (+35 ❤️ en 1v1 en vivo)!
-                </p>
-                <div class="moba-result-btns">
-                  <button type="button" id="btn-moba-overlay-start" class="btn-primary">⚔️ ¡Entrar a la Arena!</button>
-                  <button type="button" id="btn-moba-overlay-heroes" class="btn-secondary">✨ Cambiar Héroe 3D</button>
-                </div>
-              </div>
+            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="btn-moba-overlay-start" class="btn-primary" style="padding:12px 24px;font-size:0.9rem;font-weight:900;">⚔️ ¡Entrar a la Arena en Pantalla Completa!</button>
+              <button type="button" id="btn-moba-overlay-heroes" class="btn-secondary" style="padding:12px 18px;font-size:0.86rem;">✨ Ver los 16 Héroes 3D</button>
             </div>
           </div>
-          <p class="moba-controls-hint">
-            📱 Móvil: pulgar izquierdo mueve · pulgar derecho ataca y lanza Ultimate · 💻 PC: <code>WASD</code> mover · <code>Espacio</code> atacar · <code>Q / E / R</code> poderes · <code>F</code> curar
-          </p>
         </section>
 
-        <!-- TAB 3: VITRINA DE HÉROES 3D (REACT THREE FIBER + DREI + POSTPROCESSING) -->
+        <!-- TAB 3: ESCAPARATE 360° AAA — 16 HÉROES 3D ARTICULADOS -->
         <section id="battle-panel-heroes" class="battle-panel" hidden>
           <div id="r3f-hero-showcase-root" class="r3f-hero-showcase-root"></div>
         </section>

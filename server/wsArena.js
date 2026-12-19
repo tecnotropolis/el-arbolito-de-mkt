@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isAllowedOrigin } from './security.js';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -222,6 +223,13 @@ export function attachArenaWebSocket(httpServer) {
   httpServer.on('upgrade', (req, socket) => {
     const urlPath = (req.url || '').split('?')[0];
     if (urlPath !== '/ws/arena') {
+      socket.destroy();
+      return;
+    }
+
+    const origin = req.headers.origin;
+    if (origin && !isAllowedOrigin(origin)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
     }

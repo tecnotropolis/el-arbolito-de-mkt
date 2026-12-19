@@ -1,0 +1,299 @@
+{
+  "project": "Mi Árbol de Navidad · 3D — Lords Christmas Battle",
+  "author": "Marlon Pérez Gómez",
+  "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
+  "license": "UNLICENSED",
+  "generatedAtUtc": "2026-12-19T16:39:03.280Z",
+  "fileCount": 72,
+  "masterSha256": "f566ce305b7028d89ed780811961ef6139e52c712cd725eef299a40fd5d0d0b5",
+  "files": {
+    "COPYRIGHT.md": {
+      "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
+      "bytes": 2305
+    },
+    "Dockerfile": {
+      "sha256": "75261c7d61a47e03ad06ba41a61bc7d90e310458f7df91c8de903bf3bac894ba",
+      "bytes": 789
+    },
+    "index.html": {
+      "sha256": "27904d5568e66fa99e7700c80dae227db43d93eb321e3388a2363ace03432bc5",
+      "bytes": 81693
+    },
+    "package.json": {
+      "sha256": "d716f164515fb5d1107eded40b2dcc0d5aca3d9c073aad38305077ab1f45c3dd",
+      "bytes": 816
+    },
+    "scripts/build_battle_assets.py": {
+      "sha256": "9cc1af3075b983d2521a083e88040c081d5dbb89cfc5c67b19222d21cd36b845",
+      "bytes": 13013
+    },
+    "scripts/build_hyper_characters.py": {
+      "sha256": "81aee6fd31cd45a1802e1f4215263ad0bd4ae1af1bbb5b9fe39737a5f9daa5a8",
+      "bytes": 17768
+    },
+    "scripts/build_hyper_houses.py": {
+      "sha256": "3bb780dd013b40eea0d56cff5c6107e4269ad5433c0b678cd9baf88bd2a7fca2",
+      "bytes": 2860
+    },
+    "scripts/build_hyper_train.py": {
+      "sha256": "cefae0830ff88a8e8a1a10779ad306312b31f2d89ba85556ff47e0d8dc6857aa",
+      "bytes": 4308
+    },
+    "scripts/build_mlbb_characters.py": {
+      "sha256": "74ade847ae3913fa9523a2df5632be5182c2a73875d30cf5a3be9757a69b1bd3",
+      "bytes": 28828
+    },
+    "scripts/build_rigged_heroes_glb.py": {
+      "sha256": "4ae095a1b64abdb38ccade845dbb28f1729368dcfe8e1a83656c68f3b917aa71",
+      "bytes": 22842
+    },
+    "scripts/generate-authorship-proof.mjs": {
+      "sha256": "84cef270d072a45d0335839963d73ccbdabc497a964b1f13299fb2a51987a562",
+      "bytes": 2832
+    },
+    "scripts/obfuscate-dist.mjs": {
+      "sha256": "a42d3ea6c0d75d022158c879f3b4fe19a695d622e98b21517f56dec3697ff073",
+      "bytes": 2845
+    },
+    "scripts/stamp-glb-copyright.mjs": {
+      "sha256": "dc92ed759153a0919e2c2d908982c408a3e3a3cd031b1b4d22e664e30f9f29b1",
+      "bytes": 2275
+    },
+    "server/data/arbolito-db.json": {
+      "sha256": "c97fee35132bc5b7c776f2fa58bb555313dfb897e79ed3537a70c36bfd4c925a",
+      "bytes": 116
+    },
+    "server/data/drive-manifest.json": {
+      "sha256": "15975b1a99a5cecd74bdce2d156214db14c5ef271e214ec47d75e500239778b7",
+      "bytes": 493
+    },
+    "server/data/usuarios-registrados.csv": {
+      "sha256": "db4be63cf6ffd46871877b2801d9f73b516201730e9d87620525810e34e2f5ee",
+      "bytes": 62
+    },
+    "server/driveSync.js": {
+      "sha256": "d7534b137f6b246fd9f63aa870f738194f5ca45345828156e0a2c09cbb25b0fd",
+      "bytes": 1418
+    },
+    "server/index.js": {
+      "sha256": "3fda8c585c1e923e22df5f4710b598b8e2461c44e45c3e0460e275b296b5d89e",
+      "bytes": 167115
+    },
+    "server/private-assets/heroes/.gitkeep": {
+      "sha256": "33b6d9d939b5ee16c1863e3921d6251009489498a8828bb15fec44c863f075b7",
+      "bytes": 198
+    },
+    "server/security.js": {
+      "sha256": "c762f3e4e13ea82bc0f0597b93ccb9e64d92ffd9a756d7b2c1d04b2d27c473c9",
+      "bytes": 9412
+    },
+    "server/wsArena.js": {
+      "sha256": "216a268833232fadb93f4ed0956b76e8e1e8e36d4821fa51e50e8283bcbcf1e0",
+      "bytes": 9175
+    },
+    "src/audio/soundscape.js": {
+      "sha256": "5caedc842c36cd8a36d25e68d4a9036c843253604206cce51c3221f2b438e71f",
+      "bytes": 6252
+    },
+    "src/data/battleCatalog.js": {
+      "sha256": "23676136a92940d360087415f906d35957c3d1cc909a0b87c3f8e6bb06fe1036",
+      "bytes": 4172
+    },
+    "src/data/catalog.js": {
+      "sha256": "c8bf4230774ba443cc9160289a3a549833e0caa8531fde16a8047225947c3c10",
+      "bytes": 20365
+    },
+    "src/data/heroCatalog.js": {
+      "sha256": "8872d649d271787d870b56745d4e2ed9f83a6e832f6ab88fa29bd004beb4988f",
+      "bytes": 16727
+    },
+    "src/data/shopCatalog.js": {
+      "sha256": "be6421b34a1a00f50bf2843037d2e5204d9b2cc11f06775da87aa7ce6b40095e",
+      "bytes": 11754
+    },
+    "src/heroShowcase/HeroShowcaseApp.jsx": {
+      "sha256": "fdccb76ec5a21745dbd4d4be6a69a20e73bb147a358efef5c04ee37482649d73",
+      "bytes": 4194
+    },
+    "src/heroShowcase/data/showcaseHeroes.js": {
+      "sha256": "27f37a15f96b7062f0177f7fd54f35d029b08e9cacd9933280e6c42ad404d50c",
+      "bytes": 2787
+    },
+    "src/heroShowcase/mountHeroShowcase.jsx": {
+      "sha256": "2269a8c32ee836716ef1e81e0d7f2a433a15992d3cd226cd97a740cb677d59d5",
+      "bytes": 898
+    },
+    "src/heroShowcase/scene/CameraRig.jsx": {
+      "sha256": "5c1ddaa38a62dfc47727ef39b5c4fbffcb95263649f1668e89c13b9f2e1c9c7f",
+      "bytes": 3303
+    },
+    "src/heroShowcase/scene/HeroModel.jsx": {
+      "sha256": "0f699deca0f5123afb519fdeee899ba018d959b2d5e1e6a92bfc28d4caff9cca",
+      "bytes": 6022
+    },
+    "src/heroShowcase/scene/PostFX.jsx": {
+      "sha256": "c7d2ec60e3db5b417c65751538f5523bf7027cc63276a4fdea900b1d307a19a3",
+      "bytes": 652
+    },
+    "src/heroShowcase/scene/ShowcaseCanvas.jsx": {
+      "sha256": "c8d0ce0241d63b35d7926b533bbb3f7ea118d96d65984aee239a94f6da2f9d6b",
+      "bytes": 1529
+    },
+    "src/heroShowcase/scene/StudioStage.jsx": {
+      "sha256": "55eeaaa0e482b80d53cd78b1b96763e53b1b34f90503737f2c2a81ed4082174e",
+      "bytes": 5331
+    },
+    "src/heroShowcase/scene/UltimateVFX.jsx": {
+      "sha256": "388330eacbd9f5d9c2a17c698c6a2ac5c52554e2f5469ea467d47dc0e6aee466",
+      "bytes": 5289
+    },
+    "src/heroShowcase/ui/HeroHudOverlay.jsx": {
+      "sha256": "89713cc4673842519eb37193ee3e0fde8b57a7640beab24e1dbc898ee1a9e4c7",
+      "bytes": 6718
+    },
+    "src/heroShowcase/ui/ShowcaseLoader.jsx": {
+      "sha256": "7355d77d389d554cf0f0e187163b203c2b92667626214691fab51877a35d245c",
+      "bytes": 938
+    },
+    "src/heroShowcase/ui/heroShowcase.css": {
+      "sha256": "667a4082ec6f99a226d937c8c2a1c7a26c3b4534033104c1458015944221590c",
+      "bytes": 10732
+    },
+    "src/lords-battle/animation/HeroAnimator.js": {
+      "sha256": "050fefa38a6fb343203b3d98d09149d29e496b5ae5458818c7e62ff9b4eabc5f",
+      "bytes": 13109
+    },
+    "src/lords-battle/arena/AdaptiveControls.js": {
+      "sha256": "ef1df2bd63b209a18d56f0a84e435949f1138a0ffd959a284996a7e34bb87183",
+      "bytes": 10830
+    },
+    "src/lords-battle/arena/LandscapeGuard.js": {
+      "sha256": "756b2780ab01f0782e3846f06b132a54e69adad184abcef15b8924a948e6f610",
+      "bytes": 2550
+    },
+    "src/lords-battle/arena/StandaloneArenaWindow.js": {
+      "sha256": "676af6f894ee93fbda7644654eeb279d14018438277199aadda428be5e6b28c8",
+      "bytes": 55213
+    },
+    "src/lords-battle/arena/ValleyOfIceMap.js": {
+      "sha256": "2ce55cf1627a53e00b3fd58388f784ffbd516c0c36cdaba42842b39c7d1076b9",
+      "bytes": 16475
+    },
+    "src/lords-battle/heroes/HeroAssetLoader.js": {
+      "sha256": "6b1471fd5b70c177d269af0a6dccbeffe9af21df73b9076e7734dd1dfcf30075",
+      "bytes": 3658
+    },
+    "src/lords-battle/heroes/HeroRegistry.js": {
+      "sha256": "10a20d39292c6f354d015473f4a472d15f87fc98299d85bd01004cf7dc088abd",
+      "bytes": 22818
+    },
+    "src/lords-battle/heroes/ProceduralHeroBuilder.js": {
+      "sha256": "4a76b2b6fcdea344671c077d2fdfba64afa8412478581dce568f13749b4bc197",
+      "bytes": 30712
+    },
+    "src/lords-battle/heroes/ProceduralTextures.js": {
+      "sha256": "c1fb42d202a6309c0f27c2678ff62d2a03caae1e4e168978b66dcb043dbb2d32",
+      "bytes": 5609
+    },
+    "src/lords-battle/showcase/HeroShowcase360.js": {
+      "sha256": "2e468d760b64ddfbb558de292c4569410d39fd97668a72b04a5bc6e6721ecd10",
+      "bytes": 24516
+    },
+    "src/lords-battle/styles/darkPremiumMoba.css": {
+      "sha256": "633e69eb7d7d76b9b81fd86df9e78a521f4e061ea740b6d82a74e6dcb9f764e1",
+      "bytes": 24455
+    },
+    "src/lords-battle/ui/roleBadges.js": {
+      "sha256": "c156169d2655bba53515070b88c360bda5b2fdfc5e20ca77d1e11e435ff3399a",
+      "bytes": 3038
+    },
+    "src/lords-battle/vfx/VFXEngine.js": {
+      "sha256": "ba395b9e88006de193bec09b8c4da6c868da2434e9c9288bc5f8337e648df726",
+      "bytes": 11135
+    },
+    "src/main.js": {
+      "sha256": "7d578f68e3f6d79d1de1b25e78c3aa647aa8b0495c766b8f508035c32f5dd5a4",
+      "bytes": 178523
+    },
+    "src/scene/TreeScene.js": {
+      "sha256": "fe7647dee03b50ee71e32e8bd9ed8a7e59ae0b166e4111ca91eabdd1a00c471a",
+      "bytes": 123809
+    },
+    "src/scene/battle3DBuilder.js": {
+      "sha256": "5f66cd3756f4df6cf0b845eae65f8318d4f2d20b360eac9058746f5f50eb7bd2",
+      "bytes": 34124
+    },
+    "src/scene/elfBuilder.js": {
+      "sha256": "2c4bb5745077d4e962c5d4bfbcfc914871da5f4f10e050ed359c2fa0349bc4a9",
+      "bytes": 26532
+    },
+    "src/scene/environmentBuilder.js": {
+      "sha256": "8fd8627f4a762073063545d05b821d4ee0a7a6533143745013b85fa546826884",
+      "bytes": 19763
+    },
+    "src/scene/giftBuilder.js": {
+      "sha256": "afbe8cdd94349b938998477959b0aef90830ef425762a9477253c7d95b9b2842",
+      "bytes": 14406
+    },
+    "src/scene/textures.js": {
+      "sha256": "76aa80088b0885bc3bc960e0bfdc1a628fd7a08512baaa21bf1f280b84f2a851",
+      "bytes": 16312
+    },
+    "src/scene/treeBuilder.js": {
+      "sha256": "7ef9d819f1c45f4c637b8e7de168e3fd8cbaf658dbbf792de9cb054250e758b2",
+      "bytes": 63106
+    },
+    "src/services/authStore.js": {
+      "sha256": "d987d8abcdc2918fda04f69a782d8f4f4bc34498bbd131543f78e8cb02e9441a",
+      "bytes": 12415
+    },
+    "src/services/cloudSync.js": {
+      "sha256": "29d40af14b56f9940cfd33318ec2356bf78991933102da0241e1dcc92aed7252",
+      "bytes": 2109
+    },
+    "src/services/communityStore.js": {
+      "sha256": "949124fc80094223f253a65aad4d2a003e99199c25b1c74c87a4b2c29dd74353",
+      "bytes": 13624
+    },
+    "src/services/mediaStore.js": {
+      "sha256": "3c97c780d0dd312a99412a8987154d877ef337e465c460223881246e53207169",
+      "bytes": 11736
+    },
+    "src/services/storage.js": {
+      "sha256": "6a6d6692a03b895df78b4daa55ccf13b78d419f93f0ac8cf8966cdce24009082",
+      "bytes": 1067
+    },
+    "src/styles/main.css": {
+      "sha256": "2e8b0cbf6a9d6074f8877741753a0eeefbae3ce28b3400e2eb6f1746c33dfe20",
+      "bytes": 141733
+    },
+    "src/ui/BattleMap3D.js": {
+      "sha256": "395c83a66208d97e4e7f783298174ef3acbee99e92d447f3f14e10ce30b36b46",
+      "bytes": 51228
+    },
+    "src/ui/HeroShowcase3D.js": {
+      "sha256": "ff59c56e5ed852d710dbdf4d1658351055ddc6a22bb01a5a94b0690722a8efb8",
+      "bytes": 12172
+    },
+    "src/ui/MobaArena3D.js": {
+      "sha256": "d2bdb6d93639cd9523228cdb34d00f862c405995aca5da9fc3f80c0446bd65de",
+      "bytes": 48838
+    },
+    "src/ui/christmasBattle.js": {
+      "sha256": "d868e3d4b6c038e95a449c11cb080d3445a622d28ee65e468440aa61ce17be0a",
+      "bytes": 47144
+    },
+    "src/ui/dialogs.js": {
+      "sha256": "02e8785965ee4102d62caf1295c2d0023a0595950d93ded2a57a9e7547d3f7d8",
+      "bytes": 5477
+    },
+    "src/ui/giftMarket.js": {
+      "sha256": "a2f94b03c0885c42fbc76067c284b1358b21856d99f51bc83fd9a03d30482846",
+      "bytes": 30281
+    },
+    "vite.config.js": {
+      "sha256": "45ff8bcd3dae04cd3b4c6fddfcb3adf33e4fd8ba5226890697d5315ee5f4e9a3",
+      "bytes": 586
+    }
+  }
+}

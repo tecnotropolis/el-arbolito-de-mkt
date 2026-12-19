@@ -335,8 +335,12 @@ export class TreeScene {
     window.addEventListener('resize', this.onResize);
 
     this.onVisibility = () => {
+      if (this.externallyPaused) return;
       this.isPaused = document.hidden;
-      if (!this.isPaused) this.clock.getDelta();
+      if (!this.isPaused) {
+        this.clock.getDelta();
+        if (!this.rafId) this.animate();
+      }
     };
     document.addEventListener('visibilitychange', this.onVisibility);
 
@@ -1490,7 +1494,29 @@ export class TreeScene {
     this.burstParticles.push({ points, geom, mat, velocities, age: 0, maxAge: 1.35 });
   }
 
+  pauseRenderLoop() {
+    this.externallyPaused = true;
+    this.isPaused = true;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  resumeRenderLoop() {
+    this.externallyPaused = false;
+    this.isPaused = document.hidden;
+    this.clock.getDelta();
+    if (!this.rafId && !document.hidden) {
+      this.animate();
+    }
+  }
+
   animate() {
+    if (this.externallyPaused) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(() => this.animate());
     if (this.isPaused || document.hidden) return;
     const now = performance.now();

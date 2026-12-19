@@ -1,0 +1,2 @@
+# Place proprietary hero .glb models here (e.g., 01_krampus_rex.glb .. 16_gizmo_taller.glb).
+# Served exclusively through HMAC-signed /api/assets/hero/:heroId (never statically exposed in /public).

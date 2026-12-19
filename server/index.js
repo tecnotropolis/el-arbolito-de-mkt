@@ -6,6 +6,13 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachArenaWebSocket } from './wsArena.js';
+import {
+  applySecurityHeaders,
+  checkRateLimit,
+  handleHeroAssetRoutes,
+  handleStrictCors,
+  isBlockedSourceMapPath,
+} from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3977,8 +3984,38 @@ async function serveStatic(req, res, url) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    applySecurityHeaders(req, res);
+
     const host = req.headers.host || `localhost:${PORT}`;
     const url = new URL(req.url || '/', `http://${host}`);
+
+    // Block all source map (.map) requests strictly with 404
+    if (isBlockedSourceMapPath(url.pathname)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+
+    // Strict CORS allowlist (only mi-arbol-de-navidad.up.railway.app + localhost/127.0.0.1)
+    const corsResult = handleStrictCors(req, res, url.pathname);
+    if (corsResult.handled) return;
+
+    // Rate limiting on auth, chat, gifts, battle, and protected asset routes
+    const rl = checkRateLimit(req, url.pathname);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      sendJson(res, 429, {
+        ok: false,
+        error: `Demasiadas solicitudes. Intenta de nuevo en ${rl.retryAfterSec}s.`,
+      });
+      return;
+    }
+
+    // Protected HMAC-signed 3D Hero Asset Endpoints (`/api/assets/hero-token/:heroId` & `/api/assets/hero/:heroId`)
+    if (url.pathname.startsWith('/api/assets/hero')) {
+      const handled = await handleHeroAssetRoutes(req, res, url, sendJson);
+      if (handled) return;
+    }
 
     if (url.pathname.startsWith('/api/')) {
       await handleApi(req, res, url);

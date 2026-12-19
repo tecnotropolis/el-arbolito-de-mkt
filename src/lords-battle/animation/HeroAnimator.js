@@ -1,0 +1,357 @@
+import * as THREE from 'three';
+
+const BLEND_DURATION = 0.18;
+
+const STATE_DURATIONS = {
+  Attack_01: 0.56,
+  Skill_01: 0.76,
+  Skill_02: 0.78,
+  Ultimate: 1.38,
+};
+
+function lerpAngle(a, b, alpha) {
+  return a + (b - a) * alpha;
+}
+
+/**
+ * Unified Hero Animation Controller:
+ * - Drives THREE.AnimationMixer when an external .glb provides clips (Idle, Run, Attack_01, Skill_01, Skill_02, Ultimate)
+ * - Drives ProceduralBoneAnimator at 60 FPS over the 14-pivot articulated skeleton with 0.18s smooth blending
+ *   and 3-phase anatomical choreography (anticipation -> explosive strike -> smooth recovery).
+ */
+export class HeroAnimator {
+  constructor(heroBundle, { onImpact = null, onActionEnd = null } = {}) {
+    this.bundle = heroBundle;
+    this.spec = heroBundle.spec;
+    this.pivots = heroBundle.pivots;
+    this.animParts = heroBundle.animParts;
+    this.onImpact = onImpact;
+    this.onActionEnd = onActionEnd;
+
+    this.state = 'Idle';
+    this.prevState = 'Idle';
+    this.time = 0;
+    this.stateTime = 0;
+    this.blendAlpha = 1;
+    this.impactFired = false;
+    this.pendingActionMeta = null;
+
+    // External .glb AnimationMixer support
+    this.mixer = null;
+    this.actions = {};
+    this.currentGlbAction = null;
+
+    if (heroBundle.isGlb && heroBundle.animations?.length) {
+      this.mixer = new THREE.AnimationMixer(heroBundle.object);
+      for (const clip of heroBundle.animations) {
+        this.actions[clip.name] = this.mixer.clipAction(clip);
+      }
+      const idle = this.actions.Idle || Object.values(this.actions)[0];
+      if (idle) {
+        idle.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+        this.currentGlbAction = idle;
+      }
+      this.mixer.addEventListener('finished', (ev) => {
+        const idleAct = this.actions.Idle || Object.values(this.actions)[0];
+        if (idleAct && ev.action !== idleAct) {
+          idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+          ev.action.crossFadeTo(idleAct, BLEND_DURATION, true);
+          this.currentGlbAction = idleAct;
+          this.state = 'Idle';
+          this.onActionEnd?.();
+        }
+      });
+    }
+  }
+
+  setMovementState(isRunning) {
+    if (this.isOneShot(this.state)) return;
+    const next = isRunning ? 'Run' : 'Idle';
+    if (next === this.state) return;
+    this.transitionTo(next);
+  }
+
+  isOneShot(st) {
+    return st === 'Attack_01' || st === 'Skill_01' || st === 'Skill_02' || st === 'Ultimate';
+  }
+
+  playAction(stateName, meta = {}) {
+    const valid = STATE_DURATIONS[stateName] ? stateName : 'Attack_01';
+    this.pendingActionMeta = { stateName: valid, ...meta };
+    this.impactFired = false;
+    this.transitionTo(valid);
+  }
+
+  transitionTo(nextState) {
+    this.prevState = this.state;
+    this.state = nextState;
+    this.stateTime = 0;
+    this.blendAlpha = 0;
+
+    if (this.mixer && this.currentGlbAction) {
+      const aliasMap = {
+        Attack_01: ['Attack_01', 'Basic_Attack'],
+        Skill_01: ['Skill_01'],
+        Skill_02: ['Skill_02', 'Skill_01'],
+        Ultimate: ['Ultimate'],
+        Run: ['Run', 'Idle'],
+        Idle: ['Idle'],
+      };
+      const candidates = aliasMap[nextState] || [nextState];
+      let target = null;
+      for (const c of candidates) {
+        if (this.actions[c]) {
+          target = this.actions[c];
+          break;
+        }
+      }
+      if (target && target !== this.currentGlbAction) {
+        target.reset();
+        target.enabled = true;
+        if (this.isOneShot(nextState)) {
+          target.setLoop(THREE.LoopOnce, 1);
+          target.clampWhenFinished = true;
+        } else {
+          target.setLoop(THREE.LoopRepeat, Infinity);
+        }
+        target.play();
+        this.currentGlbAction.crossFadeTo(target, BLEND_DURATION, true);
+        this.currentGlbAction = target;
+      }
+    }
+  }
+
+  update(dt) {
+    const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+    this.time += clampedDt;
+    this.stateTime += clampedDt;
+    this.blendAlpha = Math.min(1, this.blendAlpha + clampedDt / BLEND_DURATION);
+
+    if (this.mixer) {
+      this.mixer.update(clampedDt);
+      if (this.isOneShot(this.state)) {
+        const dur = STATE_DURATIONS[this.state] || 0.7;
+        if (!this.impactFired && this.stateTime / dur >= 0.4) {
+          this.impactFired = true;
+          this.onImpact?.(this.pendingActionMeta || { stateName: this.state });
+        }
+      }
+      return;
+    }
+
+    if (!this.pivots) return;
+
+    // One-shot progress & impact apex callback
+    let p = 0;
+    if (this.isOneShot(this.state)) {
+      const dur = STATE_DURATIONS[this.state] || 0.7;
+      p = Math.min(1, this.stateTime / dur);
+      const impactFrac = this.state === 'Ultimate' ? 0.44 : 0.38;
+      if (!this.impactFired && p >= impactFrac) {
+        this.impactFired = true;
+        this.onImpact?.(this.pendingActionMeta || { stateName: this.state });
+      }
+      if (p >= 1) {
+        this.transitionTo('Idle');
+        this.onActionEnd?.();
+      }
+    }
+
+    const targetPose = this.computeTargetPose(this.state, this.time, p);
+    const alpha = Math.min(1, clampedDt * 16 * (0.45 + 0.55 * this.blendAlpha));
+
+    for (const [name, rot] of Object.entries(targetPose.rot)) {
+      const bone = this.pivots[name];
+      if (!bone) continue;
+      bone.rotation.x = lerpAngle(bone.rotation.x, rot[0], alpha);
+      bone.rotation.y = lerpAngle(bone.rotation.y, rot[1], alpha);
+      bone.rotation.z = lerpAngle(bone.rotation.z, rot[2], alpha);
+    }
+
+    this.pivots.pelvis.position.y = lerpAngle(this.pivots.pelvis.position.y, targetPose.pelvisY, alpha);
+    this.pivots.pelvis.position.z = lerpAngle(this.pivots.pelvis.position.z, targetPose.pelvisZ, alpha);
+
+    // Secondary mechanical/elemental animations (gears, crystal wings, orbiting orbs, capes, drones)
+    this.updateSecondaryParts(clampedDt);
+  }
+
+  updateSecondaryParts(dt) {
+    if (!this.animParts) return;
+    const t = this.time;
+    const boost = this.isOneShot(this.state) ? 2.6 : 1.0;
+
+    for (const g of this.animParts.gears) {
+      g.obj.rotation.z += dt * 1.4 * g.dir * boost;
+    }
+    for (const w of this.animParts.wings) {
+      w.obj.rotation.y = w.side * (0.28 + Math.sin(t * 5.2 * boost) * 0.24);
+    }
+    for (const orb of this.animParts.orbiters) {
+      orb.rotation.y += dt * 1.65 * boost;
+      orb.position.y = 0.12 + Math.sin(t * 2.8) * 0.06;
+    }
+    for (const c of this.animParts.capes) {
+      c.rotation.x = (this.state === 'Run' ? 0.36 : 0.14) + Math.sin(t * 3.8) * 0.06;
+    }
+    for (const d of this.animParts.drones) {
+      d.position.y = 0.46 + Math.sin(t * 4.2) * 0.08;
+      d.rotation.y += dt * 2.1;
+    }
+  }
+
+  computeTargetPose(st, t, p) {
+    const style = this.spec?.combat?.style || 'melee_slash';
+    const rot = {
+      pelvis: [0, 0, 0],
+      spine: [0, 0, 0],
+      chest: [0, 0, 0],
+      head: [0, 0, 0],
+      shoulderL: [0.1, 0, 0.14],
+      elbowL: [-0.35, 0, 0],
+      handL: [0, 0, 0],
+      shoulderR: [0.1, 0, -0.14],
+      elbowR: [-0.35, 0, 0],
+      handR: [0, 0, 0],
+      hipL: [0, 0, 0.04],
+      kneeL: [0.05, 0, 0],
+      ankleL: [0, 0, 0],
+      hipR: [0, 0, -0.04],
+      kneeR: [0.05, 0, 0],
+      ankleR: [0, 0, 0],
+    };
+    let pelvisY = 0.94;
+    let pelvisZ = 0;
+
+    if (st === 'Idle') {
+      const b = Math.sin(t * 2.4);
+      const sw = Math.sin(t * 1.2);
+      pelvisY = 0.94 + b * 0.018;
+      rot.spine = [b * 0.035, sw * 0.08, 0];
+      rot.chest = [b * 0.04, sw * 0.06, 0];
+      rot.head = [-b * 0.03, -sw * 0.12, Math.sin(t * 1.6) * 0.03];
+      rot.shoulderR = [-0.28 + b * 0.05, 0.1, -0.22];
+      rot.elbowR = [-0.62, 0, 0];
+      rot.shoulderL = [0.08 - b * 0.04, -0.1, 0.22];
+      rot.elbowL = [-0.48, 0, 0];
+
+      if (style === 'ranged_rifle') {
+        rot.shoulderR = [-0.85, 0.22, -0.12];
+        rot.elbowR = [-0.55, 0, 0];
+        rot.shoulderL = [-0.75, -0.35, 0.15];
+        rot.elbowL = [-0.65, 0, 0];
+      } else if (style === 'ranged_bow') {
+        rot.spine = [0, 0.35, 0];
+        rot.head = [0, -0.32, 0];
+        rot.shoulderL = [-1.15, 0.2, 0.18];
+        rot.elbowL = [-0.2, 0, 0];
+        rot.shoulderR = [-0.8, -0.2, -0.18];
+        rot.elbowR = [-0.95, 0, 0];
+      }
+      return { rot, pelvisY, pelvisZ };
+    }
+
+    if (st === 'Run') {
+      const cyc = t * 10.5;
+      const s = Math.sin(cyc);
+      const c = Math.cos(cyc);
+      pelvisY = 0.91 + Math.abs(c) * 0.065;
+      rot.pelvis = [0.12, s * 0.16, 0];
+      rot.spine = [0.16, -s * 0.18, 0];
+      rot.chest = [0.08, -s * 0.14, 0];
+      rot.head = [-0.18, s * 0.1, 0];
+      rot.hipL = [s * 0.68, 0, 0.04];
+      rot.kneeL = [Math.max(0.08, -c * 0.72), 0, 0];
+      rot.hipR = [-s * 0.68, 0, -0.04];
+      rot.kneeR = [Math.max(0.08, c * 0.72), 0, 0];
+      rot.shoulderL = [-s * 0.58, 0, 0.22];
+      rot.elbowL = [-0.72, 0, 0];
+      rot.shoulderR = [s * 0.58 - 0.18, 0, -0.22];
+      rot.elbowR = [-0.72, 0, 0];
+      return { rot, pelvisY, pelvisZ };
+    }
+
+    // 3-PHASE ANATOMICAL COMBAT CHOREOGRAPHY:
+    // Phase 1 (0.00..0.28): Anticipation (coil hips/shoulders back)
+    // Phase 2 (0.28..0.58): Explosive Strike (snap forward, extend arm/weapon)
+    // Phase 3 (0.58..1.00): Smooth Recovery
+    let phaseWind = 0;
+    let phaseStrike = 0;
+    if (p < 0.28) {
+      phaseWind = Math.sin((p / 0.28) * Math.PI * 0.5);
+    } else if (p < 0.58) {
+      const k = (p - 0.28) / 0.30;
+      phaseWind = 1 - k;
+      phaseStrike = Math.sin(k * Math.PI * 0.5);
+    } else {
+      const k = 1 - (p - 0.58) / 0.42;
+      phaseStrike = k * k;
+    }
+
+    const isUlt = st === 'Ultimate';
+    const isS2 = st === 'Skill_02';
+    const amp = isUlt ? 1.42 : st === 'Skill_01' || isS2 ? 1.18 : 1.0;
+
+    if (style === 'caster_staff') {
+      // Raise staff skyward -> unleash magical pulse forward
+      pelvisY = 0.94 + (isUlt ? Math.sin(p * Math.PI) * 0.28 : phaseStrike * 0.06);
+      rot.spine = [-0.18 * phaseWind + 0.22 * phaseStrike, -0.3 * phaseWind + 0.35 * phaseStrike, 0];
+      rot.shoulderR = [-2.1 * phaseWind - 1.25 * phaseStrike, 0.15, -0.25 * amp];
+      rot.elbowR = [-0.25, 0, 0];
+      rot.shoulderL = [-1.45 * phaseWind - 0.9 * phaseStrike, -0.2, 0.35];
+      rot.elbowL = [-0.45, 0, 0];
+      return { rot, pelvisY, pelvisZ };
+    }
+
+    if (style === 'ranged_rifle' || style === 'ranged_bow') {
+      // Aim steady -> crisp shoulder kickback recoil / bow release
+      pelvisZ = -0.14 * phaseStrike;
+      rot.spine = [0.06 * phaseWind - 0.18 * phaseStrike, style === 'ranged_bow' ? 0.42 : 0.18, 0];
+      rot.head = [0.04, style === 'ranged_bow' ? -0.38 : -0.15, 0];
+      rot.shoulderL = [-1.35 - 0.22 * phaseStrike, 0.15, 0.15];
+      rot.elbowL = [-0.15, 0, 0];
+      rot.shoulderR = [-1.2 - 0.32 * phaseStrike, -0.18, -0.15];
+      rot.elbowR = [style === 'ranged_bow' ? -1.45 * phaseWind - 0.35 * phaseStrike : -0.55, 0, 0];
+      return { rot, pelvisY, pelvisZ };
+    }
+
+    // Melee / Dual-wield / Heavy slam choreography
+    if (isUlt) {
+      // Heroic high leap + earth-shattering slam!
+      const leap = p < 0.46 ? Math.sin((p / 0.46) * Math.PI * 0.85) : 0;
+      pelvisY = 0.94 + leap * 0.62 - phaseStrike * 0.16;
+      pelvisZ = phaseStrike * 0.26;
+      rot.pelvis = [0.22 * phaseStrike, -0.45 * phaseWind + 0.55 * phaseStrike, 0];
+      rot.spine = [-0.35 * phaseWind + 0.52 * phaseStrike, -0.4 * phaseWind + 0.5 * phaseStrike, 0];
+      rot.chest = [-0.22 * phaseWind + 0.32 * phaseStrike, -0.25 * phaseWind + 0.3 * phaseStrike, 0];
+      rot.shoulderR = [-2.55 * phaseWind + 0.55 * phaseStrike, 0.35 * phaseStrike, -0.42];
+      rot.elbowR = [-0.35 * phaseWind - 0.15 * phaseStrike, 0, 0];
+      rot.shoulderL = [-2.1 * phaseWind + 0.45 * phaseStrike, -0.3, 0.45];
+      rot.elbowL = [-0.45, 0, 0];
+      rot.hipL = [-0.45 * leap + 0.35 * phaseStrike, 0, 0.08];
+      rot.kneeL = [0.65 * leap + 0.45 * phaseStrike, 0, 0];
+      rot.hipR = [0.3 * leap - 0.38 * phaseStrike, 0, -0.08];
+      rot.kneeR = [0.4 * leap + 0.45 * phaseStrike, 0, 0];
+    } else {
+      // Crisp horizontal / diagonal cleave or thrust
+      pelvisY = 0.94 - 0.05 * phaseWind + 0.04 * phaseStrike;
+      pelvisZ = -0.08 * phaseWind + 0.18 * phaseStrike;
+      rot.pelvis = [0.06 * phaseStrike, -0.52 * phaseWind + 0.68 * phaseStrike, 0];
+      rot.spine = [-0.14 * phaseWind + 0.28 * phaseStrike, -0.42 * phaseWind + 0.55 * phaseStrike, 0];
+      rot.head = [-0.08 * phaseStrike, -0.35 * phaseStrike, 0];
+      rot.shoulderR = [-1.85 * phaseWind - 0.15 * phaseStrike, -0.5 * phaseWind + 1.15 * phaseStrike, -0.42 * amp];
+      rot.elbowR = [-0.85 * phaseWind - 0.15 * phaseStrike, 0, 0];
+      rot.handR = [0.35 * phaseStrike, 0, 0];
+      if (style === 'dual_melee' || isS2) {
+        rot.shoulderL = [-1.65 * phaseWind + 0.15 * phaseStrike, 0.5 * phaseWind - 1.05 * phaseStrike, 0.42 * amp];
+        rot.elbowL = [-0.65 * phaseWind - 0.15 * phaseStrike, 0, 0];
+      } else {
+        rot.shoulderL = [0.22 * phaseWind - 0.42 * phaseStrike, -0.25, 0.32];
+        rot.elbowL = [-0.75, 0, 0];
+      }
+      rot.hipL = [-0.28 * phaseStrike, 0, 0.06];
+      rot.hipR = [0.34 * phaseStrike, 0, -0.06];
+    }
+
+    return { rot, pelvisY, pelvisZ };
+  }
+}

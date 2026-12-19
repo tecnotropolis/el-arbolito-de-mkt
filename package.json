@@ -1,19 +1,23 @@
 {
   "name": "el-arbolito-de-mkt",
-  "version": "0.0.0",
+  "version": "2.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Marlon Pérez Gómez",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/obfuscate-dist.mjs",
     "start": "node server/index.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:proof": "node scripts/generate-authorship-proof.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
+    "javascript-obfuscator": "^5.12.1",
     "vite": "^8.4.3"
   },
   "dependencies": {

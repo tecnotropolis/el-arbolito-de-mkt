@@ -1,4 +1,5 @@
 import './styles/main.css';
+import './lords-battle/styles/darkPremiumMoba.css';
 import {
   BAUBLE_STYLES,
   BRANCH_PANTONE_PALETTE,
@@ -4180,8 +4181,11 @@ battleController = createChristmasBattleController({
     }
   },
   onToggleOpen: (isOpen) => {
-    treeScene.isPaused = Boolean(isOpen);
+    if (isOpen) treeScene.pauseRenderLoop();
+    else treeScene.resumeRenderLoop();
   },
+  pauseMainTree: () => treeScene.pauseRenderLoop(),
+  resumeMainTree: () => treeScene.resumeRenderLoop(),
   onOpenJefeSupremo: () => {
     openJefeSupremoModal();
   },

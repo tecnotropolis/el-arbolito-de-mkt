@@ -1,0 +1,926 @@
+/* ============================================================================
+   LORDS CHRISTMAS BATTLE — DARK PREMIUM MOBA DESIGN SYSTEM (AAA)
+   Palette:
+     Base:           Matte Obsidian (#07090E)
+     Glass Panels:   Titanium Glass (#121722 @ 86% + blur 14px)
+     Imperial Gold:  #D4AF37
+     Ally Energy:    Royal Blue (#1E5EFF) / Boreal Cyan (#00E5FF)
+     Rival Energy:   Magma Crimson (#9A272B) / Lava Flare (#FF3B00)
+   ============================================================================ */
+
+:root {
+  --lcb-obsidian: #07090e;
+  --lcb-titanium: rgba(18, 23, 34, 0.86);
+  --lcb-titanium-solid: #121722;
+  --lcb-gold: #d4af37;
+  --lcb-gold-soft: rgba(212, 175, 55, 0.38);
+  --lcb-gold-glow: rgba(212, 175, 55, 0.55);
+  --lcb-ally-blue: #1e5eff;
+  --lcb-ally-cyan: #00e5ff;
+  --lcb-rival-crimson: #9a272b;
+  --lcb-rival-magma: #ff3b00;
+  --lcb-text-main: #f4f7fc;
+  --lcb-text-muted: #9aa7bd;
+}
+
+/* --- BATTLE DIALOG DARK PREMIUM OVERRIDE --- */
+dialog.modal.modal--battle {
+  background: radial-gradient(ellipse at 50% 0%, #151d30 0%, #090d16 48%, #07090e 100%) !important;
+  border: 1.5px solid var(--lcb-gold-soft) !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(212, 175, 55, 0.32) !important;
+  color: var(--lcb-text-main);
+  width: min(1040px, calc(100vw - 16px)) !important;
+  max-height: min(94dvh, 900px) !important;
+}
+
+dialog.modal.modal--battle .battle-modal__inner {
+  background: transparent;
+}
+
+dialog.modal.modal--battle .lords-header {
+  background: linear-gradient(135deg, rgba(18, 23, 34, 0.92), rgba(10, 14, 24, 0.92));
+  border: 1px solid var(--lcb-gold-soft);
+  border-radius: 16px;
+  padding: 12px 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+
+dialog.modal.modal--battle .lords-eyebrow {
+  color: var(--lcb-gold) !important;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+dialog.modal.modal--battle .lords-title {
+  color: #ffffff !important;
+  letter-spacing: 0.06em;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85), 0 0 20px rgba(212, 175, 55, 0.25);
+}
+
+dialog.modal.modal--battle .lords-might-pill,
+dialog.modal.modal--battle .battle-wallet-pill {
+  background: var(--lcb-titanium) !important;
+  border: 1px solid var(--lcb-gold-soft) !important;
+  backdrop-filter: blur(14px);
+  color: #fff !important;
+}
+
+dialog.modal.modal--battle .battle-tabs {
+  background: rgba(7, 9, 14, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 14px;
+  padding: 5px;
+  gap: 6px;
+}
+
+dialog.modal.modal--battle .battle-tab {
+  background: rgba(18, 23, 34, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cfd8e8 !important;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+dialog.modal.modal--battle .battle-tab:hover {
+  border-color: var(--lcb-gold-soft) !important;
+  color: #fff !important;
+}
+
+dialog.modal.modal--battle .battle-tab.is-active {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(30, 94, 255, 0.34)) !important;
+  border-color: var(--lcb-gold) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 18px rgba(212, 175, 55, 0.32) !important;
+}
+
+dialog.modal.modal--battle .battle-tab--moba.is-active {
+  background: linear-gradient(135deg, var(--lcb-rival-crimson), var(--lcb-rival-magma)) !important;
+  border-color: var(--lcb-gold) !important;
+  box-shadow: 0 4px 20px rgba(255, 59, 0, 0.42) !important;
+}
+
+dialog.modal.modal--battle .battle-tab--heroes.is-active {
+  background: linear-gradient(135deg, #163b9c, #0284c7) !important;
+  border-color: var(--lcb-ally-cyan) !important;
+  box-shadow: 0 4px 20px rgba(0, 229, 255, 0.36) !important;
+}
+
+/* Vector Role Badge */
+.lcb-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--rb-col, #d4af37);
+  background: var(--rb-bg, rgba(212, 175, 55, 0.16));
+  border: 1px solid color-mix(in srgb, var(--rb-col, #d4af37) 58%, transparent);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.lcb-role-badge__ico {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Animated Gradient Stat Bars */
+.lcb-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lcb-stat-row {
+  display: grid;
+  grid-template-columns: 122px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #dce5f4;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.lcb-stat-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.lcb-stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+.lcb-stat-fill--dur { background: linear-gradient(90deg, #16a34a, #4ade80); }
+.lcb-stat-fill--atk { background: linear-gradient(90deg, #dc2626, #f97316, #facc15); }
+.lcb-stat-fill--ap  { background: linear-gradient(90deg, #1e5eff, #00e5ff, #a855f7); }
+.lcb-stat-fill--dif { background: linear-gradient(90deg, #b45309, #d4af37, #fef08a); }
+.lcb-stat-val {
+  text-align: right;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   MÓDULO 4: ESCAPARATE 360° AAA — "✨ HÉROES 3D" (16 HÉROES ARTICULADOS)
+   ============================================================================ */
+.lcb-showcase-root {
+  position: relative;
+  display: grid;
+  grid-template-columns: 236px 1fr 292px;
+  gap: 12px;
+  min-height: 540px;
+  height: min(68vh, 580px);
+  border-radius: 18px;
+  padding: 10px;
+  background: radial-gradient(ellipse at 50% 35%, #162139 0%, #0a0e18 58%, #07090e 100%);
+  border: 1.5px solid var(--lcb-gold-soft);
+  box-shadow: inset 0 0 60px rgba(0, 229, 255, 0.08), 0 18px 46px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+/* Left Panel: Filterable 16-Hero Roster */
+.lcb-roster-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--lcb-titanium);
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  border-radius: 14px;
+  padding: 9px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  min-height: 0;
+}
+.lcb-roster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--lcb-gold);
+}
+.lcb-role-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lcb-filter-chip {
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(7, 9, 14, 0.72);
+  color: #b4c0d4;
+  font-size: 0.64rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.lcb-filter-chip.is-active {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(30, 94, 255, 0.28));
+  border-color: var(--lcb-gold);
+  color: #fff;
+}
+.lcb-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  min-height: 0;
+}
+.lcb-hero-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 7px 7px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--h-col, #1e5eff) 20%, #0e1320), #090d16);
+  color: #f4f7fc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.lcb-hero-tile:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--h-col, #d4af37) 72%, #fff);
+}
+.lcb-hero-tile.is-selected {
+  border-color: var(--lcb-gold);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--h-col, #d4af37) 48%, transparent), inset 0 0 12px rgba(212, 175, 55, 0.18);
+}
+.lcb-hero-tile__num {
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: var(--lcb-gold);
+  opacity: 0.85;
+}
+.lcb-hero-tile__name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff;
+}
+.lcb-hero-tile__role {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--h-col, #00e5ff) 85%, #fff);
+}
+
+/* Center Stage: 360° 3D Studio Pedestal */
+.lcb-stage-col {
+  position: relative;
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  background: radial-gradient(circle at 50% 42%, #131c32 0%, #07090e 82%);
+  min-height: 360px;
+}
+.lcb-showcase-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.lcb-showcase-canvas:active { cursor: grabbing; }
+.lcb-stage-top-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--lcb-titanium);
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  backdrop-filter: blur(10px);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+.lcb-stage-action-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.lcb-action-btn {
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--lcb-titanium);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.lcb-action-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--lcb-ally-cyan);
+  box-shadow: 0 4px 14px rgba(0, 229, 255, 0.28);
+}
+.lcb-action-btn--ult {
+  background: linear-gradient(135deg, var(--lcb-rival-crimson), var(--lcb-rival-magma));
+  border-color: var(--lcb-gold);
+  box-shadow: 0 4px 16px rgba(255, 59, 0, 0.42);
+}
+
+/* Right Panel: Hero Details, Stats & Skill Kit */
+.lcb-details-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--lcb-titanium);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 14px;
+  padding: 12px 13px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow-y: auto;
+  min-height: 0;
+}
+.lcb-hero-name {
+  margin: 4px 0 0;
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.lcb-hero-title {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--lcb-gold);
+  font-weight: 700;
+}
+.lcb-hero-weapon {
+  margin: 0;
+  font-size: 0.71rem;
+  color: var(--lcb-text-muted);
+}
+.lcb-skills-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lcb-skill-card {
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: rgba(7, 9, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.lcb-skill-card:hover,
+.lcb-skill-card.is-active {
+  border-color: var(--lcb-gold);
+  background: rgba(24, 31, 48, 0.86);
+}
+.lcb-skill-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #fff;
+}
+.lcb-skill-key {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(212, 175, 55, 0.2);
+  border: 1px solid var(--lcb-gold-soft);
+  color: var(--lcb-gold);
+  font-size: 0.64rem;
+  font-weight: 900;
+}
+.lcb-skill-card p {
+  margin: 4px 0 0;
+  font-size: 0.69rem;
+  line-height: 1.32;
+  color: #c5d0e3;
+}
+.lcb-launch-arena-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--lcb-gold);
+  background: linear-gradient(135deg, var(--lcb-ally-blue), #0284c7);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(30, 94, 255, 0.42);
+}
+
+/* ============================================================================
+   MÓDULOS 5 & 6: VENTANA ÚNICA ARENA MOBA (100dvw x 100dvh) + CONTROLES ADAPTATIVOS
+   ============================================================================ */
+.lcb-arena-window {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  z-index: 9999;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--lcb-obsidian);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+.lcb-arena-window[hidden] {
+  display: none !important;
+}
+.lcb-arena-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Top-left Exit Button + Minimap */
+.lcb-arena-exit-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 20;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--lcb-gold-soft);
+  background: var(--lcb-titanium);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lcb-arena-exit-btn:hover {
+  border-color: var(--lcb-rival-magma);
+  background: rgba(154, 39, 43, 0.85);
+}
+
+.lcb-arena-minimap {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 42px);
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 15;
+  border-radius: 12px;
+  border: 1.5px solid var(--lcb-gold-soft);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* Top-Center Esports Scoreboard */
+.lcb-esports-scoreboard {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 18px;
+  border-radius: 14px;
+  background: var(--lcb-titanium);
+  border: 1.5px solid var(--lcb-gold-soft);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.lcb-sb-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+.lcb-sb-team--ally { color: var(--lcb-ally-cyan); }
+.lcb-sb-team--rival { color: #ff6b6b; }
+.lcb-sb-clock {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(7, 9, 14, 0.85);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--lcb-gold);
+  font-size: 0.82rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.lcb-sb-mode {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #a5f3fc;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(30, 94, 255, 0.25);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+}
+
+/* Top-Center Kill / Tower / Victory Epic Banner */
+.lcb-epic-banner {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  padding: 9px 24px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(7, 9, 14, 0.94), rgba(154, 39, 43, 0.9), rgba(7, 9, 14, 0.94));
+  border: 1.5px solid var(--lcb-gold);
+  color: #fff;
+  font-size: 0.96rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Floating Damage / Heal Numbers Layer */
+.lcb-float-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lcb-dmg-num {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 1.02rem;
+  font-weight: 900;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96);
+  animation: lcbDmgFloat 0.85s ease-out forwards;
+  white-space: nowrap;
+}
+@keyframes lcbDmgFloat {
+  0% { opacity: 1; transform: translate(-50%, -30%) scale(1.22); }
+  100% { opacity: 0; transform: translate(-50%, -185%) scale(0.9); }
+}
+
+/* --- MOBILE HORIZONTAL MULTI-TOUCH HUD --- */
+.lcb-mobile-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+}
+.lcb-mobile-hud[hidden] { display: none !important; }
+
+.lcb-touch-joystick {
+  position: absolute;
+  left: calc(max(18px, env(safe-area-inset-left)) + 8px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 8px);
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+.lcb-touch-joystick__base {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.14), rgba(18, 23, 34, 0.72));
+  border: 2px solid rgba(0, 229, 255, 0.52);
+  box-shadow: inset 0 0 22px rgba(30, 94, 255, 0.35);
+}
+.lcb-touch-joystick__knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0f2fe, var(--lcb-ally-cyan) 48%, var(--lcb-ally-blue) 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 18px rgba(0, 229, 255, 0.72);
+  pointer-events: none;
+}
+
+/* Ergonomic 95° Mobile Skill Arc (Bottom-Right) */
+.lcb-touch-arc {
+  position: absolute;
+  right: calc(max(16px, env(safe-area-inset-right)) + 8px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 6px);
+  width: 220px;
+  height: 205px;
+  pointer-events: none;
+}
+.lcb-arc-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 28%, rgba(28, 38, 60, 0.94), rgba(7, 9, 14, 0.95));
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(0, 229, 255, 0.65);
+  transition: transform 0.08s ease;
+}
+.lcb-arc-btn.is-pressed { transform: scale(0.9); filter: brightness(1.28); }
+.lcb-arc-btn.is-cooldown { filter: saturate(0.35) brightness(0.72); }
+
+/* Vertex Basic Attack + 95° Arc around it */
+.lcb-arc-btn--basic {
+  right: 2px;
+  bottom: 2px;
+  width: 82px;
+  height: 82px;
+  background: radial-gradient(circle at 35% 28%, #2563eb, #1e3a8a);
+  box-shadow: 0 0 24px rgba(30, 94, 255, 0.65), inset 0 0 0 2.5px var(--lcb-gold);
+}
+.lcb-arc-btn--q {
+  right: 102px;
+  bottom: 10px;
+  width: 60px;
+  height: 60px;
+}
+.lcb-arc-btn--e {
+  right: 84px;
+  bottom: 84px;
+  width: 60px;
+  height: 60px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 0 0 2px #c084fc;
+}
+.lcb-arc-btn--r {
+  right: 12px;
+  bottom: 106px;
+  width: 66px;
+  height: 66px;
+  background: radial-gradient(circle at 35% 28%, var(--lcb-rival-magma), var(--lcb-rival-crimson));
+  box-shadow: 0 0 24px rgba(255, 59, 0, 0.58), inset 0 0 0 2.5px var(--lcb-gold);
+}
+.lcb-arc-btn--heal {
+  right: 162px;
+  bottom: 66px;
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 2px #4ade80;
+}
+
+/* Shared SVG Cooldown Ring for both Mobile Arc and PC Dock */
+.lcb-cd-svg {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.lcb-cd-ring {
+  fill: none;
+  stroke: var(--lcb-gold);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.lcb-btn-ico { font-size: 1.4rem; line-height: 1; }
+.lcb-arc-btn--basic .lcb-btn-ico { font-size: 1.85rem; }
+.lcb-btn-lbl { font-size: 0.55rem; font-weight: 900; margin-top: 2px; color: #dbeafe; }
+.lcb-btn-cd {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 9, 14, 0.78);
+  color: var(--lcb-gold);
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- DESKTOP / WEB 100% KEYBOARD MOBA HUD (BOTTOM CENTER) --- */
+.lcb-desktop-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--lcb-titanium);
+  border: 1.5px solid var(--lcb-gold-soft);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+}
+.lcb-desktop-hud[hidden] { display: none !important; }
+
+.lcb-pc-hero-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 146px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+.lcb-pc-hero-name {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #fff;
+}
+.lcb-pc-hp-bar {
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(7, 9, 14, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.lcb-pc-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  transition: width 0.12s linear;
+}
+.lcb-pc-hp-text {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #a7f3d0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcb-pc-skills {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lcb-pc-skill {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(0, 229, 255, 0.45);
+  background: linear-gradient(165deg, #162036, #090d16);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.lcb-pc-skill--ult {
+  border-color: var(--lcb-gold);
+  background: linear-gradient(165deg, rgba(154, 39, 43, 0.85), #1a0a0e);
+  box-shadow: 0 0 16px rgba(255, 59, 0, 0.38);
+}
+.lcb-pc-skill.is-cooldown { filter: saturate(0.35) brightness(0.7); }
+.lcb-pc-key {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #07090e;
+  border: 1px solid var(--lcb-gold);
+  color: var(--lcb-gold);
+  font-size: 0.6rem;
+  font-weight: 900;
+}
+.lcb-pc-skill .lcb-btn-cd { border-radius: 11px; }
+.lcb-pc-wasd-hint {
+  font-size: 0.66rem;
+  color: #9aa7bd;
+  line-height: 1.35;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+.lcb-pc-wasd-hint kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  color: var(--lcb-gold);
+  font-weight: 800;
+}
+
+/* --- LANDSCAPE GUARD (MANDATORY MOBILE HORIZONTAL OVERLAY) --- */
+.lcb-landscape-guard {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 40%, #141c2f 0%, #07090e 85%);
+  text-align: center;
+  color: #fff;
+}
+.lcb-landscape-guard[hidden] { display: none !important; }
+.lcb-rotate-phone-ico {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lcb-titanium);
+  border: 2px solid var(--lcb-gold);
+  color: var(--lcb-gold);
+  animation: lcbRotateHint 2.1s ease-in-out infinite;
+  box-shadow: 0 0 28px rgba(212, 175, 55, 0.32);
+}
+@keyframes lcbRotateHint {
+  0%, 15% { transform: rotate(0deg); }
+  45%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* --- CONFIRM EXIT & MATCH RESULT MODAL INSIDE STANDALONE ARENA --- */
+.lcb-arena-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 9, 14, 0.78);
+  backdrop-filter: blur(8px);
+  padding: 18px;
+}
+.lcb-arena-modal[hidden] { display: none !important; }
+.lcb-arena-modal__card {
+  width: min(410px, 92%);
+  padding: 22px;
+  border-radius: 18px;
+  text-align: center;
+  background: var(--lcb-titanium);
+  border: 1.5px solid var(--lcb-gold);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78);
+}
+.lcb-arena-modal__card h3 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #fff;
+}
+.lcb-arena-modal__card p {
+  margin: 0 0 16px;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+.lcb-arena-modal__btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Responsive Showcase for smaller screens */
+@media (max-width: 860px) {
+  .lcb-showcase-root {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .lcb-stage-col {
+    height: 310px;
+    min-height: 310px;
+  }
+  .lcb-hero-grid {
+    grid-template-columns: repeat(4, minmax(105px, 1fr));
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .lcb-hero-tile {
+    flex: 0 0 118px;
+  }
+}

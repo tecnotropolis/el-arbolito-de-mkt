@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN NODE_ENV=production npm run build
 
 # Stage 2: Lean always-on production runtime (zero external runtime deps)
 FROM public.ecr.aws/docker/library/node:22-alpine AS runner
@@ -13,6 +13,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/COPYRIGHT.md ./COPYRIGHT.md
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
 
