@@ -610,6 +610,33 @@ async function loadInitialDb() {
             });
             adminAdjusted = true;
           }
+          if (!p.appliedBonuses.admin_private_1000_v4) {
+            p.hearts = (Number(p.hearts) || 0) + 1000;
+            p.appliedBonuses.admin_private_1000_v4 = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-adj1000-${Date.now()}`,
+              delta: 1000,
+              label: '✨ Recarga especial de Corazones (+1000 ❤️)',
+              createdAt: nowIso,
+            });
+            adminAdjusted = true;
+          }
+        }
+        if (
+          (p.id === 'usr-1797655915130-7dnh' || String(p.name || '').trim().toLowerCase() === 'catalina') &&
+          !p.appliedBonuses.catalina_bonus_1000_v1
+        ) {
+          p.hearts = (Number(p.hearts) || 0) + 1000;
+          p.appliedBonuses.catalina_bonus_1000_v1 = nowIso;
+          p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+          p.heartsHistory.unshift({
+            id: `h-cat1000-${Date.now()}`,
+            delta: 1000,
+            label: '🎁✨ Bono especial de Corazones (+1000 ❤️)',
+            createdAt: nowIso,
+          });
+          adminAdjusted = true;
         }
       }
       if (adminAdjusted) {
