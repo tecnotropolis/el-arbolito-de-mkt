@@ -164,7 +164,7 @@ export class HeroShowcase360 {
       powerPreference: 'high-performance',
       alpha: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -206,7 +206,7 @@ export class HeroShowcase360 {
     this.keyLight = new THREE.DirectionalLight('#fff2dd', 2.45);
     this.keyLight.position.set(3.8, 6.2, 4.4);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(512, 512);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 18;
     this.keyLight.shadow.camera.left = -3.2;

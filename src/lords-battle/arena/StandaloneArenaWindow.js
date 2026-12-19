@@ -424,7 +424,7 @@ export class StandaloneArenaWindow {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.85));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(w, h, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -443,7 +443,7 @@ export class StandaloneArenaWindow {
     const dir = new THREE.DirectionalLight('#fff2db', 2.05);
     dir.position.set(12, 24, 16);
     dir.castShadow = true;
-    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.mapSize.set(512, 512);
     dir.shadow.camera.left = -28;
     dir.shadow.camera.right = 28;
     dir.shadow.camera.top = 18;
@@ -1164,6 +1164,15 @@ export class StandaloneArenaWindow {
     this.exitModalOpen = typeof forceState === 'boolean' ? forceState : !this.exitModalOpen;
     this.el.exitModal.hidden = !this.exitModalOpen;
     this.controls.setPaused(this.exitModalOpen || this.pausedByGuard || !this.matchActive);
+    if (this.exitModalOpen) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (this.isOpen && !this.rafId) {
+      this.lastTime = performance.now();
+      this.loop(this.lastTime);
+    }
   }
 
   finishMatch(victory, message) {
@@ -1294,9 +1303,8 @@ export class StandaloneArenaWindow {
 
       this.updateFloatingBars();
       this.drawMinimap();
+      this.renderer?.render(this.scene, this.camera);
     }
-
-    this.renderer?.render(this.scene, this.camera);
   };
 
   cleanupSession(resumeMainTree = true) {

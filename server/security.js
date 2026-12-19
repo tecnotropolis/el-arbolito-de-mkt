@@ -42,7 +42,7 @@ const CSP_HEADER = [
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
-  "connect-src 'self' https://mi-arbol-de-navidad.up.railway.app wss://mi-arbol-de-navidad.up.railway.app ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://www.gstatic.com",
+  "connect-src 'self' blob: data: https://mi-arbol-de-navidad.up.railway.app wss://mi-arbol-de-navidad.up.railway.app ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://www.gstatic.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

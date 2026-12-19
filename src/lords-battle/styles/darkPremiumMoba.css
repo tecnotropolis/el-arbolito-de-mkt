@@ -870,8 +870,7 @@ dialog.modal.modal--battle .battle-tab--heroes.is-active {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(7, 9, 14, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 9, 14, 0.84);
   padding: 18px;
 }
 .lcb-arena-modal[hidden] { display: none !important; }

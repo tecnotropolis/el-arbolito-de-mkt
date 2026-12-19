@@ -3,9 +3,9 @@
   "author": "Marlon Pérez Gómez",
   "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
   "license": "UNLICENSED",
-  "generatedAtUtc": "2026-12-19T16:39:03.280Z",
+  "generatedAtUtc": "2026-12-19T16:51:16.294Z",
   "fileCount": 72,
-  "masterSha256": "f566ce305b7028d89ed780811961ef6139e52c712cd725eef299a40fd5d0d0b5",
+  "masterSha256": "c5979b5438ea86d8c745bebd4935cba118096b908dd11846719c99500dbe87bd",
   "files": {
     "COPYRIGHT.md": {
       "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
@@ -84,8 +84,8 @@
       "bytes": 198
     },
     "server/security.js": {
-      "sha256": "c762f3e4e13ea82bc0f0597b93ccb9e64d92ffd9a756d7b2c1d04b2d27c473c9",
-      "bytes": 9412
+      "sha256": "486555cbc71dd5b841072291c21a0b2317afa42034e7b7268e7cfa2debd4969a",
+      "bytes": 9424
     },
     "server/wsArena.js": {
       "sha256": "216a268833232fadb93f4ed0956b76e8e1e8e36d4821fa51e50e8283bcbcf1e0",
@@ -172,8 +172,8 @@
       "bytes": 2550
     },
     "src/lords-battle/arena/StandaloneArenaWindow.js": {
-      "sha256": "676af6f894ee93fbda7644654eeb279d14018438277199aadda428be5e6b28c8",
-      "bytes": 55213
+      "sha256": "96eeac895d5e0c9761da47200541004a5ed5f10f00eb10ff40886e06641d0e76",
+      "bytes": 55466
     },
     "src/lords-battle/arena/ValleyOfIceMap.js": {
       "sha256": "2ce55cf1627a53e00b3fd58388f784ffbd516c0c36cdaba42842b39c7d1076b9",
@@ -196,12 +196,12 @@
       "bytes": 5609
     },
     "src/lords-battle/showcase/HeroShowcase360.js": {
-      "sha256": "2e468d760b64ddfbb558de292c4569410d39fd97668a72b04a5bc6e6721ecd10",
+      "sha256": "839dcdd978acc59e1062bbb10a950c6be6786fc6e65f52cb051b66fe56951bcb",
       "bytes": 24516
     },
     "src/lords-battle/styles/darkPremiumMoba.css": {
-      "sha256": "633e69eb7d7d76b9b81fd86df9e78a521f4e061ea740b6d82a74e6dcb9f764e1",
-      "bytes": 24455
+      "sha256": "7360525abf486c0cd800592428ab0e8e7a4e92b0dff5d1529fc33881a1f1281e",
+      "bytes": 24425
     },
     "src/lords-battle/ui/roleBadges.js": {
       "sha256": "c156169d2655bba53515070b88c360bda5b2fdfc5e20ca77d1e11e435ff3399a",
