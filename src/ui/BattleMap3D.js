@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createGlowTexture } from '../scene/textures.js';
 
 function createSoftContactShadowTexture() {
@@ -280,6 +281,15 @@ export class BattleMap3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x16253e);
     this.scene.fog = new THREE.FogExp2(0x213452, 0.0115);
+
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTex;
+      pmrem.dispose();
+    } catch {
+      this.envTex = null;
+    }
 
     this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.25, 180);
     this.camera.position.set(0, 14.2, 18.8);

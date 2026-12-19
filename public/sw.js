@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-38';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-39';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -63,8 +63,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept real-time API, uploaded media streams (/uploads/), or service worker updates
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/') || url.pathname.endsWith('/sw.js')) return;
+  // Never intercept real-time API, WebSockets (/ws/), uploaded media streams (/uploads/), or service worker updates
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/') || url.pathname.startsWith('/uploads/') || url.pathname.endsWith('/sw.js')) return;
 
   const isHtmlNav =
     request.mode === 'navigate' ||

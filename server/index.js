@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachArenaWebSocket } from './wsArena.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3016,6 +3017,100 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  // 15F2. MOBA ARENA FINISH — Persist victory/participation ❤️ rewards, kills, towers, and rival territory damage
+  if (pathname === '/api/battle/arena-finish' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const player = dbState.participants.find((p) => p.id === body.userId);
+      if (!player) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para recibir recompensas de la Arena.' });
+      if (player.banned) return sendJson(res, 403, { ok: false, error: 'Cuenta suspendida.' });
+
+      const battle = ensureBattleState(player);
+      const now = Date.now();
+      const won = Boolean(body.won);
+      const kills = Math.max(0, Math.min(30, Number(body.kills) || 0));
+      const deaths = Math.max(0, Math.min(30, Number(body.deaths) || 0));
+      const towersDestroyed = Math.max(0, Math.min(4, Number(body.towersDestroyed) || 0));
+      const heroId = String(body.heroId || 'elf_noel').slice(0, 40);
+      const mode = body.mode === 'pvp' ? 'pvp' : 'ai';
+      const enemyName = String(body.enemyName || 'Campeón IA').slice(0, 40);
+
+      const lastRewardAt = Number(battle.lastArenaRewardAt) || 0;
+      const canReward = now - lastRewardAt >= 75000;
+      let rewardHearts = 0;
+      if (canReward) {
+        rewardHearts = won ? (mode === 'pvp' ? 35 : 25) : 10;
+        player.hearts = (Number(player.hearts) || 0) + rewardHearts;
+        battle.lastArenaRewardAt = now;
+      }
+
+      if (won) {
+        battle.stats.wins = (Number(battle.stats.wins) || 0) + 1;
+      } else {
+        battle.stats.losses = (Number(battle.stats.losses) || 0) + 1;
+      }
+      battle.stats.enemiesDestroyed = (Number(battle.stats.enemiesDestroyed) || 0) + kills;
+
+      let damagedTargetName = null;
+      let targetHpLeft = null;
+      if (won && body.targetParticipantId && body.targetParticipantId !== player.id) {
+        const rival = dbState.participants.find((p) => p.id === body.targetParticipantId && !p.banned);
+        if (rival) {
+          const rivalBattle = ensureBattleState(rival);
+          rivalBattle.territoryHp = Math.max(5, (Number(rivalBattle.territoryHp) || 100) - 15);
+          damagedTargetName = rival.name;
+          targetHpLeft = rivalBattle.territoryHp;
+        }
+      }
+
+      const nowIso = new Date(now).toISOString();
+      if (won) {
+        if (!Array.isArray(dbState.battleLogs)) dbState.battleLogs = [];
+        dbState.battleLogs.unshift({
+          id: `arena-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          attackerId: player.id,
+          attackerName: player.name,
+          defenderId: body.targetParticipantId || 'arena-ai',
+          defenderName: damagedTargetName || enemyName,
+          attackerWon: true,
+          hpDamage: damagedTargetName ? 15 : 0,
+          defenderHpAfter: targetHpLeft ?? 100,
+          lootHearts: rewardHearts,
+          forceSummary: `⚔️ Arena MOBA (${mode === 'pvp' ? '1v1 Vivo' : 'vs IA'}) · ${kills} K.O. · ${towersDestroyed} Torres`,
+          createdAt: nowIso,
+        });
+        if (dbState.battleLogs.length > 60) dbState.battleLogs.length = 60;
+
+        dbState.chat.unshift({
+          id: `chat-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          authorId: player.id,
+          authorName: player.name,
+          authorRole: 'member',
+          text: damagedTargetName
+            ? `⚔️🏆 ¡VICTORIA EN ARENA MOBA! @${player.name} derrotó en vivo al campeón de @${damagedTargetName} (${kills} K.O. · −15% HP al reino · +${rewardHearts} ❤️)! 🔥`
+            : `⚔️🏆 ¡VICTORIA EN ARENA MOBA! @${player.name} ganó una partida ${mode === 'pvp' ? '1v1 en vivo' : 'vs IA'} contra ${enemyName} (${kills} K.O. · +${rewardHearts} ❤️)! 🔥`,
+          mentions: damagedTargetName ? [player.name, damagedTargetName] : [player.name],
+          createdAt: nowIso,
+        });
+        if (dbState.chat.length > 180) dbState.chat.length = 180;
+      }
+
+      notifyAllClients('arena_finish', { playerId: player.id, won, rewardHearts });
+      sendJson(res, 200, {
+        ok: true,
+        won,
+        rewardHearts,
+        cooldownSkipped: !canReward,
+        damagedTargetName,
+        targetHpLeft,
+        snapshot: buildSanitizedSnapshot(player.id),
+      });
+    } catch (err) {
+      sendJson(res, err?.statusCode || 500, { ok: false, error: err?.message || 'Error guardando partida de Arena' });
+    }
+    return;
+  }
+
   // 15G. EL JEFE SUPREMO (2000 ❤️) — Destroys 5 kingdoms at once (0% HP), steals ALL gifts from 2 kingdoms, steals ALL hearts from 1 kingdom!
   if (pathname === '/api/battle/jefe-supremo' && req.method === 'POST') {
     try {
@@ -3905,10 +4000,12 @@ const server = http.createServer(async (req, res) => {
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
+attachArenaWebSocket(server);
+
 await loadInitialDb();
 
 server.listen(PORT, HOST, () => {
-  console.log(`[server] Mi Árbol de Navidad realtime server listening on http://${HOST}:${PORT}`);
+  console.log(`[server] Mi Árbol de Navidad realtime server (+ WS Arena) listening on http://${HOST}:${PORT}`);
 });
 
 function gracefulShutdown(signal) {

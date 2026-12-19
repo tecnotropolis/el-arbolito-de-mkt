@@ -1151,6 +1151,12 @@
           <button type="button" class="battle-tab is-active" role="tab" data-battle-tab="map" aria-selected="true">
             🗺️ Reino
           </button>
+          <button type="button" class="battle-tab battle-tab--moba" role="tab" data-battle-tab="arena" aria-selected="false">
+            ⚔️ Arena MOBA
+          </button>
+          <button type="button" class="battle-tab battle-tab--heroes" role="tab" data-battle-tab="heroes" aria-selected="false">
+            ✨ Héroes 3D
+          </button>
           <button type="button" class="battle-tab" role="tab" data-battle-tab="garden" aria-selected="false">
             💩 Jardín +100 ❤️
             <span id="battle-garden-ready-dot" class="battle-tab-dot" hidden></span>
@@ -1189,6 +1195,12 @@
 
             <!-- Bottom Sculpted Medieval-Gold Lords Mobile Quick Dock -->
             <div class="lords-map-dock" role="toolbar" aria-label="Accesos rápidos del reino">
+              <button type="button" class="lords-dock-btn lords-dock-btn--moba" data-dock-action="arena" title="Entrar a la Arena MOBA en Vivo">
+                <span class="lords-dock-ico">⚔️</span>
+              </button>
+              <button type="button" class="lords-dock-btn" data-dock-action="heroes" title="Vitrina de Héroes 3D">
+                <span class="lords-dock-ico">✨</span>
+              </button>
               <button type="button" class="lords-dock-btn" data-dock-action="warlog" title="Reportes de Guerra">
                 <span class="lords-dock-ico">✉️</span>
                 <span id="battle-dock-war-badge" class="lords-dock-badge" hidden>0</span>
@@ -1199,9 +1211,6 @@
               </button>
               <button type="button" class="lords-dock-btn" data-dock-action="armory" title="Armería y Tropas">
                 <span class="lords-dock-ico">🎒</span>
-              </button>
-              <button type="button" class="lords-dock-btn" data-dock-action="center-me" title="Mi Castillo">
-                <span class="lords-dock-ico">🛡️</span>
               </button>
               <button type="button" class="lords-dock-btn lords-dock-btn--castle" data-dock-action="back-tree" title="Volver a mi Árbol 3D">
                 <span class="lords-dock-ico">🏰</span>
@@ -1216,12 +1225,128 @@
           <div id="battle-selected-territory" class="battle-target-card"></div>
         </section>
 
-        <!-- TAB 2: JARDÍN DIARIO DE POPÓ (+100 ❤️ CADA 6 HORAS) -->
+        <!-- TAB 2: ARENA MOBA EN VIVO ESTILO MOBILE LEGENDS -->
+        <section id="battle-panel-arena" class="battle-panel" hidden>
+          <div class="moba-lobby-bar">
+            <div class="moba-lobby-selects">
+              <label class="moba-select-field">
+                <span>Tu Héroe 3D</span>
+                <select id="moba-hero-select"></select>
+              </label>
+              <label class="moba-select-field">
+                <span>Reino Rival (IA)</span>
+                <select id="moba-rival-select"></select>
+              </label>
+            </div>
+            <div class="moba-lobby-actions">
+              <button type="button" id="btn-moba-play-ai" class="btn-primary moba-btn-play">
+                ⚔️ Jugar Ahora vs IA
+              </button>
+              <button type="button" id="btn-moba-find-pvp" class="btn-secondary moba-btn-pvp">
+                ⚡ Duelo 1v1 en Vivo
+              </button>
+              <span id="moba-ws-status" class="moba-ws-pill">🟢 Arena Lista</span>
+            </div>
+          </div>
+
+          <div class="moba-stage-wrap">
+            <canvas id="moba-arena-canvas" class="moba-arena-canvas" aria-label="Arena MOBA 3D jugable estilo Mobile Legends"></canvas>
+
+            <!-- Top-left Minimap -->
+            <canvas id="moba-minimap-canvas" class="moba-minimap" width="136" height="58" aria-label="Minimapa táctico"></canvas>
+
+            <!-- Top-center Scoreboard & Timer -->
+            <div class="moba-top-hud">
+              <span class="moba-score-pill moba-score-pill--blue">🟦 <strong id="moba-kills-val">0</strong> K.O.</span>
+              <span id="moba-timer-val" class="moba-timer-pill">00:00</span>
+              <span class="moba-score-pill moba-score-pill--red">🟥 <strong id="moba-deaths-val">0</strong> Bajas</span>
+            </div>
+
+            <!-- Live Kill / Tower Banner -->
+            <div id="moba-arena-banner" class="moba-arena-banner" hidden></div>
+
+            <!-- Floating Damage Numbers Layer -->
+            <div id="moba-float-layer" class="moba-float-layer" aria-hidden="true"></div>
+
+            <!-- Bottom-Left Virtual Analog Joystick (Touch + Mouse) -->
+            <div id="moba-joystick" class="moba-joystick" aria-label="Joystick de movimiento">
+              <div class="moba-joystick__ring"></div>
+              <div id="moba-joystick-knob" class="moba-joystick__knob"></div>
+            </div>
+
+            <!-- Bottom-Right Mobile Legends Curved Skill Arc -->
+            <div class="moba-skill-arc" role="toolbar" aria-label="Habilidades de combate">
+              <button type="button" class="moba-skill-btn moba-skill-btn--regen" data-moba-skill="regen" title="Curar HP (F)">
+                <span class="moba-skill-ico">💚</span>
+                <span class="moba-skill-lbl">Curar</span>
+                <span class="moba-skill-cd" hidden></span>
+              </button>
+              <button type="button" class="moba-skill-btn moba-skill-btn--s1" data-moba-skill="s1" title="Habilidad 1 (Q / 1)">
+                <span class="moba-skill-ico" id="moba-s1-ico">⚡</span>
+                <span class="moba-skill-lbl" id="moba-s1-lbl">Hab. 1</span>
+                <span class="moba-skill-cd" hidden></span>
+              </button>
+              <button type="button" class="moba-skill-btn moba-skill-btn--s2" data-moba-skill="s2" title="Habilidad 2 (E / 2)">
+                <span class="moba-skill-ico" id="moba-s2-ico">🛡️</span>
+                <span class="moba-skill-lbl" id="moba-s2-lbl">Hab. 2</span>
+                <span class="moba-skill-cd" hidden></span>
+              </button>
+              <button type="button" class="moba-skill-btn moba-skill-btn--ult" data-moba-skill="ult" title="Ultimate (R / 3)">
+                <span class="moba-skill-ico" id="moba-ult-ico">☄️</span>
+                <span class="moba-skill-lbl" id="moba-ult-lbl">ULT</span>
+                <span class="moba-skill-cd" hidden></span>
+              </button>
+              <button type="button" class="moba-skill-btn moba-skill-btn--basic" data-moba-skill="basic" title="Ataque Básico (Espacio)">
+                <span class="moba-skill-ico">⚔️</span>
+                <span class="moba-skill-lbl">Atacar</span>
+              </button>
+            </div>
+
+            <!-- Match Start / End Overlay -->
+            <div id="moba-result-overlay" class="moba-result-overlay">
+              <div class="moba-result-card">
+                <p id="moba-result-eyebrow" class="moba-result-eyebrow">⚔️ ARENA MOBA NAVIDEÑA</p>
+                <h3 id="moba-result-title" class="moba-result-title">¡Destruye la Torre y el Nexo Rival!</h3>
+                <p id="moba-result-desc" class="moba-result-desc">
+                  Usa el joystick izquierdo (o WASD) para moverte y los botones derechos (o Q/E/R/Espacio) para lanzar tus poderes y Ultimate. ¡Gana +25 ❤️ por victoria (+35 ❤️ en 1v1 en vivo)!
+                </p>
+                <div class="moba-result-btns">
+                  <button type="button" id="btn-moba-overlay-start" class="btn-primary">⚔️ ¡Entrar a la Arena!</button>
+                  <button type="button" id="btn-moba-overlay-heroes" class="btn-secondary">✨ Cambiar Héroe 3D</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="moba-controls-hint">
+            📱 Móvil: pulgar izquierdo mueve · pulgar derecho ataca y lanza Ultimate · 💻 PC: <code>WASD</code> mover · <code>Espacio</code> atacar · <code>Q / E / R</code> poderes · <code>F</code> curar
+          </p>
+        </section>
+
+        <!-- TAB 3: VITRINA DE HÉROES 3D ESTILO MOBILE LEGENDS -->
+        <section id="battle-panel-heroes" class="battle-panel" hidden>
+          <div class="mlbb-showcase-grid">
+            <div class="mlbb-stage-col">
+              <div class="mlbb-stage-box">
+                <canvas id="hero-showcase-canvas" class="mlbb-showcase-canvas" aria-label="Vitrina 3D giratoria de Héroes"></canvas>
+                <span class="mlbb-drag-badge">🔄 Arrastra para girar 360°</span>
+                <div class="mlbb-demo-bar">
+                  <button type="button" class="mlbb-demo-btn" data-hero-demo="attack">⚔️ Ataque</button>
+                  <button type="button" class="mlbb-demo-btn" data-hero-demo="skill">⚡ Habilidad</button>
+                  <button type="button" class="mlbb-demo-btn mlbb-demo-btn--ult" data-hero-demo="ult">🔥 Ultimate</button>
+                </div>
+              </div>
+            </div>
+            <div class="mlbb-info-col" id="hero-showcase-info"></div>
+          </div>
+          <div id="hero-showcase-strip" class="mlbb-hero-strip" role="listbox" aria-label="Seleccionar héroe 3D"></div>
+        </section>
+
+        <!-- TAB 4: JARDÍN DIARIO DE POPÓ (+100 ❤️ CADA HORA) -->
         <section id="battle-panel-garden" class="battle-panel" hidden>
           <div id="battle-garden-card" class="battle-garden-card"></div>
         </section>
 
-        <!-- TAB 3: ARMERÍA BARATA DE CORAZONES -->
+        <!-- TAB 5: ARMERÍA BARATA DE CORAZONES -->
         <section id="battle-panel-armory" class="battle-panel" hidden>
           <p class="drawer__sub" style="margin:0 0 10px">
             Recluta tropas de ataque (pueden morir en combate) y torres de autodefensa para blindar tu castillo. ¡Desde 10 ❤️!
@@ -1229,7 +1354,7 @@
           <div id="battle-armory-grid" class="battle-armory-grid"></div>
         </section>
 
-        <!-- TAB 4: RANKING Y REGISTRO DE BATALLAS -->
+        <!-- TAB 6: RANKING Y REGISTRO DE BATALLAS -->
         <section id="battle-panel-warlog" class="battle-panel" hidden>
           <p class="option-group__label" style="margin-bottom:6px">🏆 Ranking de Conquistadores</p>
           <div id="battle-ranking-list" class="battle-ranking-list"></div>

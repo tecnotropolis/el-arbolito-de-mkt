@@ -184,9 +184,39 @@ function attachSmoothSkinWeights(geometry, rigType = 'biped') {
 }
 
 /**
- * Loads and caches a watertight volumetric hyper-realistic 3D character .glb once per session,
- * returning a freshly rigged THREE.SkinnedMesh group with an 8-bone skeleton for fluid Pixar-like
- * limb, head, torso, wing, and hat articulation at 60fps!
+ * Injects a lightweight Mobile Legends–style Fresnel Rim-Light into any MeshStandardMaterial
+ * so every 3D character pops with a crisp luminous studio edge outline at zero extra draw calls.
+ */
+export function applyMlbbRimShader(material, rimHex = 0xffd578, rimPower = 2.6, rimStrength = 0.72) {
+  if (!material || material.userData?.mlbbRimApplied) return material;
+  const rimColor = new THREE.Color(rimHex);
+  material.userData = { ...(material.userData || {}), mlbbRimApplied: true, rimColor, rimStrength };
+  material.customProgramCacheKey = () => `mlbb_rim_${rimColor.getHexString()}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRimColor = { value: rimColor };
+    shader.uniforms.uRimPower = { value: rimPower };
+    shader.uniforms.uRimStrength = { value: rimStrength };
+    shader.fragmentShader =
+      `uniform vec3 uRimColor;\nuniform float uRimPower;\nuniform float uRimStrength;\n` +
+      shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `
+        vec3 mlbbN = normalize(normal);
+        vec3 mlbbV = normalize(vViewPosition);
+        float mlbbRim = pow(1.0 - clamp(abs(dot(mlbbN, mlbbV)), 0.0, 1.0), uRimPower);
+        gl_FragColor.rgb += uRimColor * (mlbbRim * uRimStrength);
+        #include <dithering_fragment>
+        `
+      );
+  };
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
+ * Loads and caches a watertight volumetric PBR 3D character .glb once per session,
+ * returning a freshly rigged THREE.SkinnedMesh group with an 8-bone skeleton, full PBR
+ * normal/metallicRoughness/emissive maps, and MLBB Fresnel Rim-Light shader at 60fps!
  */
 function loadRiggedHyperCharacter(
   url,
@@ -194,7 +224,9 @@ function loadRiggedHyperCharacter(
     targetHeight = 0.9,
     roughness = 0.68,
     metalness = 0.06,
-    emissiveIntensity = 0.28,
+    emissiveIntensity = 1.35,
+    rimColor = 0xffd584,
+    rimStrength = 0.62,
     elfId = '',
     rigType = 'biped',
   } = {}
@@ -232,18 +264,33 @@ function loadRiggedHyperCharacter(
       let mat;
       if (child.material) {
         mat = child.material.clone();
-        mat.roughness = roughness;
-        mat.metalness = metalness;
+        const hasPbrMaps = Boolean(mat.normalMap || mat.roughnessMap || mat.metalnessMap);
         if (mat.map) {
           mat.map.colorSpace = THREE.SRGBColorSpace;
           mat.map.anisotropy = 4;
-          mat.emissive = new THREE.Color(0xffffff);
-          mat.emissiveMap = mat.map;
-          mat.emissiveIntensity = emissiveIntensity;
         }
+        if (hasPbrMaps) {
+          // Preserve our AAA glTF 2.0 PBR maps (normal, metallicRoughness, selective emissive)!
+          mat.envMapIntensity = 1.48;
+          if (mat.emissiveMap) {
+            mat.emissive = new THREE.Color(0xffffff);
+            mat.emissiveIntensity = emissiveIntensity;
+          }
+        } else {
+          mat.roughness = roughness;
+          mat.metalness = metalness;
+          mat.envMapIntensity = 1.25;
+          if (mat.map) {
+            mat.emissive = new THREE.Color(0xffffff);
+            mat.emissiveMap = mat.map;
+            mat.emissiveIntensity = 0.22;
+          }
+        }
+        applyMlbbRimShader(mat, rimColor, 2.55, rimStrength);
         mat.needsUpdate = true;
       } else {
         mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness, metalness });
+        applyMlbbRimShader(mat, rimColor, 2.55, rimStrength);
       }
 
       const skinned = new THREE.SkinnedMesh(geom, mat);
@@ -257,6 +304,113 @@ function loadRiggedHyperCharacter(
 
     return { container, bones: named, rigType };
   });
+}
+
+/**
+ * Shared AAA 3D Hero loader for Hero Showcase 3D & MOBA Arena 3D.
+ */
+export function loadMlbbHero3D(heroConfig, { targetHeight = 1.85, rimStrength = 0.82 } = {}) {
+  return loadRiggedHyperCharacter(heroConfig.glbUrl, {
+    targetHeight,
+    rimColor: heroConfig.rimHex || 0xffd578,
+    rimStrength,
+    emissiveIntensity: 1.55,
+    elfId: heroConfig.id,
+    rigType: heroConfig.rigType || 'biped',
+  });
+}
+
+/**
+ * Fluid 8-bone procedural combat & showcase animation controller (idle, run, attack, skill, ult, victory, stun).
+ */
+export function animateHeroBones(bones, rigType, state, t, actionProgress = 0) {
+  if (!bones) return;
+  const { hips, spine, head, hatTip, leftArm, rightArm, leftLeg, rightLeg } = bones;
+
+  // Reset rotations smoothly
+  hips.position.y = rigType === 'fairy' ? 0.28 : rigType === 'quadruped' ? 0.34 : 0.25;
+  hips.rotation.set(0, 0, 0);
+  spine.rotation.set(0, 0, 0);
+  head.rotation.set(0, 0, 0);
+  hatTip.rotation.set(0, 0, 0);
+  leftArm.rotation.set(0, 0, 0);
+  rightArm.rotation.set(0, 0, 0);
+  leftLeg.rotation.set(0, 0, 0);
+  rightLeg.rotation.set(0, 0, 0);
+
+  if (state === 'run') {
+    const stride = t * 11.5;
+    const s = Math.sin(stride);
+    const c = Math.cos(stride);
+    hips.position.y += Math.abs(c) * 0.032;
+    hips.rotation.y = s * 0.14;
+    spine.rotation.x = 0.14;
+    spine.rotation.y = -s * 0.16;
+    head.rotation.x = -0.08;
+    hatTip.rotation.x = -0.18 + Math.sin(stride - 0.8) * 0.18;
+    if (rigType === 'fairy') {
+      leftArm.rotation.y = -0.35 - Math.sin(t * 16) * 0.42;
+      rightArm.rotation.y = 0.35 + Math.sin(t * 16) * 0.42;
+      leftLeg.rotation.x = s * 0.32;
+      rightLeg.rotation.x = -s * 0.32;
+    } else if (rigType === 'quadruped') {
+      leftArm.rotation.x = s * 0.55;
+      rightArm.rotation.x = -s * 0.55;
+      leftLeg.rotation.x = -s * 0.55;
+      rightLeg.rotation.x = s * 0.55;
+    } else {
+      leftLeg.rotation.x = s * 0.52;
+      rightLeg.rotation.x = -s * 0.52;
+      leftArm.rotation.x = -s * 0.46;
+      rightArm.rotation.x = s * 0.46;
+    }
+    return;
+  }
+
+  if (state === 'attack' || state === 'skill' || state === 'ult') {
+    const p = Math.max(0, Math.min(1, actionProgress));
+    const swing = Math.sin(p * Math.PI);
+    const amp = state === 'ult' ? 1.45 : state === 'skill' ? 1.2 : 0.9;
+    hips.position.y += swing * (state === 'ult' ? 0.16 : 0.05);
+    spine.rotation.x = -0.12 + swing * 0.34 * amp;
+    spine.rotation.y = Math.sin(p * Math.PI * 2) * 0.36 * amp;
+    head.rotation.x = -swing * 0.14;
+    hatTip.rotation.x = -swing * 0.25;
+    if (rigType === 'fairy') {
+      leftArm.rotation.y = -0.6 - swing * 0.65;
+      rightArm.rotation.y = 0.6 + swing * 0.65;
+    } else {
+      rightArm.rotation.x = -swing * 1.15 * amp;
+      rightArm.rotation.z = swing * 0.32;
+      leftArm.rotation.x = -swing * 0.55 * amp;
+    }
+    return;
+  }
+
+  if (state === 'stun') {
+    const wob = Math.sin(t * 18);
+    spine.rotation.z = wob * 0.18;
+    head.rotation.z = -wob * 0.26;
+    head.rotation.x = 0.22;
+    return;
+  }
+
+  // Heroic MLBB breathing idle
+  const breath = Math.sin(t * 2.6);
+  const sway = Math.sin(t * 1.35);
+  hips.position.y += breath * 0.012;
+  spine.rotation.x = breath * 0.04;
+  spine.rotation.y = sway * 0.08;
+  head.rotation.y = -sway * 0.12;
+  head.rotation.z = Math.sin(t * 1.8) * 0.04;
+  hatTip.rotation.z = Math.sin(t * 2.2 - 0.6) * 0.08;
+  if (rigType === 'fairy') {
+    leftArm.rotation.y = -0.25 - Math.sin(t * 7.2) * 0.26;
+    rightArm.rotation.y = 0.25 + Math.sin(t * 7.2) * 0.26;
+  } else {
+    leftArm.rotation.z = -0.06 - breath * 0.04;
+    rightArm.rotation.z = 0.06 + breath * 0.04;
+  }
 }
 
 /**
@@ -446,7 +600,9 @@ function buildHyperCharacterRig({
     targetHeight,
     roughness,
     metalness,
-    emissiveIntensity,
+    emissiveIntensity: 1.35,
+    rimColor: auraColor || spec.accentHex || 0xffd98a,
+    rimStrength: auraColor ? 0.72 : 0.48,
     elfId: spec.id,
     rigType,
   })

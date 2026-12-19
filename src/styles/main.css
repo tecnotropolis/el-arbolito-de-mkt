@@ -6044,6 +6044,627 @@ dialog.modal.modal--boss {
   }
 }
 
+/* =========================================================================
+   MOBILE LEGENDS: HERO SHOWCASE 3D + PLAYABLE MOBA ARENA (v2026-39)
+   ========================================================================= */
+.battle-tab--moba {
+  background: linear-gradient(135deg, rgba(255, 118, 38, 0.24), rgba(229, 45, 39, 0.24)) !important;
+  border-color: rgba(255, 198, 92, 0.58) !important;
+  color: #ffe9b3 !important;
+}
+.battle-tab--moba.is-active {
+  background: linear-gradient(135deg, #f97316, #dc2626) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 18px rgba(249, 115, 22, 0.45);
+}
+.battle-tab--heroes {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.24)) !important;
+  border-color: rgba(147, 197, 253, 0.5) !important;
+  color: #dbeafe !important;
+}
+.battle-tab--heroes.is-active {
+  background: linear-gradient(135deg, #0ea5e9, #9333ea) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 18px rgba(147, 51, 234, 0.45);
+}
+.lords-dock-btn--moba {
+  background: radial-gradient(circle at 35% 25%, #ff8b3d, #b91c1c) !important;
+  border-color: #fde047 !important;
+}
+
+/* --- HERO SHOWCASE 3D --- */
+.mlbb-showcase-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.05fr) minmax(260px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.mlbb-stage-box {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  min-height: 320px;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 38%, #1e2d52 0%, #0d1428 65%, #070b16 100%);
+  border: 1.5px solid rgba(255, 212, 122, 0.42);
+  box-shadow: inset 0 0 42px rgba(56, 189, 248, 0.16), 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.mlbb-showcase-canvas {
+  display: block;
+  width: 100%;
+  height: 320px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.mlbb-showcase-canvas:active { cursor: grabbing; }
+.mlbb-drag-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(8, 13, 26, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  pointer-events: none;
+}
+.mlbb-demo-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.mlbb-demo-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(12, 20, 38, 0.84);
+  color: #f8fafc;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.mlbb-demo-btn:hover { background: rgba(34, 52, 92, 0.94); transform: translateY(-1px); }
+.mlbb-demo-btn--ult {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.88), rgba(220, 38, 38, 0.88));
+  border-color: #fde047;
+}
+
+.mlbb-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(16, 24, 44, 0.94), rgba(10, 15, 28, 0.96));
+  border: 1.5px solid rgba(255, 212, 122, 0.34);
+}
+.mlbb-role-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.mlbb-role-pill, .mlbb-spec-pill, .mlbb-own-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+.mlbb-own-pill.is-owned {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fef08a;
+}
+.mlbb-hero-name {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.01em;
+}
+.mlbb-hero-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+.mlbb-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mlbb-stat-row {
+  display: grid;
+  grid-template-columns: 98px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+}
+.mlbb-stat-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.mlbb-stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.mlbb-skill-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.mlbb-skill-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.mlbb-skill-tab.is-active {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(249, 115, 22, 0.28));
+  border-color: #fde047;
+  color: #fff;
+}
+.mlbb-skill-tab__ico { font-size: 1.25rem; line-height: 1; }
+.mlbb-skill-tab small { font-size: 0.64rem; font-weight: 800; }
+.mlbb-skill-detail {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(7, 11, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mlbb-skill-detail__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  color: #fff;
+}
+.mlbb-cd-chip {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fde047;
+}
+.mlbb-skill-detail p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: #cbd5e1;
+}
+.mlbb-play-cta {
+  width: 100%;
+  padding: 11px 14px !important;
+  font-weight: 900 !important;
+  background: linear-gradient(135deg, #f97316, #dc2626) !important;
+  border: 1.5px solid #fde047 !important;
+  box-shadow: 0 6px 20px rgba(249, 115, 22, 0.42);
+}
+
+.mlbb-hero-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 4px;
+  scrollbar-width: thin;
+}
+.mlbb-portrait-card {
+  position: relative;
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(14, 20, 36, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.mlbb-portrait-card img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+.mlbb-portrait-card.is-selected {
+  border-color: var(--hero-accent, #fde047);
+  transform: translateY(-3px);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--hero-accent, #fde047) 55%, transparent);
+}
+.mlbb-portrait-name {
+  margin-top: 4px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #f1f5f9;
+  text-align: center;
+  line-height: 1.15;
+}
+.mlbb-portrait-crown {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 0.72rem;
+  background: rgba(0, 0, 0, 0.72);
+  border-radius: 999px;
+  padding: 1px 4px;
+}
+
+/* --- PLAYABLE MOBA ARENA 3D --- */
+.moba-lobby-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 26, 48, 0.94), rgba(34, 18, 34, 0.92));
+  border: 1px solid rgba(255, 212, 122, 0.34);
+}
+.moba-lobby-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 280px;
+}
+.moba-select-field {
+  flex: 1 1 135px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.moba-select-field select {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(8, 13, 24, 0.9);
+  border: 1px solid rgba(255, 212, 122, 0.42);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.moba-lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.moba-btn-play {
+  padding: 8px 14px !important;
+  font-size: 0.82rem !important;
+  font-weight: 900 !important;
+  background: linear-gradient(135deg, #f97316, #dc2626) !important;
+  border: 1.5px solid #fde047 !important;
+}
+.moba-btn-pvp {
+  padding: 8px 12px !important;
+  font-size: 0.8rem !important;
+  font-weight: 800 !important;
+}
+.moba-ws-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #86efac;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.moba-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: min(62vh, 450px);
+  min-height: 330px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 212, 122, 0.48);
+  background: #0c1528;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.moba-arena-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.moba-minimap {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.moba-top-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(8, 13, 26, 0.84);
+  border: 1px solid rgba(255, 212, 122, 0.42);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fff;
+  pointer-events: none;
+}
+.moba-timer-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+.moba-arena-banner {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(10, 14, 28, 0.92), rgba(40, 16, 22, 0.92));
+  border: 1.5px solid #fde047;
+  font-size: 0.86rem;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 6;
+}
+.moba-float-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.moba-dmg-pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 0.92rem;
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  animation: mobaDmgRise 0.8s ease-out forwards;
+  white-space: nowrap;
+}
+@keyframes mobaDmgRise {
+  0% { opacity: 1; transform: translate(-50%, -40%) scale(1.18); }
+  100% { opacity: 0; transform: translate(-50%, -170%) scale(0.92); }
+}
+
+/* Left Virtual Analog Joystick */
+.moba-joystick {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  z-index: 8;
+  cursor: pointer;
+}
+.moba-joystick__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.14), rgba(10, 18, 34, 0.62));
+  border: 2px solid rgba(125, 211, 252, 0.55);
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.28);
+}
+.moba-joystick__knob {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0f2fe, #38bdf8 55%, #0284c7 100%);
+  border: 2px solid #fff;
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.65);
+  pointer-events: none;
+  transition: transform 0.04s linear;
+}
+
+/* Right Mobile Legends Curved Skill Arc */
+.moba-skill-arc {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 186px;
+  height: 172px;
+  z-index: 8;
+  pointer-events: none;
+}
+.moba-skill-btn {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 224, 130, 0.78);
+  background: radial-gradient(circle at 35% 30%, rgba(36, 52, 92, 0.94), rgba(12, 18, 34, 0.94));
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: transform 0.1s ease, filter 0.15s ease;
+  overflow: hidden;
+}
+.moba-skill-btn.is-pressed { transform: scale(0.9); filter: brightness(1.3); }
+.moba-skill-btn.is-cooldown { filter: grayscale(0.75) brightness(0.7); }
+.moba-skill-ico { font-size: 1.25rem; line-height: 1; }
+.moba-skill-lbl { font-size: 0.56rem; font-weight: 800; margin-top: 2px; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moba-skill-cd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 20, 0.76);
+  color: #fde047;
+  font-size: 1.12rem;
+  font-weight: 900;
+}
+.moba-skill-btn--basic {
+  right: 2px;
+  bottom: 2px;
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle at 35% 30%, #f97316, #b91c1c);
+  border-color: #fde047;
+}
+.moba-skill-btn--basic .moba-skill-ico { font-size: 1.65rem; }
+.moba-skill-btn--s1 {
+  right: 84px;
+  bottom: 8px;
+  width: 54px;
+  height: 54px;
+  border-color: #38bdf8;
+}
+.moba-skill-btn--s2 {
+  right: 68px;
+  bottom: 72px;
+  width: 54px;
+  height: 54px;
+  border-color: #c084fc;
+}
+.moba-skill-btn--ult {
+  right: 6px;
+  bottom: 92px;
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(circle at 35% 30%, #f59e0b, #be123c);
+  border-color: #fef08a;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.55);
+}
+.moba-skill-btn--regen {
+  right: 138px;
+  bottom: 66px;
+  width: 44px;
+  height: 44px;
+  border-color: #34d399;
+}
+
+.moba-result-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 22, 0.78);
+  backdrop-filter: blur(5px);
+  z-index: 12;
+  padding: 16px;
+}
+.moba-result-overlay[hidden] { display: none; }
+.moba-result-card {
+  max-width: 420px;
+  text-align: center;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(20, 30, 56, 0.96), rgba(10, 15, 30, 0.98));
+  border: 1.5px solid rgba(255, 212, 122, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+}
+.moba-result-eyebrow { margin: 0 0 4px; font-size: 0.74rem; font-weight: 900; color: #fde047; letter-spacing: 0.08em; }
+.moba-result-title { margin: 0 0 8px; font-size: 1.24rem; font-weight: 900; color: #fff; }
+.moba-result-desc { margin: 0 0 14px; font-size: 0.82rem; line-height: 1.45; color: #cbd5e1; }
+.moba-result-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+.moba-controls-hint {
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  color: #94a3b8;
+  text-align: center;
+}
+.moba-controls-hint code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fde047;
+}
+
+@media (max-width: 720px) {
+  .mlbb-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+  .mlbb-stage-box, .mlbb-showcase-canvas {
+    min-height: 260px;
+    height: 260px;
+  }
+  .moba-stage-wrap {
+    height: 360px;
+    min-height: 320px;
+  }
+  .moba-minimap {
+    width: 102px !important;
+    height: 44px !important;
+  }
+  .moba-top-hud {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+    top: 8px;
+    left: auto;
+    right: 8px;
+    transform: none;
+  }
+  .moba-joystick {
+    width: 96px;
+    height: 96px;
+    left: 10px;
+    bottom: 10px;
+  }
+  .moba-joystick__knob {
+    width: 40px;
+    height: 40px;
+  }
+  .moba-skill-arc {
+    right: 8px;
+    bottom: 8px;
+    transform: scale(0.88);
+    transform-origin: bottom right;
+  }
+}
+
+
 
 
 

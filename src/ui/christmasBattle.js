@@ -7,6 +7,9 @@ import {
 } from '../data/battleCatalog.js';
 import { CommunityStore } from '../services/communityStore.js';
 import { BattleMap3D } from './BattleMap3D.js';
+import { HeroShowcase3D } from './HeroShowcase3D.js';
+import { MobaArena3D } from './MobaArena3D.js';
+import { MLBB_HEROES, MLBB_HERO_MAP, isHeroOwnedByParticipant } from '../data/heroCatalog.js';
 
 const FORMATIONS = [
   {
@@ -120,6 +123,8 @@ export function createChristmasBattleController({
   const tabs = Array.from(dialog.querySelectorAll('[data-battle-tab]'));
   const panels = {
     map: dialog.querySelector('#battle-panel-map'),
+    arena: dialog.querySelector('#battle-panel-arena'),
+    heroes: dialog.querySelector('#battle-panel-heroes'),
     garden: dialog.querySelector('#battle-panel-garden'),
     armory: dialog.querySelector('#battle-panel-armory'),
     warlog: dialog.querySelector('#battle-panel-warlog'),
@@ -256,7 +261,7 @@ export function createChristmasBattleController({
     btn.addEventListener('click', () => {
       sound?.playSoftClick?.();
       const act = btn.dataset.dockAction;
-      if (act === 'warlog' || act === 'garden' || act === 'armory') {
+      if (act === 'warlog' || act === 'garden' || act === 'armory' || act === 'arena' || act === 'heroes') {
         setActiveTab(act);
       } else if (act === 'center-me') {
         const me = getMe();
@@ -275,8 +280,24 @@ export function createChristmasBattleController({
     });
   });
 
+  const stopAllLoops = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (showcaseRafId) {
+      cancelAnimationFrame(showcaseRafId);
+      showcaseRafId = null;
+    }
+    if (arenaRafId) {
+      cancelAnimationFrame(arenaRafId);
+      arenaRafId = null;
+    }
+  };
+
   const setActiveTab = (tabId) => {
     activeTab = tabId;
+    stopAllLoops();
     tabs.forEach((btn) => {
       const sel = btn.dataset.battleTab === tabId;
       btn.setAttribute('aria-selected', String(sel));
@@ -293,9 +314,23 @@ export function createChristmasBattleController({
       } catch (err) {
         console.warn('[BattleMap3D] init warning:', err);
       }
-    } else if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
+    } else if (tabId === 'heroes') {
+      try {
+        renderHeroShowcase();
+        ensureHeroShowcase()?.resize();
+        startShowcaseLoop();
+      } catch (err) {
+        console.warn('[HeroShowcase3D] init warning:', err);
+      }
+    } else if (tabId === 'arena') {
+      try {
+        populateArenaSelects();
+        ensureMobaArena()?.resize();
+        connectArenaWs();
+        startArenaLoop();
+      } catch (err) {
+        console.warn('[MobaArena3D] init warning:', err);
+      }
     }
   };
 
@@ -924,11 +959,540 @@ export function createChristmasBattleController({
     }
   }, 1000);
 
-  dialog.addEventListener('close', () => {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
+  // =========================================================================
+  // MOBILE LEGENDS HERO SHOWCASE 3D + PLAYABLE MOBA ARENA (AI + 1v1 LIVE WS)
+  // =========================================================================
+  const showcaseCanvas = dialog.querySelector('#hero-showcase-canvas');
+  const showcaseInfoEl = dialog.querySelector('#hero-showcase-info');
+  const showcaseStripEl = dialog.querySelector('#hero-showcase-strip');
+
+  const arenaCanvas = dialog.querySelector('#moba-arena-canvas');
+  const minimapCanvas = dialog.querySelector('#moba-minimap-canvas');
+  const floatLayerEl = dialog.querySelector('#moba-float-layer');
+  const arenaBannerEl = dialog.querySelector('#moba-arena-banner');
+  const heroSelectEl = dialog.querySelector('#moba-hero-select');
+  const rivalSelectEl = dialog.querySelector('#moba-rival-select');
+  const btnPlayAi = dialog.querySelector('#btn-moba-play-ai');
+  const btnFindPvp = dialog.querySelector('#btn-moba-find-pvp');
+  const wsStatusEl = dialog.querySelector('#moba-ws-status');
+  const killsValEl = dialog.querySelector('#moba-kills-val');
+  const deathsValEl = dialog.querySelector('#moba-deaths-val');
+  const timerValEl = dialog.querySelector('#moba-timer-val');
+  const resultOverlayEl = dialog.querySelector('#moba-result-overlay');
+  const resultEyebrowEl = dialog.querySelector('#moba-result-eyebrow');
+  const resultTitleEl = dialog.querySelector('#moba-result-title');
+  const resultDescEl = dialog.querySelector('#moba-result-desc');
+  const btnOverlayStart = dialog.querySelector('#btn-moba-overlay-start');
+  const btnOverlayHeroes = dialog.querySelector('#btn-moba-overlay-heroes');
+  const joystickEl = dialog.querySelector('#moba-joystick');
+  const joystickKnobEl = dialog.querySelector('#moba-joystick-knob');
+
+  let selectedHeroId = MLBB_HEROES[0].id;
+  let selectedSkillPreview = 'ult';
+  let showcase3d = null;
+  let showcaseRafId = null;
+  let mobaArena = null;
+  let arenaRafId = null;
+  let arenaWs = null;
+  let pvpQueued = false;
+
+  function ensureHeroShowcase() {
+    if (showcase3d || !showcaseCanvas) return showcase3d;
+    showcase3d = new HeroShowcase3D(showcaseCanvas);
+    showcase3d.setHero(selectedHeroId);
+    return showcase3d;
+  }
+
+  function startShowcaseLoop() {
+    if (showcaseRafId || !dialog.open || activeTab !== 'heroes') return;
+    ensureHeroShowcase();
+    const tick = (nowMs) => {
+      if (!dialog.open || activeTab !== 'heroes') {
+        showcaseRafId = null;
+        return;
+      }
+      showcase3d?.renderFrame(nowMs);
+      showcaseRafId = requestAnimationFrame(tick);
+    };
+    showcaseRafId = requestAnimationFrame(tick);
+  }
+
+  function renderHeroShowcase() {
+    const hero = MLBB_HERO_MAP[selectedHeroId] || MLBB_HEROES[0];
+    const me = getMe();
+    const owned = isHeroOwnedByParticipant(hero, me);
+    if (showcase3d) showcase3d.setHero(hero.id);
+
+    if (showcaseInfoEl) {
+      const sk = hero.skills[selectedSkillPreview] || hero.skills.ult;
+      const skillEntries = [
+        { key: 'passive', tag: 'PAS', data: hero.skills.passive },
+        { key: 's1', tag: 'HAB 1', data: hero.skills.s1 },
+        { key: 's2', tag: 'HAB 2', data: hero.skills.s2 },
+        { key: 'ult', tag: 'ULT', data: hero.skills.ult },
+      ];
+      showcaseInfoEl.innerHTML = `
+        <div class="mlbb-hero-header">
+          <div>
+            <div class="mlbb-role-row">
+              <span class="mlbb-role-pill" style="border-color:${hero.accentHex};color:${hero.accentHex}">${hero.role}</span>
+              <span class="mlbb-spec-pill">${hero.specialty}</span>
+              <span class="mlbb-own-pill ${owned ? 'is-owned' : ''}">${owned ? '👑 EN TU REINO (+15% PODER)' : '🆓 ROTACIÓN GRATIS'}</span>
+            </div>
+            <h3 class="mlbb-hero-name">${hero.name}</h3>
+            <p class="mlbb-hero-sub">${hero.title}</p>
+          </div>
+        </div>
+
+        <div class="mlbb-stat-bars">
+          <div class="mlbb-stat-row">
+            <span>🛡️ Resistencia</span>
+            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.durability}%;background:linear-gradient(90deg,#22c55e,#86efac)"></div></div>
+            <strong>${hero.stats.durability}</strong>
+          </div>
+          <div class="mlbb-stat-row">
+            <span>⚔️ Ataque</span>
+            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.offense}%;background:linear-gradient(90deg,#f97316,#fde047)"></div></div>
+            <strong>${hero.stats.offense}</strong>
+          </div>
+          <div class="mlbb-stat-row">
+            <span>✨ Efectos</span>
+            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.effects}%;background:linear-gradient(90deg,#38bdf8,#c084fc)"></div></div>
+            <strong>${hero.stats.effects}</strong>
+          </div>
+          <div class="mlbb-stat-row">
+            <span>🎯 Dificultad</span>
+            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.difficulty}%;background:linear-gradient(90deg,#ec4899,#fb7185)"></div></div>
+            <strong>${hero.stats.difficulty}</strong>
+          </div>
+        </div>
+
+        <div class="mlbb-skill-tabs">
+          ${skillEntries
+            .map(
+              (s) => `
+            <button type="button" class="mlbb-skill-tab${selectedSkillPreview === s.key ? ' is-active' : ''}" data-preview-skill="${s.key}">
+              <span class="mlbb-skill-tab__ico">${s.data.icon}</span>
+              <small>${s.tag}</small>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div class="mlbb-skill-detail">
+          <div class="mlbb-skill-detail__head">
+            <strong>${sk.icon} ${sk.name}</strong>
+            ${sk.cd ? `<span class="mlbb-cd-chip">⏱️ ${sk.cd}s · 💥 ${sk.dmg} daño</span>` : `<span class="mlbb-cd-chip">✨ Pasiva Activa</span>`}
+          </div>
+          <p>${sk.desc}</p>
+        </div>
+
+        <button type="button" id="btn-showcase-play-arena" class="btn-primary mlbb-play-cta">
+          ⚔️ Jugar en Arena MOBA con ${hero.name}
+        </button>
+      `;
+
+      showcaseInfoEl.querySelectorAll('[data-preview-skill]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound?.playSoftClick?.();
+          selectedSkillPreview = btn.dataset.previewSkill;
+          renderHeroShowcase();
+          const demoKind = selectedSkillPreview === 'ult' ? 'ult' : selectedSkillPreview === 'passive' ? 'attack' : 'skill';
+          showcase3d?.triggerDemo(demoKind, hero.rimHex);
+        });
+      });
+
+      showcaseInfoEl.querySelector('#btn-showcase-play-arena')?.addEventListener('click', () => {
+        sound?.playGiftChime?.();
+        if (heroSelectEl) heroSelectEl.value = hero.id;
+        setActiveTab('arena');
+        startAiArenaMatch();
+      });
     }
+
+    if (showcaseStripEl) {
+      showcaseStripEl.innerHTML = MLBB_HEROES.map((h) => {
+        const isSel = h.id === hero.id;
+        const isOwned = isHeroOwnedByParticipant(h, me);
+        return `
+          <button type="button" class="mlbb-portrait-card${isSel ? ' is-selected' : ''}" data-select-hero="${h.id}" style="--hero-accent:${h.accentHex}">
+            <img src="${h.portraitUrl}" alt="${h.name}" loading="lazy" />
+            <span class="mlbb-portrait-name">${h.name}</span>
+            ${isOwned ? '<span class="mlbb-portrait-crown" title="+15% Poder en Arena">👑</span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      showcaseStripEl.querySelectorAll('[data-select-hero]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound?.playSoftClick?.();
+          selectedHeroId = btn.dataset.selectHero;
+          if (heroSelectEl) heroSelectEl.value = selectedHeroId;
+          renderHeroShowcase();
+          ensureHeroShowcase()?.setHero(selectedHeroId);
+        });
+      });
+    }
+  }
+
+  dialog.querySelectorAll('[data-hero-demo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound?.playSparkle?.();
+      const hero = MLBB_HERO_MAP[selectedHeroId] || MLBB_HEROES[0];
+      ensureHeroShowcase()?.triggerDemo(btn.dataset.heroDemo || 'attack', hero.rimHex);
+    });
+  });
+
+  function updateArenaSkillLabels(heroId) {
+    const hero = MLBB_HERO_MAP[heroId] || MLBB_HEROES[0];
+    const s1Ico = dialog.querySelector('#moba-s1-ico');
+    const s1Lbl = dialog.querySelector('#moba-s1-lbl');
+    const s2Ico = dialog.querySelector('#moba-s2-ico');
+    const s2Lbl = dialog.querySelector('#moba-s2-lbl');
+    const ultIco = dialog.querySelector('#moba-ult-ico');
+    const ultLbl = dialog.querySelector('#moba-ult-lbl');
+    if (s1Ico) s1Ico.textContent = hero.skills.s1.icon;
+    if (s1Lbl) s1Lbl.textContent = hero.skills.s1.name.split(' ')[0];
+    if (s2Ico) s2Ico.textContent = hero.skills.s2.icon;
+    if (s2Lbl) s2Lbl.textContent = hero.skills.s2.name.split(' ')[0];
+    if (ultIco) ultIco.textContent = hero.skills.ult.icon;
+    if (ultLbl) ultLbl.textContent = 'ULT';
+  }
+
+  function populateArenaSelects() {
+    const me = getMe();
+    if (heroSelectEl) {
+      const prev = heroSelectEl.value || selectedHeroId;
+      heroSelectEl.innerHTML = MLBB_HEROES.map((h) => {
+        const owned = isHeroOwnedByParticipant(h, me);
+        return `<option value="${h.id}">${h.name} (${h.role})${owned ? ' 👑+15%' : ''}</option>`;
+      }).join('');
+      heroSelectEl.value = MLBB_HERO_MAP[prev] ? prev : selectedHeroId;
+      selectedHeroId = heroSelectEl.value;
+      updateArenaSkillLabels(selectedHeroId);
+    }
+    if (rivalSelectEl) {
+      const prev = rivalSelectEl.value;
+      const rivals = getActiveParticipants().filter((p) => !me || p.id !== me.id);
+      const opts = [
+        `<option value="">🤖 Bot Campeón Aleatorio</option>`,
+        ...rivals.map((p) => `<option value="${p.id}">🏰 Reino de ${p.name} (${getParticipantBattle(p).territoryHp}% HP)</option>`),
+      ];
+      rivalSelectEl.innerHTML = opts.join('');
+      if (prev && rivals.some((r) => r.id === prev)) rivalSelectEl.value = prev;
+    }
+  }
+
+  heroSelectEl?.addEventListener('change', () => {
+    selectedHeroId = heroSelectEl.value;
+    updateArenaSkillLabels(selectedHeroId);
+  });
+
+  function updateArenaHud(hud) {
+    if (killsValEl) killsValEl.textContent = String(hud.kills);
+    if (deathsValEl) deathsValEl.textContent = String(hud.deaths);
+    if (timerValEl) {
+      const m = Math.floor(hud.elapsed / 60);
+      const s = Math.floor(hud.elapsed % 60);
+      timerValEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    const cdMap = {
+      s1: hud.s1Cd,
+      s2: hud.s2Cd,
+      ult: hud.ultCd,
+      regen: hud.regenCd,
+    };
+    dialog.querySelectorAll('[data-moba-skill]').forEach((btn) => {
+      const key = btn.dataset.mobaSkill;
+      const cdEl = btn.querySelector('.moba-skill-cd');
+      if (!cdEl) return;
+      const val = cdMap[key] || 0;
+      if (val > 0.1) {
+        cdEl.hidden = false;
+        cdEl.textContent = `${Math.ceil(val)}`;
+        btn.classList.add('is-cooldown');
+      } else {
+        cdEl.hidden = true;
+        btn.classList.remove('is-cooldown');
+      }
+    });
+  }
+
+  async function handleArenaMatchEnd(summary) {
+    pvpQueued = false;
+    if (btnFindPvp) btnFindPvp.textContent = '⚡ Duelo 1v1 en Vivo';
+    const me = getMe();
+    let rewardMsg = summary.won ? '+25 ❤️' : '+10 ❤️';
+
+    if (me) {
+      try {
+        const res = await CommunityStore.finishArenaMatch({
+          userId: me.id,
+          won: summary.won,
+          heroId: summary.heroId,
+          kills: summary.kills,
+          deaths: summary.deaths,
+          towersDestroyed: summary.towersDestroyed,
+          mode: summary.mode,
+          targetParticipantId: summary.targetParticipantId,
+          enemyName: summary.enemyName,
+        });
+        if (res?.ok) {
+          if (res.snapshot) applyLiveSnapshot(res.snapshot);
+          if (res.cooldownSkipped) {
+            rewardMsg = 'Partida completada (próximo botín de ❤️ en 75s)';
+          } else {
+            rewardMsg = `+${res.rewardHearts} ❤️ añadidos a tu cuenta${res.damagedTargetName ? ` · −15% HP al reino de ${res.damagedTargetName}` : ''}`;
+          }
+          showToast(summary.won ? `🏆 ¡Victoria en Arena MOBA! ${rewardMsg}` : `⚔️ ¡Buen combate! ${rewardMsg}`, 4200);
+        }
+      } catch {}
+    }
+
+    if (resultOverlayEl) {
+      resultOverlayEl.hidden = false;
+      if (resultEyebrowEl) resultEyebrowEl.textContent = summary.won ? '🏆 VICTORIA ÉPICA EN ARENA MOBA' : '⚔️ PARTIDA FINALIZADA';
+      if (resultTitleEl) resultTitleEl.textContent = summary.won ? '¡DESTRUISTE EL NEXO RIVAL!' : '¡CASI LO LOGRAS! INTENTA DE NUEVO';
+      if (resultDescEl) {
+        resultDescEl.textContent = `K.O.: ${summary.kills} · Bajas: ${summary.deaths} · Torres: ${summary.towersDestroyed} · ${rewardMsg}`;
+      }
+      if (btnOverlayStart) btnOverlayStart.textContent = '🔄 Jugar Revancha';
+    }
+  }
+
+  function ensureMobaArena() {
+    if (mobaArena || !arenaCanvas) return mobaArena;
+    mobaArena = new MobaArena3D({
+      canvas: arenaCanvas,
+      minimapCanvas,
+      floatLayer: floatLayerEl,
+      bannerEl: arenaBannerEl,
+      onHudUpdate: updateArenaHud,
+      onMatchEnd: handleArenaMatchEnd,
+      sound,
+    });
+    return mobaArena;
+  }
+
+  function startArenaLoop() {
+    if (arenaRafId || !dialog.open || activeTab !== 'arena') return;
+    ensureMobaArena();
+    const tick = (nowMs) => {
+      if (!dialog.open || activeTab !== 'arena') {
+        arenaRafId = null;
+        return;
+      }
+      mobaArena?.renderFrame(nowMs);
+      arenaRafId = requestAnimationFrame(tick);
+    };
+    arenaRafId = requestAnimationFrame(tick);
+  }
+
+  function startAiArenaMatch() {
+    const me = getMe();
+    const myHeroId = heroSelectEl?.value || selectedHeroId || 'jefe_supremo';
+    const myHero = MLBB_HERO_MAP[myHeroId] || MLBB_HEROES[0];
+    const rivalId = rivalSelectEl?.value || '';
+    const rivalP = rivalId ? getActiveParticipants().find((p) => p.id === rivalId) : null;
+    const pool = MLBB_HEROES.filter((h) => h.id !== myHeroId);
+    const enemyHero = pool[Math.floor(Math.random() * pool.length)] || MLBB_HEROES[1];
+
+    updateArenaSkillLabels(myHeroId);
+    if (resultOverlayEl) resultOverlayEl.hidden = true;
+    const arena = ensureMobaArena();
+    arena?.startMatch({
+      myHeroId,
+      myName: me?.name || 'Tú',
+      myOwnedBonus: isHeroOwnedByParticipant(myHero, me),
+      enemyHeroId: enemyHero.id,
+      enemyName: rivalP ? rivalP.name : `${enemyHero.name} IA`,
+      mode: 'ai',
+      side: 'blue',
+      targetParticipantId: rivalP?.id || null,
+    });
+    startArenaLoop();
+  }
+
+  function connectArenaWs() {
+    if (arenaWs && (arenaWs.readyState === WebSocket.OPEN || arenaWs.readyState === WebSocket.CONNECTING)) return;
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws/arena`;
+    try {
+      arenaWs = new WebSocket(wsUrl);
+      arenaWs.addEventListener('open', () => {
+        const me = getMe();
+        arenaWs.send(
+          JSON.stringify({
+            type: 'hello',
+            userId: me?.id || null,
+            name: me?.name || 'Invitado',
+            heroId: selectedHeroId,
+          })
+        );
+      });
+      arenaWs.addEventListener('message', (ev) => {
+        let msg;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch {
+          return;
+        }
+        if (msg.type === 'lobby' || msg.type === 'connected') {
+          const online = msg.online || 1;
+          const qCount = (msg.queued || []).length;
+          if (wsStatusEl) {
+            wsStatusEl.textContent = qCount > 0 ? `⚡ ${online} en Arena · ${qCount} buscando duelo` : `🟢 ${online} en Arena`;
+          }
+        } else if (msg.type === 'queued') {
+          pvpQueued = true;
+          if (btnFindPvp) btnFindPvp.textContent = '⏳ Buscando rival... (Cancelar)';
+          showToast('⚡ Buscando a otro compañero en vivo para duelo 1v1... (si nadie entra, puedes pulsar «Jugar Ahora vs IA»)', 3400);
+        } else if (msg.type === 'match_start') {
+          pvpQueued = false;
+          if (btnFindPvp) btnFindPvp.textContent = '⚡ Duelo 1v1 en Vivo';
+          if (resultOverlayEl) resultOverlayEl.hidden = true;
+          const me = getMe();
+          const myHeroId = heroSelectEl?.value || selectedHeroId;
+          const myHero = MLBB_HERO_MAP[myHeroId] || MLBB_HEROES[0];
+          updateArenaSkillLabels(myHeroId);
+          ensureMobaArena()?.startMatch({
+            myHeroId,
+            myName: me?.name || 'Tú',
+            myOwnedBonus: isHeroOwnedByParticipant(myHero, me),
+            enemyHeroId: msg.opponent?.heroId || 'cyborg_elf',
+            enemyName: msg.opponent?.name || 'Rival en Vivo',
+            mode: 'pvp',
+            side: msg.side || 'blue',
+            ws: arenaWs,
+            targetParticipantId: msg.opponent?.userId || null,
+          });
+          startArenaLoop();
+        } else if (msg.type === 'peer_left') {
+          showToast('🔌 Tu rival salió de la partida · ¡Victoria técnica!', 3200);
+          mobaArena?.finishMatch(true);
+        } else {
+          mobaArena?.handleRemoteMessage(msg);
+        }
+      });
+      arenaWs.addEventListener('close', () => {
+        arenaWs = null;
+        pvpQueued = false;
+        if (wsStatusEl) wsStatusEl.textContent = '🟢 Modo IA Listo';
+      });
+    } catch {
+      arenaWs = null;
+    }
+  }
+
+  btnPlayAi?.addEventListener('click', () => {
+    sound?.playGiftChime?.();
+    if (pvpQueued && arenaWs?.readyState === WebSocket.OPEN) {
+      arenaWs.send(JSON.stringify({ type: 'cancel_match' }));
+      pvpQueued = false;
+      if (btnFindPvp) btnFindPvp.textContent = '⚡ Duelo 1v1 en Vivo';
+    }
+    startAiArenaMatch();
+  });
+
+  btnOverlayStart?.addEventListener('click', () => {
+    sound?.playGiftChime?.();
+    startAiArenaMatch();
+  });
+
+  btnOverlayHeroes?.addEventListener('click', () => {
+    sound?.playSoftClick?.();
+    setActiveTab('heroes');
+  });
+
+  btnFindPvp?.addEventListener('click', () => {
+    sound?.playSoftClick?.();
+    const me = getMe();
+    if (!me) {
+      showToast('Inicia sesión para entrar a duelos 1v1 en vivo y ganar +35 ❤️.', 2800);
+      openAuthModal?.('login');
+      return;
+    }
+    connectArenaWs();
+    if (!arenaWs || arenaWs.readyState !== WebSocket.OPEN) {
+      showToast('⚡ Conectando al servidor de duelos... vuelve a tocar en 1 segundo o juega vs IA.', 2600);
+      return;
+    }
+    if (pvpQueued) {
+      arenaWs.send(JSON.stringify({ type: 'cancel_match' }));
+      pvpQueued = false;
+      btnFindPvp.textContent = '⚡ Duelo 1v1 en Vivo';
+      showToast('Búsqueda de duelo 1v1 cancelada.', 1800);
+    } else {
+      arenaWs.send(
+        JSON.stringify({
+          type: 'find_match',
+          userId: me.id,
+          name: me.name,
+          heroId: heroSelectEl?.value || selectedHeroId,
+        })
+      );
+    }
+  });
+
+  // Multi-touch Virtual Analog Joystick (Pointer Events — works simultaneously with right-hand skill buttons!)
+  if (joystickEl && joystickKnobEl) {
+    let joyPointerId = null;
+    const maxR = 38;
+    const updateStick = (clientX, clientY) => {
+      const rect = joystickEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) {
+        dx = (dx / d) * maxR;
+        dy = (dy / d) * maxR;
+      }
+      joystickKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+      mobaArena?.setJoystick(dx / maxR, dy / maxR);
+    };
+    const resetStick = () => {
+      joyPointerId = null;
+      joystickKnobEl.style.transform = 'translate(0px, 0px)';
+      mobaArena?.setJoystick(0, 0);
+    };
+    joystickEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyPointerId = e.pointerId;
+      joystickEl.setPointerCapture?.(e.pointerId);
+      updateStick(e.clientX, e.clientY);
+    });
+    joystickEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateStick(e.clientX, e.clientY);
+    });
+    joystickEl.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyPointerId) resetStick();
+    });
+    joystickEl.addEventListener('pointercancel', resetStick);
+  }
+
+  // Right-hand Mobile Legends Curved Skill Arc buttons (pointerdown for zero-latency mobile response!)
+  dialog.querySelectorAll('[data-moba-skill]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const slot = btn.dataset.mobaSkill;
+      btn.classList.add('is-pressed');
+      setTimeout(() => btn.classList.remove('is-pressed'), 140);
+      mobaArena?.triggerSkill(slot);
+    });
+  });
+
+  dialog.addEventListener('close', () => {
+    stopAllLoops();
+    if (pvpQueued && arenaWs?.readyState === WebSocket.OPEN) {
+      arenaWs.send(JSON.stringify({ type: 'cancel_match' }));
+      pvpQueued = false;
+    }
+    if (mobaArena) mobaArena.running = false;
     onToggleOpen?.(false);
   });
 

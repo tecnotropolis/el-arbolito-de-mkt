@@ -262,6 +262,15 @@ export const CommunityStore = {
     return res.json();
   },
 
+  async finishArenaMatch(payload) {
+    const res = await fetch('./api/battle/arena-finish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
   async createMarketListing(payload) {
     const res = await fetch('./api/market/list', {
       method: 'POST',
