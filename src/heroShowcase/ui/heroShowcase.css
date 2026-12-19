@@ -1,0 +1,487 @@
+/* =========================================================================
+   REACT THREE FIBER — MOBILE LEGENDS HERO SHOWCASE (AAA STUDIO HUD)
+   ========================================================================= */
+.r3f-showcase-shell {
+  position: relative;
+  width: 100%;
+  height: min(68vh, 540px);
+  min-height: 430px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 34%, #1a284c 0%, #0a1022 58%, #050812 100%);
+  border: 1.5px solid rgba(255, 214, 128, 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.r3f-showcase-canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  touch-action: none;
+}
+
+/* Suspense Progress Loader */
+.r3f-loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 22, 0.82);
+  backdrop-filter: blur(6px);
+}
+.r3f-loader-card {
+  width: min(300px, 86%);
+  padding: 18px 20px;
+  border-radius: 16px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(18, 28, 52, 0.96), rgba(9, 14, 28, 0.98));
+  border: 1.5px solid rgba(255, 212, 122, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+.r3f-loader-eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fde047;
+}
+.r3f-loader-name {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 1.08rem;
+  color: #fff;
+}
+.r3f-loader-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.r3f-loader-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #f97316, #fde047);
+  transition: width 0.18s ease;
+}
+.r3f-loader-pct {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* HUD Overlay Layer */
+.r3f-hud-root {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* LEFT: Vertical Mobile Legends Hero Selector */
+.r3f-hero-rail {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  bottom: 12px;
+  width: 174px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(10, 16, 32, 0.84), rgba(7, 11, 22, 0.88));
+  border: 1px solid rgba(255, 214, 128, 0.3);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.r3f-rail-title {
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fde047;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 6px;
+}
+.r3f-rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.r3f-rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f1f5f9;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.r3f-rail-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.r3f-rail-item.is-selected {
+  border-color: var(--item-accent, #fde047);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--item-accent, #fde047) 26%, transparent), rgba(14, 22, 42, 0.86));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--item-accent, #fde047) 42%, transparent);
+}
+.r3f-rail-item img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.r3f-rail-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.r3f-rail-meta strong {
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r3f-rail-meta span {
+  font-size: 0.62rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r3f-rail-crown {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.68rem;
+}
+
+/* TOP-RIGHT: Hero Identity & 4 Animated Attribute Bars */
+.r3f-stats-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: min(296px, 40%);
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(10, 16, 32, 0.82), rgba(7, 11, 22, 0.88));
+  border: 1px solid rgba(255, 214, 128, 0.34);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.r3f-identity-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.r3f-role-tag,
+.r3f-spec-tag,
+.r3f-own-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+.r3f-role-tag {
+  border-color: var(--r3f-accent, #fde047);
+  color: var(--r3f-accent, #fde047);
+}
+.r3f-own-tag.is-owned {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fef08a;
+}
+.r3f-hero-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+.r3f-hero-subtitle {
+  margin: 1px 0 8px;
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+.r3f-attr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.r3f-attr-row {
+  display: grid;
+  grid-template-columns: 118px 1fr 24px;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: #e2e8f0;
+}
+.r3f-attr-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r3f-attr-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.r3f-attr-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.r3f-attr-val {
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.r3f-arena-cta {
+  margin-top: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.42);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.r3f-arena-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+/* BOTTOM CENTER: Orbit Hint */
+.r3f-orbit-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(8, 13, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+/* BOTTOM RIGHT: 4 Circular Skill Buttons with Animated SVG Cooldown */
+.r3f-skills-dock {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 310px;
+  pointer-events: auto;
+}
+.r3f-skill-toast {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(8, 13, 26, 0.84);
+  border: 1px solid rgba(255, 214, 128, 0.34);
+  backdrop-filter: blur(8px);
+}
+.r3f-skill-toast__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #fff;
+  margin-bottom: 2px;
+}
+.r3f-skill-toast__head span {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fde047;
+}
+.r3f-skill-toast p {
+  margin: 0;
+  font-size: 0.67rem;
+  line-height: 1.32;
+  color: #cbd5e1;
+}
+
+.r3f-skill-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.r3f-ability-btn {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, rgba(36, 52, 92, 0.95), rgba(10, 16, 32, 0.96));
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 0 0 2px color-mix(in srgb, var(--ab-color, #38bdf8) 72%, transparent);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.r3f-ability-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--ab-color, #38bdf8) 55%, transparent), inset 0 0 0 2.5px #fff;
+}
+.r3f-ability-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.r3f-ability-btn.is-ultimate {
+  width: 66px;
+  height: 66px;
+  background: radial-gradient(circle at 35% 28%, #f59e0b, #be123c 82%);
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.62), inset 0 0 0 2.5px #fef08a;
+}
+.r3f-ability-btn.is-cooldown {
+  cursor: not-allowed;
+  filter: saturate(0.45) brightness(0.76);
+}
+
+.r3f-cd-svg {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.r3f-cd-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 3.5;
+}
+.r3f-cd-ring {
+  fill: none;
+  stroke: #fde047;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.05s linear;
+}
+.r3f-ability-ico {
+  font-size: 1.32rem;
+  line-height: 1;
+}
+.r3f-ability-tag {
+  font-size: 0.54rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+  color: #e2e8f0;
+}
+.r3f-ability-cd-num {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 22, 0.72);
+  color: #fde047;
+  font-size: 1rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Responsive Mobile Portrait / Narrow Layout */
+@media (max-width: 760px) {
+  .r3f-showcase-shell {
+    height: 540px;
+    min-height: 500px;
+  }
+  .r3f-hero-rail {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    height: auto;
+    padding: 6px;
+  }
+  .r3f-rail-title,
+  .r3f-orbit-hint {
+    display: none;
+  }
+  .r3f-rail-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .r3f-rail-item {
+    flex: 0 0 auto;
+    padding: 4px 6px;
+  }
+  .r3f-rail-item img {
+    width: 34px;
+    height: 34px;
+  }
+  .r3f-rail-meta span {
+    display: none;
+  }
+  .r3f-stats-panel {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    padding: 8px 10px;
+  }
+  .r3f-attr-row {
+    grid-template-columns: 104px 1fr 22px;
+    font-size: 0.64rem;
+  }
+  .r3f-skills-dock {
+    right: 8px;
+    left: 8px;
+    bottom: 66px;
+    max-width: none;
+    align-items: center;
+  }
+  .r3f-skill-toast {
+    display: none;
+  }
+  .r3f-ability-btn {
+    width: 52px;
+    height: 52px;
+  }
+  .r3f-ability-btn.is-ultimate {
+    width: 58px;
+    height: 58px;
+  }
+}

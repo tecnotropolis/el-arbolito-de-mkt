@@ -7,7 +7,6 @@ import {
 } from '../data/battleCatalog.js';
 import { CommunityStore } from '../services/communityStore.js';
 import { BattleMap3D } from './BattleMap3D.js';
-import { HeroShowcase3D } from './HeroShowcase3D.js';
 import { MobaArena3D } from './MobaArena3D.js';
 import { MLBB_HEROES, MLBB_HERO_MAP, isHeroOwnedByParticipant } from '../data/heroCatalog.js';
 
@@ -285,10 +284,6 @@ export function createChristmasBattleController({
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (showcaseRafId) {
-      cancelAnimationFrame(showcaseRafId);
-      showcaseRafId = null;
-    }
     if (arenaRafId) {
       cancelAnimationFrame(arenaRafId);
       arenaRafId = null;
@@ -298,6 +293,9 @@ export function createChristmasBattleController({
   const setActiveTab = (tabId) => {
     activeTab = tabId;
     stopAllLoops();
+    if (tabId !== 'heroes') {
+      unmountR3fShowcase();
+    }
     tabs.forEach((btn) => {
       const sel = btn.dataset.battleTab === tabId;
       btn.setAttribute('aria-selected', String(sel));
@@ -315,13 +313,7 @@ export function createChristmasBattleController({
         console.warn('[BattleMap3D] init warning:', err);
       }
     } else if (tabId === 'heroes') {
-      try {
-        renderHeroShowcase();
-        ensureHeroShowcase()?.resize();
-        startShowcaseLoop();
-      } catch (err) {
-        console.warn('[HeroShowcase3D] init warning:', err);
-      }
+      mountR3fShowcase();
     } else if (tabId === 'arena') {
       try {
         populateArenaSelects();
@@ -960,11 +952,9 @@ export function createChristmasBattleController({
   }, 1000);
 
   // =========================================================================
-  // MOBILE LEGENDS HERO SHOWCASE 3D + PLAYABLE MOBA ARENA (AI + 1v1 LIVE WS)
+  // MOBILE LEGENDS HERO SHOWCASE 3D (R3F + DREI + POSTPROCESSING) + MOBA ARENA
   // =========================================================================
-  const showcaseCanvas = dialog.querySelector('#hero-showcase-canvas');
-  const showcaseInfoEl = dialog.querySelector('#hero-showcase-info');
-  const showcaseStripEl = dialog.querySelector('#hero-showcase-strip');
+  const r3fShowcaseRootEl = dialog.querySelector('#r3f-hero-showcase-root');
 
   const arenaCanvas = dialog.querySelector('#moba-arena-canvas');
   const minimapCanvas = dialog.querySelector('#moba-minimap-canvas');
@@ -988,161 +978,52 @@ export function createChristmasBattleController({
   const joystickKnobEl = dialog.querySelector('#moba-joystick-knob');
 
   let selectedHeroId = MLBB_HEROES[0].id;
-  let selectedSkillPreview = 'ult';
-  let showcase3d = null;
-  let showcaseRafId = null;
+  let r3fShowcaseHandle = null;
+  let r3fMountSeq = 0;
   let mobaArena = null;
   let arenaRafId = null;
   let arenaWs = null;
   let pvpQueued = false;
 
-  function ensureHeroShowcase() {
-    if (showcase3d || !showcaseCanvas) return showcase3d;
-    showcase3d = new HeroShowcase3D(showcaseCanvas);
-    showcase3d.setHero(selectedHeroId);
-    return showcase3d;
+  function unmountR3fShowcase() {
+    r3fMountSeq += 1;
+    if (r3fShowcaseHandle) {
+      r3fShowcaseHandle.unmount();
+      r3fShowcaseHandle = null;
+    }
   }
 
-  function startShowcaseLoop() {
-    if (showcaseRafId || !dialog.open || activeTab !== 'heroes') return;
-    ensureHeroShowcase();
-    const tick = (nowMs) => {
-      if (!dialog.open || activeTab !== 'heroes') {
-        showcaseRafId = null;
-        return;
-      }
-      showcase3d?.renderFrame(nowMs);
-      showcaseRafId = requestAnimationFrame(tick);
-    };
-    showcaseRafId = requestAnimationFrame(tick);
-  }
-
-  function renderHeroShowcase() {
-    const hero = MLBB_HERO_MAP[selectedHeroId] || MLBB_HEROES[0];
-    const me = getMe();
-    const owned = isHeroOwnedByParticipant(hero, me);
-    if (showcase3d) showcase3d.setHero(hero.id);
-
-    if (showcaseInfoEl) {
-      const sk = hero.skills[selectedSkillPreview] || hero.skills.ult;
-      const skillEntries = [
-        { key: 'passive', tag: 'PAS', data: hero.skills.passive },
-        { key: 's1', tag: 'HAB 1', data: hero.skills.s1 },
-        { key: 's2', tag: 'HAB 2', data: hero.skills.s2 },
-        { key: 'ult', tag: 'ULT', data: hero.skills.ult },
-      ];
-      showcaseInfoEl.innerHTML = `
-        <div class="mlbb-hero-header">
-          <div>
-            <div class="mlbb-role-row">
-              <span class="mlbb-role-pill" style="border-color:${hero.accentHex};color:${hero.accentHex}">${hero.role}</span>
-              <span class="mlbb-spec-pill">${hero.specialty}</span>
-              <span class="mlbb-own-pill ${owned ? 'is-owned' : ''}">${owned ? '👑 EN TU REINO (+15% PODER)' : '🆓 ROTACIÓN GRATIS'}</span>
-            </div>
-            <h3 class="mlbb-hero-name">${hero.name}</h3>
-            <p class="mlbb-hero-sub">${hero.title}</p>
-          </div>
-        </div>
-
-        <div class="mlbb-stat-bars">
-          <div class="mlbb-stat-row">
-            <span>🛡️ Resistencia</span>
-            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.durability}%;background:linear-gradient(90deg,#22c55e,#86efac)"></div></div>
-            <strong>${hero.stats.durability}</strong>
-          </div>
-          <div class="mlbb-stat-row">
-            <span>⚔️ Ataque</span>
-            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.offense}%;background:linear-gradient(90deg,#f97316,#fde047)"></div></div>
-            <strong>${hero.stats.offense}</strong>
-          </div>
-          <div class="mlbb-stat-row">
-            <span>✨ Efectos</span>
-            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.effects}%;background:linear-gradient(90deg,#38bdf8,#c084fc)"></div></div>
-            <strong>${hero.stats.effects}</strong>
-          </div>
-          <div class="mlbb-stat-row">
-            <span>🎯 Dificultad</span>
-            <div class="mlbb-stat-track"><div class="mlbb-stat-fill" style="width:${hero.stats.difficulty}%;background:linear-gradient(90deg,#ec4899,#fb7185)"></div></div>
-            <strong>${hero.stats.difficulty}</strong>
-          </div>
-        </div>
-
-        <div class="mlbb-skill-tabs">
-          ${skillEntries
-            .map(
-              (s) => `
-            <button type="button" class="mlbb-skill-tab${selectedSkillPreview === s.key ? ' is-active' : ''}" data-preview-skill="${s.key}">
-              <span class="mlbb-skill-tab__ico">${s.data.icon}</span>
-              <small>${s.tag}</small>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-
-        <div class="mlbb-skill-detail">
-          <div class="mlbb-skill-detail__head">
-            <strong>${sk.icon} ${sk.name}</strong>
-            ${sk.cd ? `<span class="mlbb-cd-chip">⏱️ ${sk.cd}s · 💥 ${sk.dmg} daño</span>` : `<span class="mlbb-cd-chip">✨ Pasiva Activa</span>`}
-          </div>
-          <p>${sk.desc}</p>
-        </div>
-
-        <button type="button" id="btn-showcase-play-arena" class="btn-primary mlbb-play-cta">
-          ⚔️ Jugar en Arena MOBA con ${hero.name}
-        </button>
-      `;
-
-      showcaseInfoEl.querySelectorAll('[data-preview-skill]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          sound?.playSoftClick?.();
-          selectedSkillPreview = btn.dataset.previewSkill;
-          renderHeroShowcase();
-          const demoKind = selectedSkillPreview === 'ult' ? 'ult' : selectedSkillPreview === 'passive' ? 'attack' : 'skill';
-          showcase3d?.triggerDemo(demoKind, hero.rimHex);
-        });
-      });
-
-      showcaseInfoEl.querySelector('#btn-showcase-play-arena')?.addEventListener('click', () => {
-        sound?.playGiftChime?.();
-        if (heroSelectEl) heroSelectEl.value = hero.id;
+  function mountR3fShowcase() {
+    if (!r3fShowcaseRootEl) return;
+    const props = {
+      initialHeroId: selectedHeroId,
+      participant: getMe(),
+      sound,
+      onSelectHeroChange: (nextId) => {
+        selectedHeroId = nextId;
+        if (heroSelectEl) heroSelectEl.value = nextId;
+      },
+      onPlayArena: (chosenId) => {
+        selectedHeroId = chosenId;
+        if (heroSelectEl) heroSelectEl.value = chosenId;
         setActiveTab('arena');
         startAiArenaMatch();
-      });
+      },
+    };
+    if (r3fShowcaseHandle) {
+      r3fShowcaseHandle.update(props);
+      return;
     }
-
-    if (showcaseStripEl) {
-      showcaseStripEl.innerHTML = MLBB_HEROES.map((h) => {
-        const isSel = h.id === hero.id;
-        const isOwned = isHeroOwnedByParticipant(h, me);
-        return `
-          <button type="button" class="mlbb-portrait-card${isSel ? ' is-selected' : ''}" data-select-hero="${h.id}" style="--hero-accent:${h.accentHex}">
-            <img src="${h.portraitUrl}" alt="${h.name}" loading="lazy" />
-            <span class="mlbb-portrait-name">${h.name}</span>
-            ${isOwned ? '<span class="mlbb-portrait-crown" title="+15% Poder en Arena">👑</span>' : ''}
-          </button>
-        `;
-      }).join('');
-
-      showcaseStripEl.querySelectorAll('[data-select-hero]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          sound?.playSoftClick?.();
-          selectedHeroId = btn.dataset.selectHero;
-          if (heroSelectEl) heroSelectEl.value = selectedHeroId;
-          renderHeroShowcase();
-          ensureHeroShowcase()?.setHero(selectedHeroId);
-        });
+    const seq = ++r3fMountSeq;
+    import('../heroShowcase/mountHeroShowcase.jsx')
+      .then(({ mountHeroShowcase }) => {
+        if (seq !== r3fMountSeq || !dialog.open || activeTab !== 'heroes') return;
+        r3fShowcaseHandle = mountHeroShowcase(r3fShowcaseRootEl, props);
+      })
+      .catch((err) => {
+        console.warn('[HeroShowcase R3F] Could not load module:', err);
       });
-    }
   }
-
-  dialog.querySelectorAll('[data-hero-demo]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound?.playSparkle?.();
-      const hero = MLBB_HERO_MAP[selectedHeroId] || MLBB_HEROES[0];
-      ensureHeroShowcase()?.triggerDemo(btn.dataset.heroDemo || 'attack', hero.rimHex);
-    });
-  });
 
   function updateArenaSkillLabels(heroId) {
     const hero = MLBB_HERO_MAP[heroId] || MLBB_HEROES[0];
@@ -1488,6 +1369,7 @@ export function createChristmasBattleController({
 
   dialog.addEventListener('close', () => {
     stopAllLoops();
+    unmountR3fShowcase();
     if (pvpQueued && arenaWs?.readyState === WebSocket.OPEN) {
       arenaWs.send(JSON.stringify({ type: 'cancel_match' }));
       pvpQueued = false;
