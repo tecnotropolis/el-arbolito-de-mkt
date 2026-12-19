@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const OUTPUT_FILE = path.join(ROOT_DIR, 'AUTHORSHIP_PROOF.json');
 
-const INCLUDE_DIRS = ['src', 'server', 'scripts'];
+const INCLUDE_DIRS = ['src', 'server', 'scripts', 'public/assets/lords-battle'];
 const INCLUDE_ROOT_FILES = ['index.html', 'package.json', 'vite.config.js', 'Dockerfile', 'COPYRIGHT.md'];
 const SKIP_NAMES = new Set(['node_modules', 'dist', '.git', '__pycache__', '.DS_Store']);
 

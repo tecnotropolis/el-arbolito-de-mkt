@@ -3,9 +3,9 @@
   "author": "Marlon Pérez Gómez",
   "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
   "license": "UNLICENSED",
-  "generatedAtUtc": "2026-12-19T16:51:16.294Z",
-  "fileCount": 72,
-  "masterSha256": "c5979b5438ea86d8c745bebd4935cba118096b908dd11846719c99500dbe87bd",
+  "generatedAtUtc": "2026-12-19T17:25:14.404Z",
+  "fileCount": 114,
+  "masterSha256": "67e07393c2549f813f886936747ee2af5c6d3392c6e2f4fe39cf478b325616c0",
   "files": {
     "COPYRIGHT.md": {
       "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
@@ -16,12 +16,176 @@
       "bytes": 789
     },
     "index.html": {
-      "sha256": "27904d5568e66fa99e7700c80dae227db43d93eb321e3388a2363ace03432bc5",
-      "bytes": 81693
+      "sha256": "daa3ecd294c9981a6340f35a64d7032115ce01e3b3e8f7ae00e56e0c0559113d",
+      "bytes": 81768
     },
     "package.json": {
-      "sha256": "d716f164515fb5d1107eded40b2dcc0d5aca3d9c073aad38305077ab1f45c3dd",
-      "bytes": 816
+      "sha256": "6a9c375c181708b58a00252e9de9ae5b45665a6e061b45e34740998f114287c3",
+      "bytes": 875
+    },
+    "public/assets/lords-battle/attacks/attacks_01_02.jpg": {
+      "sha256": "7ffc474b32d1f388d46c6b05f9ff192a66c20b1253c99c8dc096d1f431bb81d5",
+      "bytes": 205455
+    },
+    "public/assets/lords-battle/attacks/attacks_03_04.jpg": {
+      "sha256": "0a5f640d87fa2377705bd0d4075dfd44063942a94d9067d620de84e49b7f6038",
+      "bytes": 181081
+    },
+    "public/assets/lords-battle/attacks/attacks_05_06.jpg": {
+      "sha256": "9ca606f1aebe89a54c1bdfb7e22f5c54c94b6f45af19145cbe18ff892817f8f9",
+      "bytes": 163575
+    },
+    "public/assets/lords-battle/attacks/attacks_07_08.jpg": {
+      "sha256": "cdb64f97499fabf2bef29296989a68938d288744070a09291ba6d5dca67ea38c",
+      "bytes": 140908
+    },
+    "public/assets/lords-battle/attacks/attacks_09_10.jpg": {
+      "sha256": "d0de7522ef813caf4a9711b2dbcd62ed70335c53dcbe4fe0e91ed2d95fc2afec",
+      "bytes": 169586
+    },
+    "public/assets/lords-battle/attacks/attacks_11_12.jpg": {
+      "sha256": "0f11ed1ace5f091f24dc41a65af5849981085ab20da0e76d560839c368821807",
+      "bytes": 186076
+    },
+    "public/assets/lords-battle/attacks/attacks_13_14.jpg": {
+      "sha256": "5bdfcbec4c7dc68b10b3a1c3cb62338b3212d3bfbcb8234f927f6fc313731679",
+      "bytes": 120752
+    },
+    "public/assets/lords-battle/attacks/attacks_15_16.jpg": {
+      "sha256": "6bdd06c813837570eaac1234ec1d6dc80f84b877e91c4fb5019b45b662e29a61",
+      "bytes": 172814
+    },
+    "public/assets/lords-battle/environments/arena_live_hud_ref.jpg": {
+      "sha256": "721815969162358535e2ebec58f3758afeb356f0db0c6d8f44747b1ff9a1bffc",
+      "bytes": 222191
+    },
+    "public/assets/lords-battle/environments/arena_valle_basalto.jpg": {
+      "sha256": "8ffcd056e5348cbdf39baf985595fa01a05fe10d356f74c5f7e59488919afe41",
+      "bytes": 193527
+    },
+    "public/assets/lords-battle/environments/showcase_pedestal.jpg": {
+      "sha256": "88598fb7284e1413123578ad755db80c6b378afeaabc6fd379dc8efc83d1dafa",
+      "bytes": 153894
+    },
+    "public/assets/lords-battle/environments/showcase_ui_ref.jpg": {
+      "sha256": "b32f78442c443335cad756dd28ebb03d655374efbff7d29a56ff9ba14d29bd52",
+      "bytes": 183370
+    },
+    "public/assets/lords-battle/heroes/01_krampus_rex_apose.jpg": {
+      "sha256": "c8b6feb3a6d6eae31166bbd8f6486873368962176feeab6786f56cf4040bddbe",
+      "bytes": 77539
+    },
+    "public/assets/lords-battle/heroes/02_magnus_cascanueces_apose.jpg": {
+      "sha256": "2c9df5db5d400951a4ebf8eb3920cb82054fd8792d396b6a57ce55b4f5190d8b",
+      "bytes": 83721
+    },
+    "public/assets/lords-battle/heroes/03_bjorn_escarcha_apose.jpg": {
+      "sha256": "46309efeae2b1600f2856d94bae6670cb4337e539d2113ef5ed0be51dd1d9b6d",
+      "bytes": 76647
+    },
+    "public/assets/lords-battle/heroes/04_klaus_vanguardia_apose.jpg": {
+      "sha256": "2cd00458d805af232b2abc1a79677c416b52056bd7e500eb4bd7510b455cda2f",
+      "bytes": 132677
+    },
+    "public/assets/lords-battle/heroes/05_valkiria_noel_apose.jpg": {
+      "sha256": "d5fd1717dfb84e6132e6fff14ac0e39204a6509d4b241fcbd7019ecf4d1895d2",
+      "bytes": 54498
+    },
+    "public/assets/lords-battle/heroes/06_ragnar_reno_negro_apose.jpg": {
+      "sha256": "b29cfda2cfecc1156ca3e4b26cc1b72fa5926b25d61a86c11c22fdad5ea86026",
+      "bytes": 66527
+    },
+    "public/assets/lords-battle/heroes/07_nyx_carbon_apose.jpg": {
+      "sha256": "a62a4c1fc3d23da09803b8af6849b18aacd3c862a4b80c310c47f9f45bb873e2",
+      "bytes": 44839
+    },
+    "public/assets/lords-battle/heroes/08_jack_cero_apose.jpg": {
+      "sha256": "9cf7cbc1080af49b8646f2d32531c10d7d084418af4465c3b7b15927c7e633c9",
+      "bytes": 54941
+    },
+    "public/assets/lords-battle/heroes/09_kael_estrella_fugaz_apose.jpg": {
+      "sha256": "ebdbd8241c76f14702a55d74ee8a9b0a64ed26c1c6b8f67f9f7128f564a32101",
+      "bytes": 59894
+    },
+    "public/assets/lords-battle/heroes/10_seraphina_boreal_apose.jpg": {
+      "sha256": "b3802ff1344d1bb94dc2b0a443a6028e6c73339bf92fbcdc1ba596dce051d7c8",
+      "bytes": 53380
+    },
+    "public/assets/lords-battle/heroes/11_baltazar_arcano_apose.jpg": {
+      "sha256": "49c5c5aa9cc4f824ce8d45b629c85dceb8756bd7d71cf3504ab3114ad2f45195",
+      "bytes": 74561
+    },
+    "public/assets/lords-battle/heroes/12_ignis_chimenea_apose.jpg": {
+      "sha256": "dce18c4ed97f4774e629bfa047f4cfc0bc0edc930af2b8e21c9776202d069b49",
+      "bytes": 63252
+    },
+    "public/assets/lords-battle/heroes/13_lyra_cascabel_apose.jpg": {
+      "sha256": "882ab7576774434ddc99b13a2ce0aac8434c89f2807e41c29127346d451a866d",
+      "bytes": 47873
+    },
+    "public/assets/lords-battle/heroes/14_orion_cazador_apose.jpg": {
+      "sha256": "00081141bd7636b74ebc9903eae8ade7e6205c7c7e4f0a2266464ca16429aca6",
+      "bytes": 54176
+    },
+    "public/assets/lords-battle/heroes/15_noelia_campana_oro_apose.jpg": {
+      "sha256": "c1df97ac3a702e5d9a913d9ecef2ec5a13b7b04b343800bc52d0f7da640866dc",
+      "bytes": 57827
+    },
+    "public/assets/lords-battle/heroes/16_gizmo_taller_apose.jpg": {
+      "sha256": "b9743b2be515f4861ccc537672687a84650ffa63f1701a4a4bc96bdeb0a156b8",
+      "bytes": 61518
+    },
+    "public/assets/lords-battle/weapons/01_weapon_hookmace.jpg": {
+      "sha256": "3a47c3b56cb7c434c559d8b4a7f037600058e3b90f60d1d2fc98d278a6a8944c",
+      "bytes": 38968
+    },
+    "public/assets/lords-battle/weapons/02_weapon_halberd.jpg": {
+      "sha256": "fea7c920173a691f5778485120865fee1818192ded045e95434922d8ae67e8f3",
+      "bytes": 25821
+    },
+    "public/assets/lords-battle/weapons/03a_weapon_shield.jpg": {
+      "sha256": "8479d28fa079b01d5da3f7291c5f66b8fc05cffabe2d226450ee11ff0fc86a4d",
+      "bytes": 58398
+    },
+    "public/assets/lords-battle/weapons/03b_weapon_mace.jpg": {
+      "sha256": "bdbf1a0ee9981a68e88c5a2b309668fa55057fbf48eb72b5ec1d889a097fd882",
+      "bytes": 25599
+    },
+    "public/assets/lords-battle/weapons/04_weapon_greatsword.jpg": {
+      "sha256": "0a5437deda195014316cf205ac98c1ae7a55ad53438f9a04e2164ea35ce5e587",
+      "bytes": 31501
+    },
+    "public/assets/lords-battle/weapons/05_weapon_lance.jpg": {
+      "sha256": "0ee583eb8c6c4d8183165ae2f7b316f76648524fb82f3dd74834b043d7e5b965",
+      "bytes": 31930
+    },
+    "public/assets/lords-battle/weapons/06_weapon_axe.jpg": {
+      "sha256": "b69bdd2f65c47743ec329adc725eda84a400ffbaff7cbf5fbf3cee3448b0b3e3",
+      "bytes": 28080
+    },
+    "public/assets/lords-battle/weapons/07_weapon_dagger.jpg": {
+      "sha256": "eea170301b1265373d162170e3cf123e6c31543a9439173e4cc2443d29b857dd",
+      "bytes": 18432
+    },
+    "public/assets/lords-battle/weapons/08_weapon_scythe.jpg": {
+      "sha256": "a6cc56c5793072666fc90c697e7f58a1fcf8535e4f36c6eb1b24a0cf19802102",
+      "bytes": 27933
+    },
+    "public/assets/lords-battle/weapons/09_weapon_katana.jpg": {
+      "sha256": "fcbf1ddd310f4952a9c47734f82712a2ac84c62d29a8e2b0f9b7911d03aecb4b",
+      "bytes": 24073
+    },
+    "public/assets/lords-battle/weapons/weapons_01_08.jpg": {
+      "sha256": "13a95a5edce82d473baae1a1099f2605dafae62663aae1a683d34c0a9b4f8d4e",
+      "bytes": 92305
+    },
+    "public/assets/lords-battle/weapons/weapons_09_16.jpg": {
+      "sha256": "c59afae238b248968b54a94b4ad0e79bef36616021819fe012e8476007c42cb8",
+      "bytes": 84282
+    },
+    "scripts/build-heroes-batch.mjs": {
+      "sha256": "bc58f4aade2414cba735ec88b247c1ac5968230288d7a508e355859e7f8a2878",
+      "bytes": 2936
     },
     "scripts/build_battle_assets.py": {
       "sha256": "9cc1af3075b983d2521a083e88040c081d5dbb89cfc5c67b19222d21cd36b845",
@@ -48,16 +212,16 @@
       "bytes": 22842
     },
     "scripts/generate-authorship-proof.mjs": {
-      "sha256": "84cef270d072a45d0335839963d73ccbdabc497a964b1f13299fb2a51987a562",
-      "bytes": 2832
+      "sha256": "e3bafea00bd320fe79ac340b1365e2a5650bf694b42ea99f30b6760a5feef459",
+      "bytes": 2862
     },
     "scripts/obfuscate-dist.mjs": {
       "sha256": "a42d3ea6c0d75d022158c879f3b4fe19a695d622e98b21517f56dec3697ff073",
       "bytes": 2845
     },
     "scripts/stamp-glb-copyright.mjs": {
-      "sha256": "dc92ed759153a0919e2c2d908982c408a3e3a3cd031b1b4d22e664e30f9f29b1",
-      "bytes": 2275
+      "sha256": "4aa43f8914e7351c9d74e4cfe95960f395da96cd48b06ba304556e64f5c7e448",
+      "bytes": 2467
     },
     "server/data/arbolito-db.json": {
       "sha256": "c97fee35132bc5b7c776f2fa58bb555313dfb897e79ed3537a70c36bfd4c925a",
@@ -84,8 +248,8 @@
       "bytes": 198
     },
     "server/security.js": {
-      "sha256": "486555cbc71dd5b841072291c21a0b2317afa42034e7b7268e7cfa2debd4969a",
-      "bytes": 9424
+      "sha256": "43e2b8e3442c5e6d186fb482c393cfadb6d939ecd695e9c86947feb7da39bf0f",
+      "bytes": 9376
     },
     "server/wsArena.js": {
       "sha256": "216a268833232fadb93f4ed0956b76e8e1e8e36d4821fa51e50e8283bcbcf1e0",
@@ -172,16 +336,20 @@
       "bytes": 2550
     },
     "src/lords-battle/arena/StandaloneArenaWindow.js": {
-      "sha256": "96eeac895d5e0c9761da47200541004a5ed5f10f00eb10ff40886e06641d0e76",
-      "bytes": 55466
+      "sha256": "377f919cfce50f247f8d38a20316d76f231b9417e087890fe14b2a89d0ed49e3",
+      "bytes": 59618
     },
     "src/lords-battle/arena/ValleyOfIceMap.js": {
       "sha256": "2ce55cf1627a53e00b3fd58388f784ffbd516c0c36cdaba42842b39c7d1076b9",
       "bytes": 16475
     },
+    "src/lords-battle/assets/VisualAssetManifest.js": {
+      "sha256": "99ddc8797bce855862d313ba71604cef347d00a3124f360eb4cb272c8ea7317b",
+      "bytes": 6878
+    },
     "src/lords-battle/heroes/HeroAssetLoader.js": {
-      "sha256": "6b1471fd5b70c177d269af0a6dccbeffe9af21df73b9076e7734dd1dfcf30075",
-      "bytes": 3658
+      "sha256": "e19ef13e0937ceb2001f81b9fc0918fa1d22cffafd4018bc4c54cfc886056b0b",
+      "bytes": 3705
     },
     "src/lords-battle/heroes/HeroRegistry.js": {
       "sha256": "10a20d39292c6f354d015473f4a472d15f87fc98299d85bd01004cf7dc088abd",
@@ -196,20 +364,20 @@
       "bytes": 5609
     },
     "src/lords-battle/showcase/HeroShowcase360.js": {
-      "sha256": "839dcdd978acc59e1062bbb10a950c6be6786fc6e65f52cb051b66fe56951bcb",
-      "bytes": 24516
+      "sha256": "ec4e100adc4fa43dc93ffd3ff91bd8e2f4ac338d35cc684944e6077c16fa1fcf",
+      "bytes": 27684
     },
     "src/lords-battle/styles/darkPremiumMoba.css": {
-      "sha256": "7360525abf486c0cd800592428ab0e8e7a4e92b0dff5d1529fc33881a1f1281e",
-      "bytes": 24425
+      "sha256": "3d3517a96b7ad62de6e1c25d3a41584c46e6037c89e1bc646951b306e84feb7e",
+      "bytes": 29385
     },
     "src/lords-battle/ui/roleBadges.js": {
       "sha256": "c156169d2655bba53515070b88c360bda5b2fdfc5e20ca77d1e11e435ff3399a",
       "bytes": 3038
     },
     "src/lords-battle/vfx/VFXEngine.js": {
-      "sha256": "ba395b9e88006de193bec09b8c4da6c868da2434e9c9288bc5f8337e648df726",
-      "bytes": 11135
+      "sha256": "7bd067fbed2ccd24e1dfcdeaa3861da5ce442bf7201cc00edc3e078557ea4f4f",
+      "bytes": 18194
     },
     "src/main.js": {
       "sha256": "7d578f68e3f6d79d1de1b25e78c3aa647aa8b0495c766b8f508035c32f5dd5a4",

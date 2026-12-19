@@ -10,6 +10,7 @@ import { loadHeroModel, disposeHeroObject } from '../heroes/HeroAssetLoader.js';
 import { HeroAnimator } from '../animation/HeroAnimator.js';
 import { VFXEngine } from '../vfx/VFXEngine.js';
 import { ROLE_ORDER, renderRoleBadgeHtml } from '../ui/roleBadges.js';
+import { ENVIRONMENT_ASSETS, getHeroVisualAssets } from '../assets/VisualAssetManifest.js';
 
 /**
  * MÓDULO 4: Escaparate 360° AAA — "✨ Héroes 3D"
@@ -66,6 +67,7 @@ export class HeroShowcase360 {
 
         <!-- Center Column: 360° PBR Studio Stage -->
         <section class="lcb-stage-col" data-stage-col>
+          <div class="lcb-stage-preload-bg" data-stage-preload style="background-image:url('${ENVIRONMENT_ASSETS.showcasePedestal}')"></div>
           <canvas class="lcb-showcase-canvas" data-stage-canvas></canvas>
           <div class="lcb-stage-top-badge">
             <span>🌀 Arrastra 360°</span>
@@ -80,13 +82,24 @@ export class HeroShowcase360 {
           </div>
         </section>
 
-        <!-- Right Panel: Hero Details, Animated Stat Bars & Skills -->
+        <!-- Right Panel: Hero Details, Animated Stat Bars, Official PBR Weapon/Attack Plates & Skills -->
         <aside class="lcb-details-panel" data-details-panel>
           <div>
             <div data-detail-badge></div>
             <h3 class="lcb-hero-name" data-detail-name>Krampus Rex</h3>
             <p class="lcb-hero-title" data-detail-title>Coloso del Solsticio</p>
             <p class="lcb-hero-weapon" data-detail-weapon></p>
+          </div>
+
+          <div class="lcb-visual-strip">
+            <div class="lcb-visual-card">
+              <div class="lcb-visual-card__label">⚔️ Arma PBR</div>
+              <div class="lcb-visual-card__media" data-detail-weapon-media></div>
+            </div>
+            <div class="lcb-visual-card">
+              <div class="lcb-visual-card__label">🔥 Ataque 3D</div>
+              <div class="lcb-visual-card__media" data-detail-attack-media></div>
+            </div>
           </div>
 
           <div class="lcb-stat-list">
@@ -127,12 +140,15 @@ export class HeroShowcase360 {
       heroGrid: this.container.querySelector('[data-hero-grid]'),
       rosterCount: this.container.querySelector('[data-roster-count]'),
       stageCol: this.container.querySelector('[data-stage-col]'),
+      stagePreload: this.container.querySelector('[data-stage-preload]'),
       canvas: this.container.querySelector('[data-stage-canvas]'),
       stageStatus: this.container.querySelector('[data-stage-status]'),
       detailBadge: this.container.querySelector('[data-detail-badge]'),
       detailName: this.container.querySelector('[data-detail-name]'),
       detailTitle: this.container.querySelector('[data-detail-title]'),
       detailWeapon: this.container.querySelector('[data-detail-weapon]'),
+      detailWeaponMedia: this.container.querySelector('[data-detail-weapon-media]'),
+      detailAttackMedia: this.container.querySelector('[data-detail-attack-media]'),
       statDur: this.container.querySelector('[data-stat-dur]'),
       statAtk: this.container.querySelector('[data-stat-atk]'),
       statAp: this.container.querySelector('[data-stat-ap]'),
@@ -419,15 +435,19 @@ export class HeroShowcase360 {
         : HERO_REGISTRY.filter((h) => h.role === this.activeRoleFilter);
     this.el.rosterCount.textContent = `${list.length}`;
     this.el.heroGrid.innerHTML = list
-      .map(
-        (h) => `
-        <button type="button" class="lcb-hero-tile ${h.id === this.selectedHeroId ? 'is-selected' : ''}" data-hero-id="${h.id}" style="--h-col:${h.elementHex}">
-          <span class="lcb-hero-tile__num">#${h.num}</span>
+      .map((h) => {
+        const vis = getHeroVisualAssets(h.id);
+        return `
+        <button type="button" class="lcb-hero-tile lcb-hero-tile--portrait ${h.id === this.selectedHeroId ? 'is-selected' : ''}" data-hero-id="${h.id}" style="--h-col:${h.elementHex}">
+          <div class="lcb-hero-tile__portrait-wrap">
+            <img class="lcb-hero-tile__portrait" src="${vis.aposeUrl}" alt="${h.name}" loading="lazy" style="object-position:${vis.aposeObjectPosition}" onerror="this.onerror=null;this.src='${vis.fallbackUrl}'" />
+            <span class="lcb-hero-tile__num-pill">#${h.num}</span>
+          </div>
           <span class="lcb-hero-tile__name">${h.name}</span>
           <span class="lcb-hero-tile__role">${h.role} · ${h.subrole}</span>
         </button>
-      `
-      )
+      `;
+      })
       .join('');
   }
 
@@ -436,6 +456,33 @@ export class HeroShowcase360 {
     this.el.detailName.textContent = spec.name;
     this.el.detailTitle.textContent = spec.title;
     this.el.detailWeapon.textContent = `Arma: ${spec.weaponLabel}`;
+
+    // Official PBR Weapon Plate (single, dual, or exact 4x2 CSS sprite cell on weapons_09_16.jpg)
+    const vis = getHeroVisualAssets(spec.id);
+    if (this.el.detailWeaponMedia) {
+      const w = vis.weapon;
+      this.el.detailWeaponMedia.style.backgroundImage = '';
+      this.el.detailWeaponMedia.style.backgroundSize = '';
+      this.el.detailWeaponMedia.style.backgroundPosition = '';
+      if (w.type === 'dual') {
+        this.el.detailWeaponMedia.innerHTML = `<div class="lcb-visual-card__dual"><img src="${w.url}" alt="${spec.weaponLabel}" loading="lazy" onerror="this.onerror=null;this.src='${vis.fallbackUrl}'" /><img src="${w.secondaryUrl}" alt="${spec.weaponLabel}" loading="lazy" onerror="this.onerror=null;this.src='${vis.fallbackUrl}'" /></div>`;
+      } else if (w.type === 'single') {
+        this.el.detailWeaponMedia.innerHTML = `<img src="${w.url}" alt="${spec.weaponLabel}" loading="lazy" onerror="this.onerror=null;this.src='${vis.fallbackUrl}'" />`;
+      } else {
+        this.el.detailWeaponMedia.innerHTML = '';
+        this.el.detailWeaponMedia.style.backgroundImage = `url('${w.sheet}')`;
+        this.el.detailWeaponMedia.style.backgroundSize = w.bgSize;
+        this.el.detailWeaponMedia.style.backgroundPosition = w.bgPos;
+      }
+    }
+
+    // Official 3D Attack & VFX Choreography Plate (left half for odd hero, right half for even hero)
+    if (this.el.detailAttackMedia) {
+      this.el.detailAttackMedia.innerHTML = '';
+      this.el.detailAttackMedia.style.backgroundImage = `url('${vis.attack.sheet}')`;
+      this.el.detailAttackMedia.style.backgroundSize = vis.attack.bgSize;
+      this.el.detailAttackMedia.style.backgroundPosition = vis.attack.bgPos;
+    }
 
     const s = spec.stats;
     this.el.statDur.style.width = `${s.durability}%`;
@@ -507,6 +554,10 @@ export class HeroShowcase360 {
     this.heroAnimator = new HeroAnimator(bundle, {
       onImpact: (meta) => this.handleShowcaseImpact(meta),
     });
+
+    if (this.el.stagePreload) {
+      this.el.stagePreload.classList.add('is-ready');
+    }
 
     this.vfx.spawnRunicAoE(0, 0, 1.55, spec.elementHex, 0.72);
     this.el.stageStatus.textContent = bundle.isGlb ? `${spec.name} · GLB PBR` : `${spec.name} · Rig 14 Pivotes`;

@@ -10,7 +10,8 @@ const missingGlbIds = new Set();
 
 const gltfLoader = new GLTFLoader();
 const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+// 100% self-hosted local Draco WASM decoder from public/draco/ (zero external CDN dependency)
+dracoLoader.setDecoderPath('/draco/');
 gltfLoader.setDRACOLoader(dracoLoader);
 
 /**

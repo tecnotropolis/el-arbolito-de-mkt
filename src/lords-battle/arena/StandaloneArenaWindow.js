@@ -7,6 +7,7 @@ import { VFXEngine } from '../vfx/VFXEngine.js';
 import { ValleyOfIceMap } from './ValleyOfIceMap.js';
 import { LandscapeGuard } from './LandscapeGuard.js';
 import { AdaptiveControls } from './AdaptiveControls.js';
+import { ENVIRONMENT_ASSETS, getHeroVisualAssets } from '../assets/VisualAssetManifest.js';
 
 const LANE_MIN_X = -22.5;
 const LANE_MAX_X = 22.5;
@@ -268,6 +269,29 @@ export class StandaloneArenaWindow {
         </div>
       </div>
 
+      <!-- Epic Pre-Match VS Loading Splash (arena_valle_basalto.jpg + A-Pose portraits) -->
+      <div class="lcb-vs-splash" data-vs-splash style="background-image:url('${ENVIRONMENT_ASSETS.arenaValley}')" hidden>
+        <div class="lcb-vs-cards">
+          <div class="lcb-vs-fighter">
+            <img class="lcb-vs-fighter__img" data-vs-ally-img alt="Aliado" />
+            <div class="lcb-vs-fighter__meta">
+              <div class="lcb-vs-fighter__name" data-vs-ally-name></div>
+              <div class="lcb-vs-fighter__sub" data-vs-ally-role></div>
+            </div>
+          </div>
+          <div class="lcb-vs-badge">VS</div>
+          <div class="lcb-vs-fighter lcb-vs-fighter--rival">
+            <img class="lcb-vs-fighter__img" data-vs-rival-img alt="Rival" />
+            <div class="lcb-vs-fighter__meta">
+              <div class="lcb-vs-fighter__name" data-vs-rival-name></div>
+              <div class="lcb-vs-fighter__sub" data-vs-rival-role></div>
+            </div>
+          </div>
+        </div>
+        <div class="lcb-vs-loading-bar"><div class="lcb-vs-loading-fill"></div></div>
+        <div style="position:relative;z-index:2;font-size:0.78rem;font-weight:800;color:#D4AF37;letter-spacing:0.1em;">VALLE DE BASALTO HELADO · INICIANDO ARENA 3D...</div>
+      </div>
+
       <!-- Victory / Defeat Result Modal -->
       <div class="lcb-arena-modal" data-result-modal hidden>
         <div class="lcb-arena-modal__card">
@@ -303,6 +327,13 @@ export class StandaloneArenaWindow {
       exitModal: root.querySelector('[data-exit-modal]'),
       exitCancel: root.querySelector('[data-exit-cancel]'),
       exitConfirm: root.querySelector('[data-exit-confirm]'),
+      vsSplash: root.querySelector('[data-vs-splash]'),
+      vsAllyImg: root.querySelector('[data-vs-ally-img]'),
+      vsAllyName: root.querySelector('[data-vs-ally-name]'),
+      vsAllyRole: root.querySelector('[data-vs-ally-role]'),
+      vsRivalImg: root.querySelector('[data-vs-rival-img]'),
+      vsRivalName: root.querySelector('[data-vs-rival-name]'),
+      vsRivalRole: root.querySelector('[data-vs-rival-role]'),
       resultModal: root.querySelector('[data-result-modal]'),
       resultTitle: root.querySelector('[data-result-title]'),
       resultBody: root.querySelector('[data-result-body]'),
@@ -376,6 +407,37 @@ export class StandaloneArenaWindow {
     this.el.sbClock.textContent = '00:00';
     this.syncSkillIconsToHero(this.playerSpec);
 
+    // Populate Epic VS Pre-Match Splash + Preload Minimap A-Pose Avatars
+    const allyVis = getHeroVisualAssets(this.playerSpec.id);
+    const rivalVis = getHeroVisualAssets(this.rivalSpec.id);
+    this.minimapAvatars = { player: null, rival: null };
+    const loadMiniImg = (key, url) => {
+      const img = new Image();
+      img.onload = () => {
+        if (this.minimapAvatars) this.minimapAvatars[key] = img;
+      };
+      img.src = url;
+    };
+    loadMiniImg('player', allyVis.aposeUrl);
+    loadMiniImg('rival', rivalVis.aposeUrl);
+
+    if (this.el.vsSplash) {
+      this.el.vsAllyImg.src = allyVis.aposeUrl;
+      this.el.vsAllyImg.style.objectPosition = allyVis.aposeObjectPosition;
+      this.el.vsAllyImg.onerror = () => { this.el.vsAllyImg.src = allyVis.fallbackUrl; };
+      this.el.vsAllyName.textContent = this.playerSpec.name;
+      this.el.vsAllyRole.textContent = `${this.playerName} · ${this.playerSpec.role}`;
+
+      this.el.vsRivalImg.src = rivalVis.aposeUrl;
+      this.el.vsRivalImg.style.objectPosition = rivalVis.aposeObjectPosition;
+      this.el.vsRivalImg.onerror = () => { this.el.vsRivalImg.src = rivalVis.fallbackUrl; };
+      this.el.vsRivalName.textContent = this.rivalSpec.name;
+      this.el.vsRivalRole.textContent = `${this.rivalName} · ${this.rivalSpec.role}`;
+
+      this.el.vsSplash.style.opacity = '1';
+      this.el.vsSplash.hidden = false;
+    }
+
     // 2. Init WebGL Renderer + Valley of Basalt Ice 3D Map
     this.initThreeArena();
 
@@ -387,6 +449,15 @@ export class StandaloneArenaWindow {
     await this.landscapeGuard.activate();
     this.controls.enable();
     this.controls.setPaused(this.pausedByGuard);
+
+    // Dismiss VS splash smoothly after brief dramatic beat (650ms)
+    setTimeout(() => {
+      if (!this.el?.vsSplash) return;
+      this.el.vsSplash.style.opacity = '0';
+      setTimeout(() => {
+        if (this.el?.vsSplash) this.el.vsSplash.hidden = true;
+      }, 360);
+    }, 650);
 
     this.vfx.showBanner(`⚔️ ${this.playerSpec.name.toUpperCase()} VS ${this.rivalSpec.name.toUpperCase()}`, '#D4AF37');
 
@@ -1149,12 +1220,28 @@ export class StandaloneArenaWindow {
     }
     for (const hero of [this.player, this.rival]) {
       if (!hero || !hero.alive) continue;
-      ctx.fillStyle = hero === this.player ? '#00E5FF' : '#FF3B00';
+      const hx = mx(hero.x);
+      const hy = mz(hero.z);
+      const r = 6.5;
+      const img = hero === this.player ? this.minimapAvatars?.player : this.minimapAvatars?.rival;
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(mx(hero.x), mz(hero.z), 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.2;
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.clip();
+      if (img && img.complete && img.naturalWidth > 0) {
+        const sw = img.naturalWidth;
+        const sh = img.naturalHeight;
+        const crop = Math.min(sw, sh) * 0.52;
+        ctx.drawImage(img, (sw - crop) / 2, sh * 0.05, crop, crop, hx - r, hy - r, r * 2, r * 2);
+      } else {
+        ctx.fillStyle = hero === this.player ? '#00E5FF' : '#FF3B00';
+        ctx.fillRect(hx - r, hy - r, r * 2, r * 2);
+      }
+      ctx.restore();
+      ctx.strokeStyle = hero === this.player ? '#00E5FF' : '#FF3B00';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
       ctx.stroke();
     }
   }

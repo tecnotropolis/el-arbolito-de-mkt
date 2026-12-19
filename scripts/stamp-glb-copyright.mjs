@@ -6,10 +6,11 @@
 import fs from 'node:fs/promises';
 
 const COPYRIGHT_TEXT = '© 2026 Marlon Pérez Gómez - All Rights Reserved';
+const DOMAIN_LOCK = 'mi-arbol-de-navidad.up.railway.app';
 const GLB_MAGIC = 0x46546c67; // "glTF"
 const CHUNK_JSON = 0x4e4f534a; // "JSON"
 
-async function stampGlb(inputPath, outputPath) {
+export async function stampGlb(inputPath, outputPath) {
   const buf = await fs.readFile(inputPath);
   if (buf.length < 20 || buf.readUInt32LE(0) !== GLB_MAGIC) {
     throw new Error(`Archivo inválido (no es un binario .glb válido): ${inputPath}`);
@@ -30,6 +31,11 @@ async function stampGlb(inputPath, outputPath) {
   gltf.asset = {
     ...(gltf.asset || { version: '2.0' }),
     copyright: COPYRIGHT_TEXT,
+    extras: {
+      ...(gltf.asset?.extras || {}),
+      domainLock: DOMAIN_LOCK,
+      author: 'Marlon Pérez Gómez',
+    },
   };
 
   let newJsonBuf = Buffer.from(JSON.stringify(gltf), 'utf8');

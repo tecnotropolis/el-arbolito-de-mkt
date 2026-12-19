@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/obfuscate-dist.mjs",
+    "build:heroes": "node scripts/build-heroes-batch.mjs",
     "start": "node server/index.js",
     "preview": "vite preview",
     "generate:proof": "node scripts/generate-authorship-proof.mjs"
