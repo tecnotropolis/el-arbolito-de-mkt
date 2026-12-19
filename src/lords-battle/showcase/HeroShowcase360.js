@@ -10,7 +10,7 @@ import { loadHeroModel, disposeHeroObject } from '../heroes/HeroAssetLoader.js';
 import { HeroAnimator } from '../animation/HeroAnimator.js';
 import { VFXEngine } from '../vfx/VFXEngine.js';
 import { ROLE_ORDER, renderRoleBadgeHtml } from '../ui/roleBadges.js';
-import { ENVIRONMENT_ASSETS, getHeroVisualAssets } from '../assets/VisualAssetManifest.js';
+import { ENVIRONMENT_ASSETS, fetchHeroIntroUrl, getHeroVisualAssets } from '../assets/VisualAssetManifest.js';
 
 /**
  * MÓDULO 4: Escaparate 360° AAA — "✨ Héroes 3D"
@@ -69,6 +69,18 @@ export class HeroShowcase360 {
         <section class="lcb-stage-col" data-stage-col>
           <div class="lcb-stage-preload-bg" data-stage-preload style="background-image:url('${ENVIRONMENT_ASSETS.showcasePedestal}')"></div>
           <canvas class="lcb-showcase-canvas" data-stage-canvas></canvas>
+
+          <!-- Optional 3D Intro Cinematic Overlay (.webm / .mp4) with smooth crossfade -->
+          <div class="lcb-intro-overlay" data-intro-overlay hidden>
+            <video class="lcb-intro-video" data-intro-video muted playsinline preload="auto"></video>
+            <div class="lcb-intro-controls">
+              <button type="button" class="lcb-intro-mute-btn" data-intro-mute title="Activar/Silenciar audio">🔇</button>
+              <button type="button" class="lcb-intro-skip-btn" data-intro-skip>⏭ Saltar / Ver 3D 360°</button>
+            </div>
+          </div>
+
+          <button type="button" class="lcb-stage-replay-btn" data-intro-replay hidden>🎬 Ver Intro</button>
+
           <div class="lcb-stage-top-badge">
             <span>🌀 Arrastra 360°</span>
             <span style="opacity:0.45">•</span>
@@ -141,6 +153,11 @@ export class HeroShowcase360 {
       rosterCount: this.container.querySelector('[data-roster-count]'),
       stageCol: this.container.querySelector('[data-stage-col]'),
       stagePreload: this.container.querySelector('[data-stage-preload]'),
+      introOverlay: this.container.querySelector('[data-intro-overlay]'),
+      introVideo: this.container.querySelector('[data-intro-video]'),
+      introSkip: this.container.querySelector('[data-intro-skip]'),
+      introMute: this.container.querySelector('[data-intro-mute]'),
+      introReplay: this.container.querySelector('[data-intro-replay]'),
       canvas: this.container.querySelector('[data-stage-canvas]'),
       stageStatus: this.container.querySelector('[data-stage-status]'),
       detailBadge: this.container.querySelector('[data-detail-badge]'),
@@ -424,8 +441,79 @@ export class HeroShowcase360 {
     });
 
     this.el.launchBtn.addEventListener('click', () => {
+      this.dismissHeroIntro(true);
       this.onLaunchArena?.(this.selectedHeroId);
     });
+
+    this.el.introSkip?.addEventListener('click', () => {
+      this.dismissHeroIntro(false);
+    });
+
+    this.el.introMute?.addEventListener('click', () => {
+      if (!this.el.introVideo) return;
+      this.el.introVideo.muted = !this.el.introVideo.muted;
+      this.el.introMute.textContent = this.el.introVideo.muted ? '🔇' : '🔊';
+    });
+
+    this.el.introReplay?.addEventListener('click', () => {
+      if (this.activeIntroUrl) this.playHeroIntro(this.activeIntroUrl);
+    });
+
+    this.el.introVideo?.addEventListener('ended', () => {
+      this.dismissHeroIntro(false);
+    });
+    this.el.introVideo?.addEventListener('error', () => {
+      this.dismissHeroIntro(true);
+    });
+  }
+
+  playHeroIntro(videoUrl) {
+    if (!this.el.introOverlay || !this.el.introVideo || !videoUrl) return;
+    clearTimeout(this._introFadeTimer);
+    this.el.introOverlay.classList.remove('is-fading');
+    this.el.introOverlay.hidden = false;
+    if (this.el.introReplay) this.el.introReplay.hidden = true;
+
+    this.el.introVideo.muted = true;
+    if (this.el.introMute) this.el.introMute.textContent = '🔇';
+    this.el.introVideo.src = videoUrl;
+    this.el.introVideo.currentTime = 0;
+    const playPromise = this.el.introVideo.play?.();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Autoplay blocked -> gracefully transition straight to 360° WebGL pedestal
+        this.dismissHeroIntro(true);
+      });
+    }
+  }
+
+  dismissHeroIntro(immediate = false) {
+    clearTimeout(this._introFadeTimer);
+    const overlay = this.el?.introOverlay;
+    const video = this.el?.introVideo;
+    if (!overlay || overlay.hidden) return;
+
+    const finalize = () => {
+      if (video) {
+        try {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        } catch {}
+      }
+      overlay.hidden = true;
+      overlay.classList.remove('is-fading');
+      if (this.el?.introReplay && this.activeIntroUrl) {
+        this.el.introReplay.hidden = false;
+      }
+    };
+
+    if (immediate) {
+      finalize();
+      return;
+    }
+    overlay.classList.add('is-fading');
+    this._introFadeTimer = setTimeout(finalize, 460);
   }
 
   renderRoster() {
@@ -533,8 +621,16 @@ export class HeroShowcase360 {
     this.particleMat.color.copy(elemCol);
     this.el.stageStatus.textContent = `Cargando ${spec.name}...`;
 
+    // Stop any previous hero intro cinematic cleanly & probe optional intro clip (.webm/.mp4)
+    this.activeIntroUrl = null;
+    this.dismissHeroIntro(true);
+    if (this.el.introReplay) this.el.introReplay.hidden = true;
+
     const nonce = ++this.loadNonce;
-    const bundle = await loadHeroModel(spec.id);
+    const [bundle, introUrl] = await Promise.all([
+      loadHeroModel(spec.id),
+      fetchHeroIntroUrl(spec.id),
+    ]);
     if (this.disposed || nonce !== this.loadNonce) {
       disposeHeroObject(bundle.object);
       return;
@@ -559,8 +655,17 @@ export class HeroShowcase360 {
       this.el.stagePreload.classList.add('is-ready');
     }
 
+    // Play optional 3D entrance cinematic with smooth crossfade into 360° WebGL pedestal
+    if (introUrl) {
+      this.activeIntroUrl = introUrl;
+      this.playHeroIntro(introUrl);
+    }
+
     this.vfx.spawnRunicAoE(0, 0, 1.55, spec.elementHex, 0.72);
-    this.el.stageStatus.textContent = bundle.isGlb ? `${spec.name} · GLB PBR` : `${spec.name} · Rig 14 Pivotes`;
+    const glbNote = bundle.isGlb
+      ? `${spec.name} · GLB PBR${bundle.attachedWeaponsCount ? ` (+${bundle.attachedWeaponsCount} Arma)` : ''}`
+      : `${spec.name} · Rig 14 Pivotes`;
+    this.el.stageStatus.textContent = glbNote;
   }
 
   triggerPreviewAction(actionName) {
@@ -672,6 +777,7 @@ export class HeroShowcase360 {
 
   dispose() {
     this.disposed = true;
+    this.dismissHeroIntro(true);
     this.setActive(false);
     this.resizeObserver?.disconnect();
     if (this.heroBundle) {

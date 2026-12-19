@@ -1,0 +1,2 @@
+# Place proprietary weapon .glb models here (e.g., 01_krampus_rex.glb, 03a_bjorn_shield.glb, 03b_bjorn_mace.glb).
+# Served exclusively through HMAC-signed /api/assets/weapon/:weaponId (never statically exposed in /public).

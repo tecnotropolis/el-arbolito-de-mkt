@@ -9,13 +9,39 @@ const STATE_DURATIONS = {
   Ultimate: 1.38,
 };
 
+const CANONICAL_CLIP_RULES = [
+  { state: 'Ultimate', re: /ultimate|\bult\b|special|super|finisher|slam|meteor|supernova|avalanche|eclipse|blizzard|combo_?3/i },
+  { state: 'Skill_02', re: /skill[._\-\s]?0?2|ability[._\-\s]?0?2|cast[._\-\s]?0?2|shield|block|guard|roar|buff|barrier|heal|turret|backflip|jump|combo_?2/i },
+  { state: 'Skill_01', re: /skill[._\-\s]?0?1|ability[._\-\s]?0?1|cast[._\-\s]?0?1|dash|lunge|thrust|spin|whirlwind|hook|heavy|charge|blink|triple/i },
+  { state: 'Attack_01', re: /attack[._\-\s]?0?1|basic[._\-\s]?attack|slash|punch|swing|strike|jab|shoot|fire|melee|hit|stab|attack|combo_?1/i },
+  { state: 'Run', re: /\brun\b|running|walk|walking|jog|sprint|locomotion|move|strafe/i },
+  { state: 'Idle', re: /idle|stand|standing|breath|breathing|combat_wait|wait|pose/i },
+];
+
+/**
+ * Maps canonical NLA track names OR common Meshy/Mixamo/Rigify clip names
+ * (e.g. "Walking", "Running", "Slash", "Punch", "mixamo.com") to our 6 MOBA states.
+ */
+export function resolveCanonicalClipName(rawName = '') {
+  const clean = String(rawName || '').trim();
+  if (!clean) return null;
+  if (['Idle', 'Run', 'Attack_01', 'Skill_01', 'Skill_02', 'Ultimate'].includes(clean)) {
+    return clean;
+  }
+  for (const rule of CANONICAL_CLIP_RULES) {
+    if (rule.re.test(clean)) return rule.state;
+  }
+  return null;
+}
+
 function lerpAngle(a, b, alpha) {
   return a + (b - a) * alpha;
 }
 
 /**
  * Unified Hero Animation Controller:
- * - Drives THREE.AnimationMixer when an external .glb provides clips (Idle, Run, Attack_01, Skill_01, Skill_02, Ultimate)
+ * - Drives THREE.AnimationMixer when an external .glb provides embedded NLA tracks OR merged per-action .glb clips
+ *   with automatic Meshy/Mixamo clip name mapping ("Walking"/"Running" -> "Run", "Slash"/"Punch" -> "Attack_01", etc.)
  * - Drives ProceduralBoneAnimator at 60 FPS over the 14-pivot articulated skeleton with 0.18s smooth blending
  *   and 3-phase anatomical choreography (anticipation -> explosive strike -> smooth recovery).
  */
@@ -36,23 +62,24 @@ export class HeroAnimator {
     this.impactFired = false;
     this.pendingActionMeta = null;
 
-    // External .glb AnimationMixer support
+    // External .glb AnimationMixer support (single multi-NLA .glb OR multi-clip merged clips)
     this.mixer = null;
     this.actions = {};
+    this.canonicalActions = {};
     this.currentGlbAction = null;
 
     if (heroBundle.isGlb && heroBundle.animations?.length) {
       this.mixer = new THREE.AnimationMixer(heroBundle.object);
       for (const clip of heroBundle.animations) {
-        this.actions[clip.name] = this.mixer.clipAction(clip);
+        this.registerClip(clip);
       }
-      const idle = this.actions.Idle || Object.values(this.actions)[0];
+      const idle = this.canonicalActions.Idle || this.actions.Idle || Object.values(this.actions)[0];
       if (idle) {
         idle.reset().setLoop(THREE.LoopRepeat, Infinity).play();
         this.currentGlbAction = idle;
       }
       this.mixer.addEventListener('finished', (ev) => {
-        const idleAct = this.actions.Idle || Object.values(this.actions)[0];
+        const idleAct = this.canonicalActions.Idle || this.actions.Idle || Object.values(this.actions)[0];
         if (idleAct && ev.action !== idleAct) {
           idleAct.reset().setLoop(THREE.LoopRepeat, Infinity).play();
           ev.action.crossFadeTo(idleAct, BLEND_DURATION, true);
@@ -62,6 +89,27 @@ export class HeroAnimator {
         }
       });
     }
+  }
+
+  registerClip(clip, forcedStateName = null) {
+    if (!this.mixer || !clip) return null;
+    const action = this.mixer.clipAction(clip);
+    if (clip.name) this.actions[clip.name] = action;
+    const canonical = forcedStateName || resolveCanonicalClipName(clip.name);
+    if (canonical && !this.canonicalActions[canonical]) {
+      this.canonicalActions[canonical] = action;
+    }
+    return action;
+  }
+
+  /**
+   * Allows dynamically attaching an extra lazy-loaded AnimationClip after initialization.
+   */
+  attachExtraClip(stateName, clip) {
+    if (!this.mixer && this.bundle?.object) {
+      this.mixer = new THREE.AnimationMixer(this.bundle.object);
+    }
+    return this.registerClip(clip, stateName);
   }
 
   setMovementState(isRunning) {
@@ -82,6 +130,25 @@ export class HeroAnimator {
     this.transitionTo(valid);
   }
 
+  resolveActionForState(nextState) {
+    if (this.canonicalActions[nextState]) return this.canonicalActions[nextState];
+    if (this.actions[nextState]) return this.actions[nextState];
+
+    const fallbackOrder = {
+      Attack_01: ['Attack_01', 'Basic_Attack', 'Skill_01'],
+      Skill_01: ['Skill_01', 'Attack_01'],
+      Skill_02: ['Skill_02', 'Skill_01', 'Attack_01'],
+      Ultimate: ['Ultimate', 'Skill_02', 'Skill_01', 'Attack_01'],
+      Run: ['Run', 'Idle'],
+      Idle: ['Idle'],
+    };
+    for (const candidate of fallbackOrder[nextState] || [nextState]) {
+      if (this.canonicalActions[candidate]) return this.canonicalActions[candidate];
+      if (this.actions[candidate]) return this.actions[candidate];
+    }
+    return null;
+  }
+
   transitionTo(nextState) {
     this.prevState = this.state;
     this.state = nextState;
@@ -89,34 +156,25 @@ export class HeroAnimator {
     this.blendAlpha = 0;
 
     if (this.mixer && this.currentGlbAction) {
-      const aliasMap = {
-        Attack_01: ['Attack_01', 'Basic_Attack'],
-        Skill_01: ['Skill_01'],
-        Skill_02: ['Skill_02', 'Skill_01'],
-        Ultimate: ['Ultimate'],
-        Run: ['Run', 'Idle'],
-        Idle: ['Idle'],
-      };
-      const candidates = aliasMap[nextState] || [nextState];
-      let target = null;
-      for (const c of candidates) {
-        if (this.actions[c]) {
-          target = this.actions[c];
-          break;
-        }
-      }
-      if (target && target !== this.currentGlbAction) {
-        target.reset();
-        target.enabled = true;
-        if (this.isOneShot(nextState)) {
-          target.setLoop(THREE.LoopOnce, 1);
+      const target = this.resolveActionForState(nextState);
+      if (target) {
+        if (target === this.currentGlbAction && this.isOneShot(nextState)) {
+          target.reset().setLoop(THREE.LoopOnce, 1);
           target.clampWhenFinished = true;
-        } else {
-          target.setLoop(THREE.LoopRepeat, Infinity);
+          target.play();
+        } else if (target !== this.currentGlbAction) {
+          target.reset();
+          target.enabled = true;
+          if (this.isOneShot(nextState)) {
+            target.setLoop(THREE.LoopOnce, 1);
+            target.clampWhenFinished = true;
+          } else {
+            target.setLoop(THREE.LoopRepeat, Infinity);
+          }
+          target.play();
+          this.currentGlbAction.crossFadeTo(target, BLEND_DURATION, true);
+          this.currentGlbAction = target;
         }
-        target.play();
-        this.currentGlbAction.crossFadeTo(target, BLEND_DURATION, true);
-        this.currentGlbAction = target;
       }
     }
   }
@@ -130,7 +188,8 @@ export class HeroAnimator {
     if (this.mixer) {
       this.mixer.update(clampedDt);
       if (this.isOneShot(this.state)) {
-        const dur = STATE_DURATIONS[this.state] || 0.7;
+        const clipDur = this.currentGlbAction?.getClip?.()?.duration;
+        const dur = clipDur && clipDur > 0.15 ? clipDur : STATE_DURATIONS[this.state] || 0.7;
         if (!this.impactFired && this.stateTime / dur >= 0.4) {
           this.impactFired = true;
           this.onImpact?.(this.pendingActionMeta || { stateName: this.state });

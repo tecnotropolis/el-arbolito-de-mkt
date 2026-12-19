@@ -117,3 +117,30 @@ export function getHeroVisualAssets(heroId) {
     },
   };
 }
+
+const heroIntroCache = new Map();
+
+/**
+ * Zero-404 probe for optional 3D entrance cinematic (`/assets/lords-battle/intros/<heroId>_intro.webm|.mp4`).
+ * Caches result in memory so switching heroes never causes redundant network requests or browser 404 warnings.
+ */
+export async function fetchHeroIntroUrl(heroId) {
+  const id = HERO_REGISTRY_MAP[heroId] ? heroId : '01_krampus_rex';
+  if (heroIntroCache.has(id)) return heroIntroCache.get(id);
+  try {
+    const res = await fetch(`./api/assets/hero-intro/${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      heroIntroCache.set(id, null);
+      return null;
+    }
+    const data = await res.json();
+    const url = data?.ok && data.hasIntro && data.url ? data.url : null;
+    heroIntroCache.set(id, url);
+    return url;
+  } catch {
+    heroIntroCache.set(id, null);
+    return null;
+  }
+}

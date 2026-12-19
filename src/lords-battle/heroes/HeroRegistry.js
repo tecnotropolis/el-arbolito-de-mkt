@@ -311,6 +311,73 @@ export const HERO_REGISTRY = [
   },
 ];
 
+/**
+ * Configurable per-hero bone attachment offsets for BoneWeaponAttacher when loading external `.glb` models.
+ * Offsets are in local bone coordinates (meters & radians) for standard Mixamo/Meshy/Rigify rigs.
+ */
+export const HERO_WEAPON_ATTACH_MAP = {
+  '01_krampus_rex': {
+    right: { weaponId: '01_krampus_rex', bone: 'rightHand', pos: [0, 0.06, 0.04], rot: [Math.PI * 0.5, 0, 0], scale: 1.05 },
+  },
+  '02_magnus_cascanueces': {
+    right: { weaponId: '02_magnus_cascanueces', bone: 'rightHand', pos: [0, 0.08, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.08 },
+  },
+  '03_bjorn_escarcha': {
+    right: { weaponId: '03b_bjorn_mace', bone: 'rightHand', pos: [0, 0.06, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+    left: { weaponId: '03a_bjorn_shield', bone: 'leftForeArm', pos: [0.08, 0.04, 0.06], rot: [0, Math.PI * 0.5, 0], scale: 1.05 },
+  },
+  '04_klaus_vanguardia': {
+    right: { weaponId: '04_klaus_vanguardia', bone: 'rightHand', pos: [0, 0.08, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.05 },
+  },
+  '05_valkiria_noel': {
+    right: { weaponId: '05_valkiria_noel', bone: 'rightHand', pos: [0, 0.05, 0.02], rot: [Math.PI * 0.5, 0, 0], scale: 1.02 },
+  },
+  '06_ragnar_reno_negro': {
+    right: { weaponId: '06_ragnar_reno_negro', bone: 'rightHand', pos: [0, 0.05, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 0.96 },
+    left: { weaponId: '06_ragnar_reno_negro', bone: 'leftHand', pos: [0, 0.05, 0.03], rot: [Math.PI * 0.5, Math.PI, 0], scale: 0.96 },
+  },
+  '07_nyx_carbon': {
+    // Reverse-grip twin obsidian daggers (rotated 180°)
+    right: { weaponId: '07_nyx_carbon', bone: 'rightHand', pos: [0, 0.04, 0.02], rot: [-Math.PI * 0.5, Math.PI, 0], scale: 0.92 },
+    left: { weaponId: '07_nyx_carbon', bone: 'leftHand', pos: [0, 0.04, 0.02], rot: [-Math.PI * 0.5, 0, 0], scale: 0.92 },
+  },
+  '08_jack_cero': {
+    right: { weaponId: '08_jack_cero', bone: 'rightHand', pos: [0, 0.07, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.06 },
+  },
+  '09_kael_estrella_fugaz': {
+    right: { weaponId: '09_kael_estrella_fugaz', bone: 'rightHand', pos: [0, 0.05, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+  },
+  '10_seraphina_boreal': {
+    right: { weaponId: '10_seraphina_boreal', bone: 'rightHand', pos: [0, 0.06, 0.02], rot: [Math.PI * 0.5, 0, 0], scale: 1.02 },
+  },
+  '11_baltazar_arcano': {
+    // Open golden Grimoire levitating slightly above LeftHand
+    left: { weaponId: '11_baltazar_arcano', bone: 'leftHand', pos: [0, 0.16, 0.12], rot: [0.35, 0, 0], scale: 0.95 },
+  },
+  '12_ignis_chimenea': {
+    right: { weaponId: '12_ignis_chimenea', bone: 'rightHand', pos: [0, 0.04, 0.05], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+  },
+  '13_lyra_cascabel': {
+    right: { weaponId: '13_lyra_cascabel', bone: 'rightHand', pos: [0.02, 0.05, 0.08], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+  },
+  '14_orion_cazador': {
+    // Compound laser bow held in LeftHand
+    left: { weaponId: '14_orion_cazador', bone: 'leftHand', pos: [0, 0.05, 0.04], rot: [Math.PI * 0.5, Math.PI * 0.5, 0], scale: 1.02 },
+  },
+  '15_noelia_campana_oro': {
+    right: { weaponId: '15_noelia_campana_oro', bone: 'rightHand', pos: [0, 0.06, 0.02], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+  },
+  '16_gizmo_taller': {
+    right: { weaponId: '16_gizmo_taller', bone: 'rightHand', pos: [0, 0.05, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 0.96 },
+  },
+};
+
+for (const hero of HERO_REGISTRY) {
+  hero.weaponAttach = HERO_WEAPON_ATTACH_MAP[hero.id] || {
+    right: { weaponId: hero.id, bone: 'rightHand', pos: [0, 0.05, 0.03], rot: [Math.PI * 0.5, 0, 0], scale: 1.0 },
+  };
+}
+
 export const HERO_REGISTRY_MAP = Object.fromEntries(HERO_REGISTRY.map((h) => [h.id, h]));
 
 export function getHeroSpec(heroId) {

@@ -4011,8 +4011,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Protected HMAC-signed 3D Hero Asset Endpoints (`/api/assets/hero-token/:heroId` & `/api/assets/hero/:heroId`)
-    if (url.pathname.startsWith('/api/assets/hero')) {
+    // Protected HMAC-signed 3D Hero/Weapon/Clip & Intro Endpoints (`/api/assets/*`)
+    if (url.pathname.startsWith('/api/assets/')) {
       const handled = await handleHeroAssetRoutes(req, res, url, sendJson);
       if (handled) return;
     }

@@ -3,9 +3,9 @@
   "author": "Marlon Pérez Gómez",
   "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
   "license": "UNLICENSED",
-  "generatedAtUtc": "2026-12-19T17:25:14.404Z",
-  "fileCount": 114,
-  "masterSha256": "67e07393c2549f813f886936747ee2af5c6d3392c6e2f4fe39cf478b325616c0",
+  "generatedAtUtc": "2026-12-19T19:10:19.699Z",
+  "fileCount": 118,
+  "masterSha256": "1f70fb478cf064d64b39959099c82ba17f1f9d8ea0312bc7ed270ff4cdb35c6c",
   "files": {
     "COPYRIGHT.md": {
       "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
@@ -135,6 +135,10 @@
       "sha256": "b9743b2be515f4861ccc537672687a84650ffa63f1701a4a4bc96bdeb0a156b8",
       "bytes": 61518
     },
+    "public/assets/lords-battle/intros/.gitkeep": {
+      "sha256": "65caa19863c61cab6dc49728afa034574370141d3791575ac4678e91cedc9fa8",
+      "bytes": 134
+    },
     "public/assets/lords-battle/weapons/01_weapon_hookmace.jpg": {
       "sha256": "3a47c3b56cb7c434c559d8b4a7f037600058e3b90f60d1d2fc98d278a6a8944c",
       "bytes": 38968
@@ -183,9 +187,13 @@
       "sha256": "c59afae238b248968b54a94b4ad0e79bef36616021819fe012e8476007c42cb8",
       "bytes": 84282
     },
+    "scripts/blender_pack_hero.py": {
+      "sha256": "e6193c384a70e03f6827e55cfe3eff597ad8059384188813cf04817942ddd645",
+      "bytes": 9294
+    },
     "scripts/build-heroes-batch.mjs": {
-      "sha256": "bc58f4aade2414cba735ec88b247c1ac5968230288d7a508e355859e7f8a2878",
-      "bytes": 2936
+      "sha256": "deb93ee184ec52364d33d330f11744129a5983b45aa9034dd11da01574b82347",
+      "bytes": 4236
     },
     "scripts/build_battle_assets.py": {
       "sha256": "9cc1af3075b983d2521a083e88040c081d5dbb89cfc5c67b19222d21cd36b845",
@@ -240,16 +248,20 @@
       "bytes": 1418
     },
     "server/index.js": {
-      "sha256": "3fda8c585c1e923e22df5f4710b598b8e2461c44e45c3e0460e275b296b5d89e",
-      "bytes": 167115
+      "sha256": "5dd988fa7fb1b94ceefedb2afad91754f904316945ebe72a491580927c4ff540",
+      "bytes": 167079
     },
     "server/private-assets/heroes/.gitkeep": {
       "sha256": "33b6d9d939b5ee16c1863e3921d6251009489498a8828bb15fec44c863f075b7",
       "bytes": 198
     },
+    "server/private-assets/weapons/.gitkeep": {
+      "sha256": "16caeadb1f6a6c33d11ca11b1c8c663904e152def93fc03c3c3cdbe6aab2e559",
+      "bytes": 223
+    },
     "server/security.js": {
-      "sha256": "43e2b8e3442c5e6d186fb482c393cfadb6d939ecd695e9c86947feb7da39bf0f",
-      "bytes": 9376
+      "sha256": "ba88ab6d4f8989cf3a69f6d27af25e707e53fc635ad75515d8a1f7c3d78ef7c0",
+      "bytes": 14919
     },
     "server/wsArena.js": {
       "sha256": "216a268833232fadb93f4ed0956b76e8e1e8e36d4821fa51e50e8283bcbcf1e0",
@@ -324,8 +336,8 @@
       "bytes": 10732
     },
     "src/lords-battle/animation/HeroAnimator.js": {
-      "sha256": "050fefa38a6fb343203b3d98d09149d29e496b5ae5458818c7e62ff9b4eabc5f",
-      "bytes": 13109
+      "sha256": "2c4774b8018747bb8298080c47d56eb90fa24b688ae011ab33bd01dd48ee8c16",
+      "bytes": 16071
     },
     "src/lords-battle/arena/AdaptiveControls.js": {
       "sha256": "ef1df2bd63b209a18d56f0a84e435949f1138a0ffd959a284996a7e34bb87183",
@@ -344,16 +356,20 @@
       "bytes": 16475
     },
     "src/lords-battle/assets/VisualAssetManifest.js": {
-      "sha256": "99ddc8797bce855862d313ba71604cef347d00a3124f360eb4cb272c8ea7317b",
-      "bytes": 6878
+      "sha256": "51a9303f5e0543aaf2838607eb70ccd51bd784fa522cc04aad716f52e477dc59",
+      "bytes": 7754
+    },
+    "src/lords-battle/heroes/BoneWeaponAttacher.js": {
+      "sha256": "f6ce210fbdeb5eaf1335232edb93f04842a5562a2bbfb66136d484c55370b90a",
+      "bytes": 6966
     },
     "src/lords-battle/heroes/HeroAssetLoader.js": {
-      "sha256": "e19ef13e0937ceb2001f81b9fc0918fa1d22cffafd4018bc4c54cfc886056b0b",
-      "bytes": 3705
+      "sha256": "4880e8f0211f97c45c0579e340616da3b566d477bc59eabac96f8993beca31fb",
+      "bytes": 5943
     },
     "src/lords-battle/heroes/HeroRegistry.js": {
-      "sha256": "10a20d39292c6f354d015473f4a472d15f87fc98299d85bd01004cf7dc088abd",
-      "bytes": 22818
+      "sha256": "0bf6f65cfcbbeb3e8f2ed293d16ba8b7c145025d0e0b1ec4c96e82b984d9f85c",
+      "bytes": 26386
     },
     "src/lords-battle/heroes/ProceduralHeroBuilder.js": {
       "sha256": "4a76b2b6fcdea344671c077d2fdfba64afa8412478581dce568f13749b4bc197",
@@ -364,12 +380,12 @@
       "bytes": 5609
     },
     "src/lords-battle/showcase/HeroShowcase360.js": {
-      "sha256": "ec4e100adc4fa43dc93ffd3ff91bd8e2f4ac338d35cc684944e6077c16fa1fcf",
-      "bytes": 27684
+      "sha256": "825dcdbb683a183a6ea5f2c1f06ec3b29f4017808df2e1d88c3edd407ff812a9",
+      "bytes": 31639
     },
     "src/lords-battle/styles/darkPremiumMoba.css": {
-      "sha256": "3d3517a96b7ad62de6e1c25d3a41584c46e6037c89e1bc646951b306e84feb7e",
-      "bytes": 29385
+      "sha256": "34fab68412445b292df7ec466cdcfaf0a25682988e606403a20e6e5c379396f7",
+      "bytes": 31370
     },
     "src/lords-battle/ui/roleBadges.js": {
       "sha256": "c156169d2655bba53515070b88c360bda5b2fdfc5e20ca77d1e11e435ff3399a",
