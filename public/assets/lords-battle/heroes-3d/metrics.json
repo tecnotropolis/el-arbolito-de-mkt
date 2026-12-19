@@ -1,0 +1,226 @@
+{
+  "01_krampus_rex": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.4512,
+      0.4647
+    ],
+    "handL": [
+      0.4473,
+      0.4662
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "02_magnus_cascanueces": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.4297,
+      0.4265
+    ],
+    "handL": [
+      0.4258,
+      0.3941
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "03_bjorn_escarcha": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.4512,
+      0.4632
+    ],
+    "handL": [
+      0.4453,
+      0.4647
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "04_klaus_vanguardia": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3711,
+      0.5015
+    ],
+    "handL": [
+      0.3691,
+      0.5015
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "05_valkiria_noel": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.375,
+      0.5059
+    ],
+    "handL": [
+      0.3789,
+      0.5074
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "06_ragnar_reno_negro": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3496,
+      0.4706
+    ],
+    "handL": [
+      0.3477,
+      0.4691
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "07_nyx_carbon": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3516,
+      0.4882
+    ],
+    "handL": [
+      0.3477,
+      0.4897
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "08_jack_cero": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.332,
+      0.4676
+    ],
+    "handL": [
+      0.3281,
+      0.4912
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "09_kael_estrella_fugaz": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3457,
+      0.5103
+    ],
+    "handL": [
+      0.3398,
+      0.4765
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "10_seraphina_boreal": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3223,
+      0.4588
+    ],
+    "handL": [
+      0.3184,
+      0.4632
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "11_baltazar_arcano": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3965,
+      0.4618
+    ],
+    "handL": [
+      0.3906,
+      0.4618
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "12_ignis_chimenea": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.4297,
+      0.5029
+    ],
+    "handL": [
+      0.4277,
+      0.4735
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "13_lyra_cascabel": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3574,
+      0.5088
+    ],
+    "handL": [
+      0.3555,
+      0.5015
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "14_orion_cazador": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3535,
+      0.5206
+    ],
+    "handL": [
+      0.3477,
+      0.5176
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "15_noelia_campana_oro": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3457,
+      0.4868
+    ],
+    "handL": [
+      0.3457,
+      0.4882
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  },
+  "16_gizmo_taller": {
+    "aspect": 0.7529,
+    "handR": [
+      -0.3867,
+      0.4765
+    ],
+    "handL": [
+      0.3828,
+      0.4471
+    ],
+    "shoulderY": 0.74,
+    "hipY": 0.48,
+    "headY": 0.84
+  }
+}

@@ -487,8 +487,8 @@ export class StandaloneArenaWindow {
     const h = Math.max(240, window.innerHeight);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 160);
-    this.camera.position.set(-14, 15.5, 16.5);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.2, 160);
+    this.camera.position.set(-14, 11.0, 12.2);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.el.canvas,
@@ -500,19 +500,19 @@ export class StandaloneArenaWindow {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.18;
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.58;
+    this.scene.environmentIntensity = 0.78;
 
-    // Dramatic MOBA Studio Lighting
-    const hemi = new THREE.HemisphereLight('#90cdf4', '#0b0f1b', 0.72);
+    // Dramatic MOBA Studio Lighting (bright key + arctic fill so ultra-realistic PBR heroes pop!)
+    const hemi = new THREE.HemisphereLight('#b5dcff', '#111829', 0.96);
     this.scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight('#fff2db', 2.05);
-    dir.position.set(12, 24, 16);
+    const dir = new THREE.DirectionalLight('#fff5e4', 2.45);
+    dir.position.set(10, 22, 18);
     dir.castShadow = true;
     dir.shadow.mapSize.set(512, 512);
     dir.shadow.camera.left = -28;
@@ -520,6 +520,10 @@ export class StandaloneArenaWindow {
     dir.shadow.camera.top = 18;
     dir.shadow.camera.bottom = -18;
     this.scene.add(dir);
+
+    const frontFill = new THREE.DirectionalLight('#93c5fd', 0.85);
+    frontFill.position.set(-8, 12, 20);
+    this.scene.add(frontFill);
 
     this.map = new ValleyOfIceMap(this.scene);
     this.vfx = new VFXEngine(this.scene, {
@@ -548,6 +552,14 @@ export class StandaloneArenaWindow {
     };
   }
 
+  computeHeroVisualYaw(bundle, logicalYaw) {
+    if (bundle?.isVolumetricPhotoRig) {
+      // Dramatic 3/4 heroic presentation angle toward the MOBA camera so armor, face & weapon always shine
+      return Math.atan2(Math.sin(logicalYaw) * 0.85, Math.abs(Math.cos(logicalYaw)) * 0.42 + 0.65);
+    }
+    return logicalYaw;
+  }
+
   async spawnHeroes() {
     const pSpawn = this.mySide === 'blue' ? { x: -16.5, z: 1.8, yaw: Math.PI / 2 } : { x: 16.5, z: -1.8, yaw: -Math.PI / 2 };
     const rSpawn = this.mySide === 'blue' ? { x: 16.5, z: -1.8, yaw: -Math.PI / 2 } : { x: -16.5, z: 1.8, yaw: Math.PI / 2 };
@@ -562,24 +574,31 @@ export class StandaloneArenaWindow {
       return;
     }
 
+    if (pBundle.isVolumetricPhotoRig) pBundle.object.scale.setScalar(1.16);
+    if (rBundle.isVolumetricPhotoRig) rBundle.object.scale.setScalar(1.16);
+
     pBundle.object.position.set(pSpawn.x, 0, pSpawn.z);
-    pBundle.object.rotation.y = pSpawn.yaw;
+    pBundle.object.rotation.y = this.computeHeroVisualYaw(pBundle, pSpawn.yaw);
     rBundle.object.position.set(rSpawn.x, 0, rSpawn.z);
-    rBundle.object.rotation.y = rSpawn.yaw;
+    rBundle.object.rotation.y = this.computeHeroVisualYaw(rBundle, rSpawn.yaw);
     this.scene.add(pBundle.object, rBundle.object);
 
-    // Subtle Team Selection Ring under hero feet
-    const addTeamRing = (obj, colorHex) => {
+    // Subtle Team Selection Ring + Elemental Rim Aura Light under hero
+    const addTeamRing = (obj, colorHex, elementHex) => {
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.75, 0.92, 32),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.RingGeometry(0.75, 0.94, 32),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.05;
       obj.add(ring);
+
+      const auraLight = new THREE.PointLight(elementHex || colorHex, 2.4, 5.5, 1.5);
+      auraLight.position.set(0, 1.35, 0.85);
+      obj.add(auraLight);
     };
-    addTeamRing(pBundle.object, this.mySide === 'blue' ? '#00E5FF' : '#FF3B00');
-    addTeamRing(rBundle.object, this.mySide === 'blue' ? '#FF3B00' : '#00E5FF');
+    addTeamRing(pBundle.object, this.mySide === 'blue' ? '#00E5FF' : '#FF3B00', this.playerSpec.elementHex);
+    addTeamRing(rBundle.object, this.mySide === 'blue' ? '#FF3B00' : '#00E5FF', this.rivalSpec.elementHex);
 
     this.player = {
       id: 'player',
@@ -1337,7 +1356,7 @@ export class StandaloneArenaWindow {
 
       // Sync Player 3D Transform
       this.player.bundle.object.position.set(this.player.x, 0, this.player.z);
-      this.player.bundle.object.rotation.y = this.player.yaw;
+      this.player.bundle.object.rotation.y = this.computeHeroVisualYaw(this.player.bundle, this.player.yaw);
 
       // Update Rival (AI or Smooth PvP Interpolation)
       if (this.mode === 'ai') {
@@ -1350,7 +1369,7 @@ export class StandaloneArenaWindow {
         this.rival.animator.setMovementState(Math.hypot(dx, dz) > 0.12);
       }
       this.rival.bundle.object.position.set(this.rival.x, 0, this.rival.z);
-      this.rival.bundle.object.rotation.y = this.rival.yaw;
+      this.rival.bundle.object.rotation.y = this.computeHeroVisualYaw(this.rival.bundle, this.rival.yaw);
 
       // Send PvP sync at 18 Hz
       if (this.mode === 'pvp' && now - this.lastWsStateSentAt > 55) {
@@ -1379,14 +1398,14 @@ export class StandaloneArenaWindow {
       this.map.update(dt, this.elapsed, this.structures);
       this.vfx.update(dt);
 
-      // Smooth MOBA Follow Camera + Damped Micro Camera-Shake
-      const camTargetX = clamp(this.player.x * 0.78, -14.5, 14.5);
-      const camTargetZ = clamp(this.player.z * 0.5, -4.0, 4.0);
+      // Smooth MOBA Follow Camera + Damped Micro Camera-Shake (Punchy Mobile Legends close-up framing)
+      const camTargetX = clamp(this.player.x * 0.84, -15.5, 15.5);
+      const camTargetZ = clamp(this.player.z * 0.55, -4.4, 4.4);
       const shake = this.vfx.getShakeOffset(dt);
       this.camera.position.x += (camTargetX + shake.x - this.camera.position.x) * Math.min(1, dt * 6.5);
-      this.camera.position.y += (14.2 + shake.y - this.camera.position.y) * Math.min(1, dt * 6.5);
-      this.camera.position.z += (camTargetZ + 14.8 - this.camera.position.z) * Math.min(1, dt * 6.5);
-      this.camera.lookAt(camTargetX, 0.6, camTargetZ);
+      this.camera.position.y += (10.6 + shake.y - this.camera.position.y) * Math.min(1, dt * 6.5);
+      this.camera.position.z += (camTargetZ + 11.4 - this.camera.position.z) * Math.min(1, dt * 6.5);
+      this.camera.lookAt(camTargetX, 1.0, camTargetZ);
 
       this.updateFloatingBars();
       this.drawMinimap();

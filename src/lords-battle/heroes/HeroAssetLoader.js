@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getHeroSpec } from './HeroRegistry.js';
 import { buildProceduralHero } from './ProceduralHeroBuilder.js';
+import { buildUltraRealisticHero } from './UltraRealisticHeroBuilder.js';
 import { attachWeaponsToHeroGlb } from './BoneWeaponAttacher.js';
 
 const glbTemplateCache = new Map();
@@ -149,8 +150,13 @@ export async function loadHeroModel(heroId) {
     }
   }
 
-  // Immediate AAA 14-pivot articulated procedural hero fallback
-  return buildProceduralHero(spec);
+  // Primary Ultra-Realistic 3D Volumetric SkinnedMesh Hero built from the 16 official Drive artworks
+  try {
+    return await buildUltraRealisticHero(spec);
+  } catch (err) {
+    console.warn('[HeroAssetLoader] Volumetric hero fallback to procedural:', spec.id, err);
+    return buildProceduralHero(spec);
+  }
 }
 
 export function clearUnusedHeroCache(keepHeroIds = []) {

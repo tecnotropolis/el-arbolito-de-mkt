@@ -51,6 +51,10 @@ export class HeroAnimator {
     this.spec = heroBundle.spec;
     this.pivots = heroBundle.pivots;
     this.animParts = heroBundle.animParts;
+    this.isVolumetricPhotoRig = !!heroBundle.isVolumetricPhotoRig;
+    this.restPelvisY = typeof heroBundle.restPelvisY === 'number' ? heroBundle.restPelvisY : 0.94;
+    this.weaponPivotR = heroBundle.weaponPivotR || null;
+    this.weaponPivotL = heroBundle.weaponPivotL || null;
     this.onImpact = onImpact;
     this.onActionEnd = onActionEnd;
 
@@ -219,16 +223,59 @@ export class HeroAnimator {
     const targetPose = this.computeTargetPose(this.state, this.time, p);
     const alpha = Math.min(1, clampedDt * 16 * (0.45 + 0.55 * this.blendAlpha));
 
+    const isVol = this.isVolumetricPhotoRig;
     for (const [name, rot] of Object.entries(targetPose.rot)) {
       const bone = this.pivots[name];
       if (!bone) continue;
-      bone.rotation.x = lerpAngle(bone.rotation.x, rot[0], alpha);
-      bone.rotation.y = lerpAngle(bone.rotation.y, rot[1], alpha);
-      bone.rotation.z = lerpAngle(bone.rotation.z, rot[2], alpha);
+      let damp = 1.0;
+      if (isVol) {
+        if (name === 'pelvis' || name === 'spine' || name === 'chest' || name === 'head') {
+          damp = 0.52;
+        } else if (name.startsWith('hip') || name.startsWith('knee') || name.startsWith('ankle')) {
+          damp = 0.42;
+        } else {
+          damp = 0.34;
+        }
+      }
+      bone.rotation.x = lerpAngle(bone.rotation.x, rot[0] * damp, alpha);
+      bone.rotation.y = lerpAngle(bone.rotation.y, rot[1] * damp, alpha);
+      bone.rotation.z = lerpAngle(bone.rotation.z, rot[2] * damp, alpha);
     }
 
-    this.pivots.pelvis.position.y = lerpAngle(this.pivots.pelvis.position.y, targetPose.pelvisY, alpha);
+    const targetPelvisY = this.restPelvisY + (targetPose.pelvisY - 0.94);
+    this.pivots.pelvis.position.y = lerpAngle(this.pivots.pelvis.position.y, targetPelvisY, alpha);
     this.pivots.pelvis.position.z = lerpAngle(this.pivots.pelvis.position.z, targetPose.pelvisZ, alpha);
+
+    // Explosive weapon swing choreography on volumetric 3D rigged heroes
+    if (isVol && (this.weaponPivotR || this.weaponPivotL)) {
+      let wx = 0;
+      let wy = 0;
+      let wz = 0;
+      if (this.isOneShot(this.state)) {
+        const wind = p < 0.28 ? Math.sin((p / 0.28) * Math.PI * 0.5) : p < 0.58 ? 1 - (p - 0.28) / 0.30 : 0;
+        const strike = p < 0.28 ? 0 : p < 0.58 ? Math.sin(((p - 0.28) / 0.30) * Math.PI * 0.5) : Math.pow(1 - (p - 0.58) / 0.42, 2);
+        const mult = this.state === 'Ultimate' ? 1.35 : 1.0;
+        wx = (-1.15 * wind + 1.35 * strike) * mult;
+        wy = (-0.45 * wind + 0.85 * strike) * mult;
+        wz = (-0.55 * wind + 0.72 * strike) * mult;
+      } else if (this.state === 'Run') {
+        wx = 0.25 + Math.sin(this.time * 10.5) * 0.22;
+        wz = Math.cos(this.time * 10.5) * 0.14;
+      } else {
+        wx = Math.sin(this.time * 2.4) * 0.08;
+        wz = Math.cos(this.time * 1.4) * 0.06;
+      }
+      if (this.weaponPivotR) {
+        this.weaponPivotR.rotation.x = lerpAngle(this.weaponPivotR.rotation.x, wx, alpha);
+        this.weaponPivotR.rotation.y = lerpAngle(this.weaponPivotR.rotation.y, wy, alpha);
+        this.weaponPivotR.rotation.z = lerpAngle(this.weaponPivotR.rotation.z, wz, alpha);
+      }
+      if (this.weaponPivotL) {
+        this.weaponPivotL.rotation.x = lerpAngle(this.weaponPivotL.rotation.x, wx * 0.8, alpha);
+        this.weaponPivotL.rotation.y = lerpAngle(this.weaponPivotL.rotation.y, -wy * 0.8, alpha);
+        this.weaponPivotL.rotation.z = lerpAngle(this.weaponPivotL.rotation.z, -wz * 0.8, alpha);
+      }
+    }
 
     // Secondary mechanical/elemental animations (gears, crystal wings, orbiting orbs, capes, drones)
     this.updateSecondaryParts(clampedDt);

@@ -37,7 +37,7 @@ export class HeroShowcase360 {
     this.loadNonce = 0;
     this.dollyState = { active: false, elapsed: 0, duration: 1.5 };
 
-    this.baseCamPos = new THREE.Vector3(0, 1.85, 4.35);
+    this.baseCamPos = new THREE.Vector3(0, 1.65, 4.15);
     this.baseTarget = new THREE.Vector3(0, 1.18, 0);
 
     this.renderShell();
@@ -664,7 +664,9 @@ export class HeroShowcase360 {
     this.vfx.spawnRunicAoE(0, 0, 1.55, spec.elementHex, 0.72);
     const glbNote = bundle.isGlb
       ? `${spec.name} · GLB PBR${bundle.attachedWeaponsCount ? ` (+${bundle.attachedWeaponsCount} Arma)` : ''}`
-      : `${spec.name} · Rig 14 Pivotes`;
+      : bundle.isVolumetricPhotoRig
+        ? `${spec.name} · Modelo 3D Ultra-Realista PBR`
+        : `${spec.name} · Rig 14 Pivotes`;
     this.el.stageStatus.textContent = glbNote;
   }
 
