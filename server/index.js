@@ -209,8 +209,8 @@ function buildDynamicBonusNotice(viewer) {
   };
 }
 
-const MAX_GIFTS_PER_HOUR = 5;
-const GIFT_QUOTA_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
+const MAX_GIFTS_PER_HOUR = 20;
+const GIFT_QUOTA_WINDOW_MS = 30 * 60 * 1000; // 30-minute rolling window (max 20 gifts, no repeat recipient)
 const KRAMPUS_PRICE = 500;
 const SUPER_KRAMPUS_PRICE = 1000;
 const JEFE_SUPREMO_PRICE = 2000;
@@ -221,15 +221,26 @@ function getHourlyGiftQuota(participant, now = Date.now()) {
     .map((ts) => Number(ts))
     .filter((ts) => Number.isFinite(ts) && ts > cutoff)
     .sort((a, b) => a - b);
-  const sentInWindow = recent.length;
+  const recentEvents = (Array.isArray(participant?.giftSentEvents) ? participant.giftSentEvents : [])
+    .filter((ev) => ev && Number.isFinite(Number(ev.ts)) && Number(ev.ts) > cutoff && ev.targetId)
+    .map((ev) => ({ ts: Number(ev.ts), targetId: String(ev.targetId) }))
+    .sort((a, b) => a.ts - b.ts);
+  const recentTargetMap = {};
+  for (const ev of recentEvents) {
+    recentTargetMap[ev.targetId] = ev.ts;
+  }
+  const sentInWindow = Math.max(recent.length, recentEvents.length);
   const remaining = Math.max(0, MAX_GIFTS_PER_HOUR - sentInWindow);
-  const nextSlotAt = remaining === 0 && recent.length > 0 ? recent[0] + GIFT_QUOTA_WINDOW_MS : null;
+  const oldestTs = recent.length > 0 ? recent[0] : recentEvents.length > 0 ? recentEvents[0].ts : null;
+  const nextSlotAt = remaining === 0 && oldestTs ? oldestTs + GIFT_QUOTA_WINDOW_MS : null;
   return {
     maxPerHour: MAX_GIFTS_PER_HOUR,
     sentInWindow,
     remaining,
     nextSlotAt,
     recentTimestamps: recent,
+    recentEvents,
+    recentTargetMap,
   };
 }
 
@@ -1303,6 +1314,7 @@ function buildSanitizedSnapshot(viewerId) {
             giftsSentInHour: giftQuota.sentInWindow,
             giftsRemaining: giftQuota.remaining,
             nextGiftSlotAt: giftQuota.nextSlotAt,
+            giftSentRecentTargets: Object.keys(giftQuota.recentTargetMap),
             giftSentTimestamps: giftQuota.recentTimestamps,
             mustChangePassword: Boolean(p.mustChangePassword),
           }
@@ -2113,7 +2125,7 @@ async function handleApi(req, res, url) {
       if (!senderUser) {
         return sendJson(res, 401, {
           ok: false,
-          error: 'Regístrate o ingresa primero para enviar hasta 5 cajas de regalo por hora.',
+          error: 'Regístrate o ingresa primero para enviar hasta 20 cajas de regalo cada 30 min (sin repetir persona).',
         });
       }
       if (senderUser.banned) {
@@ -2122,7 +2134,7 @@ async function handleApi(req, res, url) {
       if (!isParticipantApproved(senderUser)) {
         return sendJson(res, 403, {
           ok: false,
-          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás enviar hasta 5 cajas de regalo por hora.',
+          error: '⏳ Tu cuenta está pendiente de aprobación. En cuanto te aprueben podrás enviar hasta 20 cajas de regalo cada 30 min.',
         });
       }
 
@@ -2134,7 +2146,7 @@ async function handleApi(req, res, url) {
           ok: false,
           code: 'HOURLY_GIFT_LIMIT',
           nextGiftSlotAt: quota.nextSlotAt,
-          error: `⏳ Ya enviaste tus ${MAX_GIFTS_PER_HOUR} cajas de regalo de esta hora (${quota.sentInWindow}/${MAX_GIFTS_PER_HOUR}). Podrás enviar otra en ${waitMin} min 🎁`,
+          error: `⏳ Ya enviaste tus ${MAX_GIFTS_PER_HOUR} regalos de esta media hora (${quota.sentInWindow}/${MAX_GIFTS_PER_HOUR}). Podrás enviar otro en ${waitMin} min 🎁`,
         });
       }
 
@@ -2146,6 +2158,15 @@ async function handleApi(req, res, url) {
         return sendJson(res, 400, {
           ok: false,
           error: '🎁 No puedes enviarte regalos a tu propio árbol. ¡Elige el árbol de otro compañero del equipo!',
+        });
+      }
+      if (quota.recentTargetMap[target.id]) {
+        const prevTs = quota.recentTargetMap[target.id];
+        const waitMin = Math.max(1, Math.ceil((prevTs + GIFT_QUOTA_WINDOW_MS - nowMs) / 60000));
+        return sendJson(res, 400, {
+          ok: false,
+          code: 'DUPLICATE_RECIPIENT_IN_WINDOW',
+          error: `🎁 Ya le enviaste un regalo a ${target.name} en esta media hora. No puedes repetir a la misma persona: ¡elige a otro participante! (Disponible de nuevo en ${waitMin} min)`,
         });
       }
 
@@ -2168,6 +2189,7 @@ async function handleApi(req, res, url) {
 
       senderUser.giftsSentCount = (Number(senderUser.giftsSentCount) || 0) + 1;
       senderUser.giftSentTimestamps = [...quota.recentTimestamps, nowMs];
+      senderUser.giftSentEvents = [...quota.recentEvents, { ts: nowMs, targetId: target.id }];
       const afterQuota = getHourlyGiftQuota(senderUser, nowMs);
       target.gifts.push(gift);
       const earned = getGiftHeartValue(gift);

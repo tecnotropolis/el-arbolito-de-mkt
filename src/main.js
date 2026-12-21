@@ -340,7 +340,7 @@ function syncOwnStateFromCommunity() {
       sound.playElfDelivery();
       treeScene.triggerMagicWave();
       showToast(
-        '🎉 ¡Tu cuenta fue aprobada! Recibiste ❤️ +50 Corazones de bienvenida. Ya puedes decorar tu árbol, usar el Chat Grupal y enviar hasta 5 cajas de regalo por hora ✨',
+        '🎉 ¡Tu cuenta fue aprobada! Recibiste ❤️ +50 Corazones de bienvenida. Ya puedes decorar tu árbol, usar el Chat Grupal y enviar hasta 20 regalos cada 30 min (sin repetir persona) ✨',
         7500
       );
     } else if (community.viewerApprovalStatus === 'pending') {
@@ -391,6 +391,7 @@ function syncOwnStateFromCommunity() {
     const timestamps = Array.isArray(me.giftSentTimestamps)
       ? me.giftSentTimestamps.map((ts) => Number(ts)).filter((ts) => Number.isFinite(ts))
       : [];
+    const recentTargets = Array.isArray(me.giftSentRecentTargets) ? me.giftSentRecentTargets : [];
     heartsWallet = {
       balance: me.hearts,
       usedKrampus: Boolean(me.usedKrampus),
@@ -400,8 +401,9 @@ function syncOwnStateFromCommunity() {
       giftsRemaining:
         typeof me.giftsRemaining === 'number'
           ? me.giftsRemaining
-          : Math.max(0, 5 - timestamps.length),
+          : Math.max(0, 20 - timestamps.length),
       giftSentTimestamps: timestamps,
+      giftSentRecentTargets: recentTargets,
       nextGiftSlotAt: Number(me.nextGiftSlotAt) || null,
       history: Array.isArray(me.heartsHistory) ? me.heartsHistory : heartsWallet.history,
     };
@@ -410,8 +412,8 @@ function syncOwnStateFromCommunity() {
   updateGiftQuotaBanner();
 }
 
-const GIFT_HOURLY_LIMIT = 5;
-const GIFT_HOURLY_WINDOW_MS = 60 * 60 * 1000;
+const GIFT_HOURLY_LIMIT = 20;
+const GIFT_HOURLY_WINDOW_MS = 30 * 60 * 1000;
 
 function getClientHourlyGiftQuota() {
   const now = Date.now();
@@ -440,16 +442,23 @@ function updateGiftQuotaBanner() {
   if (!currentUser) {
     banner.className = 'gift-quota-banner';
     banner.innerHTML =
-      '🎁 Regístrate o ingresa para enviar hasta <strong>5 cajas de regalo por hora</strong> (Pequeño +10 ❤️ · Grande +20 ❤️)';
+      '🎁 Regístrate o ingresa para enviar hasta <strong>20 regalos cada 30 min</strong> (sin repetir persona · Pequeño +10 ❤️ · Grande +20 ❤️)';
     return;
   }
   const { remaining, waitMs } = getClientHourlyGiftQuota();
+  const visitor = typeof getActiveParticipant === 'function' ? getActiveParticipant() : null;
+  const recentTargets = Array.isArray(heartsWallet.giftSentRecentTargets) ? heartsWallet.giftSentRecentTargets : [];
+  if (visitor && visitor.id !== currentUser.id && recentTargets.includes(visitor.id)) {
+    banner.className = 'gift-quota-banner gift-quota-banner--empty';
+    banner.innerHTML = `⚠️ Ya le enviaste un regalo a <strong>${visitor.name}</strong> en esta media hora. No se puede repetir persona: ¡elige otro árbol! (Te quedan <strong>${remaining}/20</strong>)`;
+    return;
+  }
   if (remaining <= 0) {
     banner.className = 'gift-quota-banner gift-quota-banner--empty';
-    banner.innerHTML = `⏳ Ya enviaste tus <strong>5 de 5</strong> cajas de esta hora. Próxima caja disponible en <strong>${formatGiftCooldown(waitMs)}</strong> 🎁`;
+    banner.innerHTML = `⏳ Ya enviaste tus <strong>20 de 20</strong> regalos de esta media hora. Próximo regalo disponible en <strong>${formatGiftCooldown(waitMs)}</strong> 🎁`;
   } else {
     banner.className = 'gift-quota-banner';
-    banner.innerHTML = `🎁 Te quedan <strong>${remaining} de 5</strong> cajas de regalo en esta hora (Pequeño +10 ❤️ · Grande +20 ❤️)`;
+    banner.innerHTML = `🎁 Te quedan <strong>${remaining} de 20</strong> regalos en esta media hora (sin repetir persona · Pequeño +10 ❤️ · Grande +20 ❤️)`;
   }
 }
 
@@ -1702,7 +1711,7 @@ el.btnLeaveGift.addEventListener('click', () => {
   sound.playSoftClick();
   if (
     !ensureApprovedOrNotify(
-      'Inicia sesión o regístrate para enviar hasta 5 cajas de regalo por hora. Sin sesión solo puedes ver los árboles y cajas de regalo.'
+      'Inicia sesión o regístrate para enviar hasta 20 regalos cada 30 min (sin repetir persona). Sin sesión solo puedes ver los árboles y cajas de regalo.'
     )
   ) {
     return;
@@ -2045,14 +2054,14 @@ el.btnGiftSubmit.addEventListener('click', async () => {
   if (!el.giftStep2.reportValidity()) return;
 
   if (!currentUser?.id) {
-    openAuthModal('Regístrate o ingresa primero para enviar hasta 5 cajas de regalo por hora.');
+    openAuthModal('Regístrate o ingresa primero para enviar hasta 20 regalos cada 30 min (sin repetir persona).');
     return;
   }
 
   const quota = getClientHourlyGiftQuota();
   if (quota.remaining <= 0) {
     showToast(
-      `⏳ Ya enviaste tus 5 cajas de regalo de esta hora (5/5). Podrás enviar otra en ${formatGiftCooldown(quota.waitMs)} 🎁`,
+      `⏳ Ya enviaste tus 20 regalos de esta media hora (20/20). Podrás enviar otro en ${formatGiftCooldown(quota.waitMs)} 🎁`,
       5200
     );
     updateGiftQuotaBanner();
@@ -2061,6 +2070,15 @@ el.btnGiftSubmit.addEventListener('click', async () => {
 
   const visitor = getActiveParticipant();
   const targetId = visitor ? visitor.id : currentUser.id;
+  const recentTargets = Array.isArray(heartsWallet.giftSentRecentTargets) ? heartsWallet.giftSentRecentTargets : [];
+  if (visitor && visitor.id !== currentUser.id && recentTargets.includes(visitor.id)) {
+    showToast(
+      `🎁 Ya le enviaste un regalo a ${visitor.name} en esta media hora. No puedes repetir a la misma persona: ¡elige a otro participante!`,
+      5200
+    );
+    updateGiftQuotaBanner();
+    return;
+  }
 
   const newGift = {
     id: `gift-${Date.now()}`,
@@ -2096,12 +2114,19 @@ el.btnGiftSubmit.addEventListener('click', async () => {
     sound.playElfDelivery();
     const earned = res.earnedHearts || getGiftHeartValue(newGift);
     const left = typeof res.giftsRemaining === 'number' ? res.giftsRemaining : Math.max(0, quota.remaining - 1);
-    showToast(
-      visitor
-        ? `🎅 ¡Un duende dejó tu regalo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ · Te quedan ${left}/5 cajas esta hora ✨`
-        : `🎅 ¡Un duende colocó tu regalo (+${earned} ❤️)! Te quedan ${left}/5 cajas esta hora ✨`,
-      5400
-    );
+    if (res.sprintGiftRes?.awarded) {
+      showToast(
+        `🎉🎁🔥 ¡RETO COMPLETADO! Enviaste 20 regalos hoy (Puesto #${res.sprintGiftRes.rank}/10) y ganaste +${res.sprintGiftRes.reward} ❤️ Corazones ✨`,
+        7600
+      );
+    } else {
+      showToast(
+        visitor
+          ? `🎅 ¡Un duende dejó tu regalo en ${visitor.treeName}! ${visitor.name} ganó +${earned} ❤️ · Te quedan ${left}/20 regalos esta media hora ✨`
+          : `🎅 ¡Un duende colocó tu regalo (+${earned} ❤️)! Te quedan ${left}/20 regalos esta media hora ✨`,
+        5400
+      );
+    }
   } catch {
     showToast('Error de conexión al enviar tu regalo. Intenta nuevamente.', 4000);
   } finally {
