@@ -3,9 +3,9 @@
   "author": "Marlon Pérez Gómez",
   "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
   "license": "UNLICENSED",
-  "generatedAtUtc": "2026-12-19T23:02:05.299Z",
+  "generatedAtUtc": "2026-12-21T19:04:40.908Z",
   "fileCount": 253,
-  "masterSha256": "f6637db1708fbeda3529b7eafe4981bd9f758d2ac26768802cd7e773449fef54",
+  "masterSha256": "c7d49f6750721430c0ae12e10c52f524dff0f6713093c21c7899eaa09419a1e1",
   "files": {
     "COPYRIGHT.md": {
       "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
@@ -16,8 +16,8 @@
       "bytes": 789
     },
     "index.html": {
-      "sha256": "daa3ecd294c9981a6340f35a64d7032115ce01e3b3e8f7ae00e56e0c0559113d",
-      "bytes": 81768
+      "sha256": "22baed2cd6b1ccc0f4f3e4802b118865f2da67ec75e2cbea67be55a693473268",
+      "bytes": 81798
     },
     "package.json": {
       "sha256": "6a9c375c181708b58a00252e9de9ae5b45665a6e061b45e34740998f114287c3",
@@ -784,8 +784,8 @@
       "bytes": 1418
     },
     "server/index.js": {
-      "sha256": "5dd988fa7fb1b94ceefedb2afad91754f904316945ebe72a491580927c4ff540",
-      "bytes": 167079
+      "sha256": "750ea6563e111b04602e3b16a5c2b7528c217863318cac7cc0482fe5cdcc4946",
+      "bytes": 177637
     },
     "server/private-assets/heroes/.gitkeep": {
       "sha256": "33b6d9d939b5ee16c1863e3921d6251009489498a8828bb15fec44c863f075b7",
@@ -936,8 +936,8 @@
       "bytes": 18194
     },
     "src/main.js": {
-      "sha256": "7d578f68e3f6d79d1de1b25e78c3aa647aa8b0495c766b8f508035c32f5dd5a4",
-      "bytes": 178523
+      "sha256": "ab96eb0e1426edde3fe916b86397e262ad62edceb4786e3504a531d3f0bf6302",
+      "bytes": 178518
     },
     "src/scene/TreeScene.js": {
       "sha256": "fe7647dee03b50ee71e32e8bd9ed8a7e59ae0b166e4111ca91eabdd1a00c471a",
@@ -988,8 +988,8 @@
       "bytes": 1067
     },
     "src/styles/main.css": {
-      "sha256": "2e8b0cbf6a9d6074f8877741753a0eeefbae3ce28b3400e2eb6f1746c33dfe20",
-      "bytes": 141733
+      "sha256": "81ec4e5cafcc42dac49c559cb19137d560cf382ba8daf0305af52a37fc66695a",
+      "bytes": 142018
     },
     "src/ui/BattleMap3D.js": {
       "sha256": "395c83a66208d97e4e7f783298174ef3acbee99e92d447f3f14e10ce30b36b46",

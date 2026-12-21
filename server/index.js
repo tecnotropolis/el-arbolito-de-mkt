@@ -68,13 +68,147 @@ const GLOBAL_BONUSES = [
     label: '🎁❤️ Bono de 500 corazones por lastetasdetikttok (+500 ❤️)',
   },
 ];
-const LATEST_BONUS_NOTICE = {
-  id: 'notice_bonus_500_lastetasdetikttok_v5',
-  title: '🎁❤️ BONO DE 500 CORAZONES POR LASTETASDETIKTTOK',
-  message:
-    '🎉✨ ¡Bono de 500 corazones por lastetasdetikttok! Todos los participantes acaban de recibir +500 ❤️ Corazones de regalo. ¡Disfrútalos en Casas 3D, en "Vender Regalos" o en el nuevo Mapa de Batalla 3D! 🎄⚔️',
-  actionTab: 'houses',
+const CHRISTMAS_SPRINT_CONFIG = {
+  id: 'christmas_sprint_2026_12_21',
+  dayVet: '2026-12-21', // Hoy (Hora de Venezuela, UTC-4)
+  giftTarget: 20,
+  giftReward: 2000,
+  giftMaxWinners: 10,
+  conquestTarget: 10,
+  conquestReward: 1000,
+  conquestMaxWinners: 3,
 };
+
+const LATEST_BONUS_NOTICE = {
+  id: 'notice_christmas_sprint_2026_12_21_v6',
+  title: '🎄🔥 ¡QUEDAN POCOS DÍAS PARA NAVIDAD! · RETOS ESPECIALES (+3,000 ❤️)',
+  message:
+    '⏳ ¡Faltan solo 3 días para abrir los regalos (24 dic · 1:00 PM)! 🎁 RETO HOY: Envía 20 regalos a otros participantes y gana +2,000 ❤️ (primeros 10) · ⚔️ RETO BATALLA: Ataca y destruye 10 reinos y gana +1,000 ❤️ (primeros 3). ¡Corre por tu bono!',
+  actionTab: 'battle',
+};
+
+function getVetDateString(dateInput = Date.now()) {
+  const ms = typeof dateInput === 'number' ? dateInput : Date.parse(String(dateInput || ''));
+  const validMs = Number.isFinite(ms) ? ms : Date.now();
+  // Venezuela Time is UTC-4 (no DST)
+  const vet = new Date(validMs - 4 * 60 * 60 * 1000);
+  const y = vet.getUTCFullYear();
+  const m = String(vet.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(vet.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function ensureChristmasSprintState() {
+  if (!dbState.christmasSprint2026 || typeof dbState.christmasSprint2026 !== 'object') {
+    dbState.christmasSprint2026 = {
+      id: CHRISTMAS_SPRINT_CONFIG.id,
+      dayVet: CHRISTMAS_SPRINT_CONFIG.dayVet,
+      giftCounts: {},
+      giftWinners: [],
+      conquestCounts: {},
+      conquestWinners: [],
+      seededTodayGifts: false,
+    };
+  }
+  const s = dbState.christmasSprint2026;
+  if (!s.giftCounts || typeof s.giftCounts !== 'object') s.giftCounts = {};
+  if (!Array.isArray(s.giftWinners)) s.giftWinners = [];
+  if (!s.conquestCounts || typeof s.conquestCounts !== 'object') s.conquestCounts = {};
+  if (!Array.isArray(s.conquestWinners)) s.conquestWinners = [];
+  return s;
+}
+
+function recordChristmasSprintGift(senderUser, targetUser, nowIso) {
+  if (!senderUser || !targetUser || senderUser.id === targetUser.id) return null;
+  if (getVetDateString(nowIso) !== CHRISTMAS_SPRINT_CONFIG.dayVet) return null;
+
+  const sprint = ensureChristmasSprintState();
+  const count = (Number(sprint.giftCounts[senderUser.id]) || 0) + 1;
+  sprint.giftCounts[senderUser.id] = count;
+
+  const alreadyWon = sprint.giftWinners.some((w) => w.userId === senderUser.id);
+  if (!alreadyWon && count >= CHRISTMAS_SPRINT_CONFIG.giftTarget && sprint.giftWinners.length < CHRISTMAS_SPRINT_CONFIG.giftMaxWinners) {
+    const rank = sprint.giftWinners.length + 1;
+    const reward = CHRISTMAS_SPRINT_CONFIG.giftReward;
+    senderUser.hearts = (Number(senderUser.hearts) || 0) + reward;
+    senderUser.heartsHistory = Array.isArray(senderUser.heartsHistory) ? senderUser.heartsHistory : [];
+    senderUser.heartsHistory.unshift({
+      id: `h-sprint-gift-${Date.now()}`,
+      delta: reward,
+      label: `🎁🔥 ¡RETO DE 20 REGALOS COMPLETADO! (Puesto #${rank}/${CHRISTMAS_SPRINT_CONFIG.giftMaxWinners} · +${reward} ❤️)`,
+      createdAt: nowIso,
+    });
+    sprint.giftWinners.push({ userId: senderUser.id, name: senderUser.name, rank, at: nowIso });
+    const left = Math.max(0, CHRISTMAS_SPRINT_CONFIG.giftMaxWinners - sprint.giftWinners.length);
+    dbState.chat.unshift({
+      id: `chat-sprint-gift-${Date.now()}`,
+      type: 'system_notice',
+      authorId: 'system',
+      authorName: 'Mi Árbol de Navidad',
+      authorRole: 'system',
+      text: `🎉🎁🔥 ¡@${senderUser.name} completó el RETO DE 20 REGALOS HOY (Puesto #${rank} de ${CHRISTMAS_SPRINT_CONFIG.giftMaxWinners}) y ganó +${reward} ❤️ Corazones! ${left > 0 ? `Quedan ${left} cupos disponibles hoy.` : '¡Se agotaron los 10 cupos de este bono!'} 🎄✨`,
+      mentions: [senderUser.name],
+      createdAt: nowIso,
+    });
+    if (dbState.chat.length > 180) dbState.chat.length = 180;
+    return { awarded: true, rank, reward, count };
+  }
+  return { awarded: false, count };
+}
+
+function recordChristmasSprintConquest(attackerUser, destroyedCount, nowIso) {
+  const delta = Math.max(0, Math.floor(Number(destroyedCount) || 0));
+  if (!attackerUser || delta <= 0) return null;
+
+  const sprint = ensureChristmasSprintState();
+  const count = (Number(sprint.conquestCounts[attackerUser.id]) || 0) + delta;
+  sprint.conquestCounts[attackerUser.id] = count;
+
+  const alreadyWon = sprint.conquestWinners.some((w) => w.userId === attackerUser.id);
+  if (!alreadyWon && count >= CHRISTMAS_SPRINT_CONFIG.conquestTarget && sprint.conquestWinners.length < CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners) {
+    const rank = sprint.conquestWinners.length + 1;
+    const reward = CHRISTMAS_SPRINT_CONFIG.conquestReward;
+    attackerUser.hearts = (Number(attackerUser.hearts) || 0) + reward;
+    attackerUser.heartsHistory = Array.isArray(attackerUser.heartsHistory) ? attackerUser.heartsHistory : [];
+    attackerUser.heartsHistory.unshift({
+      id: `h-sprint-conq-${Date.now()}`,
+      delta: reward,
+      label: `⚔️👑 ¡RETO DE 10 REINOS DESTRUIDOS! (Puesto #${rank}/${CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners} · +${reward} ❤️)`,
+      createdAt: nowIso,
+    });
+    sprint.conquestWinners.push({ userId: attackerUser.id, name: attackerUser.name, rank, at: nowIso });
+    const left = Math.max(0, CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners - sprint.conquestWinners.length);
+    dbState.chat.unshift({
+      id: `chat-sprint-conq-${Date.now()}`,
+      type: 'system_notice',
+      authorId: 'system',
+      authorName: 'Mi Árbol de Navidad',
+      authorRole: 'system',
+      text: `⚔️🔥👑 ¡@${attackerUser.name} destruyó 10 reinos en Battle (Puesto #${rank} de ${CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners}) y ganó +${reward} ❤️ Corazones! ${left > 0 ? `Quedan ${left} cupos disponibles.` : '¡Se completaron los 3 puestos de conquistadores!'} 🏰💥`,
+      mentions: [attackerUser.name],
+      createdAt: nowIso,
+    });
+    if (dbState.chat.length > 180) dbState.chat.length = 180;
+    return { awarded: true, rank, reward, count };
+  }
+  return { awarded: false, count };
+}
+
+function buildDynamicBonusNotice(viewer) {
+  const sprint = ensureChristmasSprintState();
+  const giftLeft = Math.max(0, CHRISTMAS_SPRINT_CONFIG.giftMaxWinners - sprint.giftWinners.length);
+  const conqLeft = Math.max(0, CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners - sprint.conquestWinners.length);
+  const myGifts = viewer ? Number(sprint.giftCounts[viewer.id]) || 0 : 0;
+  const myConquests = viewer ? Number(sprint.conquestCounts[viewer.id]) || 0 : 0;
+  const progressSuffix = viewer
+    ? ` · Tu avance: 🎁 ${myGifts}/20 regalos hoy | ⚔️ ${myConquests}/10 reinos destruidos.`
+    : '';
+  return {
+    ...LATEST_BONUS_NOTICE,
+    message: `⏳ ¡Quedan pocos días para Navidad (apertura 24 dic · 1:00 PM)! 🎁 Envía hoy 20 regalos a otros participantes → +2,000 ❤️ (${giftLeft}/${CHRISTMAS_SPRINT_CONFIG.giftMaxWinners} cupos). ⚔️ Ataca y destruye 10 reinos → +1,000 ❤️ (${conqLeft}/${CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners} cupos).${progressSuffix}`,
+  };
+}
+
 const MAX_GIFTS_PER_HOUR = 5;
 const GIFT_QUOTA_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
 const KRAMPUS_PRICE = 500;
@@ -578,6 +712,37 @@ async function loadInitialDb() {
         await persistDbAtomic();
       }
 
+      // One-time system announcement for Christmas Countdown & Live Challenges (20 Gifts +2000 ❤️ / 10 Kingdoms +1000 ❤️)
+      const sprint = ensureChristmasSprintState();
+      if (!sprint.seededTodayGifts) {
+        for (const p of dbState.participants) {
+          for (const g of Array.isArray(p.gifts) ? p.gifts : []) {
+            if (g.senderId && g.senderId !== p.id && getVetDateString(g.createdAt) === CHRISTMAS_SPRINT_CONFIG.dayVet) {
+              sprint.giftCounts[g.senderId] = (Number(sprint.giftCounts[g.senderId]) || 0) + 1;
+            }
+          }
+        }
+        sprint.seededTodayGifts = true;
+        await persistDbAtomic();
+      }
+      if (!dbState.announcementsSent.christmas_sprint_2026_12_21) {
+        dbState.announcementsSent.christmas_sprint_2026_12_21 = nowIso;
+        dbState.version += 1;
+        dbState.updatedAt = nowIso;
+        dbState.chat.unshift({
+          id: `chat-sprint-announce-${Date.now()}`,
+          type: 'system_notice',
+          authorId: 'system',
+          authorName: 'Mi Árbol de Navidad',
+          authorRole: 'system',
+          text: '🎄✨ ¡QUEDAN POCOS DÍAS PARA NAVIDAD! (Apertura de regalos: 24 dic · 1:00 PM VET) 🔥 RETOS ESPECIALES ACTIVOS AHORA MISMO: 🎁 Quien envíe HOY 20 regalos a otros participantes recibe +2,000 ❤️ Corazones (solo los primeros 10 en lograrlo). ⚔️ Quien ataque y destruya 10 reinos en Battle recibe +1,000 ❤️ Corazones (solo los primeros 3 en lograrlo). ¡El bono se acredita automáticamente al completar cada reto! 🚀🎅',
+          mentions: [],
+          createdAt: nowIso,
+        });
+        if (dbState.chat.length > 180) dbState.chat.length = 180;
+        await persistDbAtomic();
+      }
+
       // Silent, idempotent private heart adjustments ONLY for exclusive owner account (never announced publicly!)
       let adminAdjusted = false;
       for (const p of dbState.participants) {
@@ -624,6 +789,18 @@ async function loadInitialDb() {
             p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
             p.heartsHistory.unshift({
               id: `h-adj1000-${Date.now()}`,
+              delta: 1000,
+              label: '✨ Recarga especial de Corazones (+1000 ❤️)',
+              createdAt: nowIso,
+            });
+            adminAdjusted = true;
+          }
+          if (!p.appliedBonuses.admin_private_1000_v5) {
+            p.hearts = (Number(p.hearts) || 0) + 1000;
+            p.appliedBonuses.admin_private_1000_v5 = nowIso;
+            p.heartsHistory = Array.isArray(p.heartsHistory) ? p.heartsHistory : [];
+            p.heartsHistory.unshift({
+              id: `h-adj1000v5-${Date.now()}`,
               delta: 1000,
               label: '✨ Recarga especial de Corazones (+1000 ❤️)',
               createdAt: nowIso,
@@ -1178,6 +1355,24 @@ function buildSanitizedSnapshot(viewerId) {
     ? dbState.participants.filter((p) => !p.banned && !isEmailAdmin(p.email) && p.approvalStatus === 'pending').length
     : 0;
 
+  const sprint = ensureChristmasSprintState();
+  const christmasSprint = {
+    id: CHRISTMAS_SPRINT_CONFIG.id,
+    dayVet: CHRISTMAS_SPRINT_CONFIG.dayVet,
+    giftTarget: CHRISTMAS_SPRINT_CONFIG.giftTarget,
+    giftReward: CHRISTMAS_SPRINT_CONFIG.giftReward,
+    giftMaxWinners: CHRISTMAS_SPRINT_CONFIG.giftMaxWinners,
+    giftWinnersCount: sprint.giftWinners.length,
+    giftSlotsLeft: Math.max(0, CHRISTMAS_SPRINT_CONFIG.giftMaxWinners - sprint.giftWinners.length),
+    conquestTarget: CHRISTMAS_SPRINT_CONFIG.conquestTarget,
+    conquestReward: CHRISTMAS_SPRINT_CONFIG.conquestReward,
+    conquestMaxWinners: CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners,
+    conquestWinnersCount: sprint.conquestWinners.length,
+    conquestSlotsLeft: Math.max(0, CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners - sprint.conquestWinners.length),
+    myGiftsToday: viewer ? Number(sprint.giftCounts[viewer.id]) || 0 : 0,
+    myConquests: viewer ? Number(sprint.conquestCounts[viewer.id]) || 0 : 0,
+  };
+
   return {
     ok: true,
     version: dbState.version,
@@ -1190,7 +1385,8 @@ function buildSanitizedSnapshot(viewerId) {
     maxGiftsPerUser: MAX_GIFTS_PER_HOUR,
     giftQuotaWindowMs: GIFT_QUOTA_WINDOW_MS,
     gardenCooldownMs: GARDEN_COOLDOWN_MS,
-    latestBonusNotice: LATEST_BONUS_NOTICE,
+    latestBonusNotice: buildDynamicBonusNotice(viewer),
+    christmasSprint,
     onlineClients: Math.max(1, sseClients.size),
     viewerBanned: Boolean(viewer?.banned),
     viewerApprovalStatus: isAdmin ? 'approved' : isPendingViewer ? 'pending' : isApprovedViewer ? 'approved' : 'guest',
@@ -1984,11 +2180,14 @@ async function handleApi(req, res, url) {
         createdAt: gift.createdAt,
       });
 
+      const sprintGiftRes = recordChristmasSprintGift(senderUser, target, gift.createdAt);
+
       notifyAllClients('gift_added', { targetId: target.id, giftId: gift.id });
       sendJson(res, 200, {
         ok: true,
         earnedHearts: earned,
         giftId: gift.id,
+        sprintGiftRes,
         giftsSentCount: senderUser.giftsSentCount,
         giftsSentInHour: afterQuota.sentInWindow,
         giftsRemaining: afterQuota.remaining,
@@ -2870,6 +3069,7 @@ async function handleApi(req, res, url) {
       const hpDamage = attackerWon
         ? Math.min(55, Math.max(25, Math.round((25 + (finalAtkScore - finalDefScore) * 0.25) * wallDamageMult)))
         : Math.min(18, Math.max(5, Math.round(finalAtkScore * 0.16 * wallDamageMult)));
+      const territoryHpWasAlive = defBattle.territoryHp > 0;
       defBattle.territoryHp = Math.max(0, defBattle.territoryHp - hpDamage);
 
       // If the territory loses its ENTIRE health bar (0% HP), the tree loses ALL customizations
@@ -2881,6 +3081,9 @@ async function handleApi(req, res, url) {
       }
 
       const nowIso = new Date().toISOString();
+      if (territoryHpWasAlive && defBattle.territoryHp === 0) {
+        recordChristmasSprintConquest(attacker, 1, nowIso);
+      }
       let lootHearts = 0;
       const totalEnemiesDestroyed =
         destroyedAA +
@@ -3229,6 +3432,9 @@ async function handleApi(req, res, url) {
         label: `👑🔥 Invocaste al JEFE SUPREMO (destruiste ${destroyedNames.length} reinos, robaste ${totalStolenGifts} 🎁)`,
         createdAt: nowIso,
       });
+      if (destroyedNames.length > 0) {
+        recordChristmasSprintConquest(attacker, destroyedNames.length, nowIso);
+      }
       if (stolenHearts > 0) {
         attacker.heartsHistory.unshift({
           id: `h-jefe-supremo-loot-${Date.now()}`,
@@ -3569,6 +3775,7 @@ async function handleApi(req, res, url) {
             createdAt: nowIso,
           });
         }
+        recordChristmasSprintGift(buyer, recipient, nowIso);
         notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
       } else {
         buyer.inventoryGifts = Array.isArray(buyer.inventoryGifts) ? buyer.inventoryGifts : [];
@@ -3665,6 +3872,7 @@ async function handleApi(req, res, url) {
         });
       }
 
+      recordChristmasSprintGift(owner, recipient, nowIso);
       notifyAllClients('gift_added', { recipientId: recipient.id, giftId: deliveredGift.id });
       sendJson(res, 200, {
         ok: true,

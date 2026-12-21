@@ -4041,7 +4041,7 @@ el.btnCloseMegaBanner?.addEventListener('click', () => {
 el.btnMegaOpenHouses?.addEventListener('click', () => {
   sound.playSoftClick();
   if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
-  openShopToCategory('houses');
+  openDrawer('community');
 });
 
 el.btnMegaOpenMarket?.addEventListener('click', () => {

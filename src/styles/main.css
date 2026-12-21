@@ -5511,6 +5511,20 @@ dialog.modal.modal--battle {
 .mega-update-btn--accent:hover {
   background: linear-gradient(135deg, #ffecb0, #e69a2c);
 }
+@media (max-width: 680px) {
+  .mega-update-banner {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    padding: 10px 12px;
+  }
+  .mega-update-banner__text {
+    font-size: 0.76rem;
+    margin-bottom: 8px;
+  }
+}
 
 /* Shop & Armory Realistic Artwork Thumbnails */
 .shop-item__thumb {
