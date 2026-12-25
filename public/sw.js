@@ -1,9 +1,10 @@
-const CACHE_NAME = 'mi-arbol-navidad-v2026-47';
+const CACHE_NAME = 'mi-arbol-navidad-v2026-48';
 const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
+  './assets/pikachu_navidad.jpg',
   './scenes/sunset_snow.jpg',
   './scenes/velada.jpg',
   './scenes/nordic.jpg',
@@ -54,6 +55,25 @@ self.addEventListener('message', (event) => {
         .then(() => self.skipWaiting())
     );
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'OPEN_MY_GIFTS' });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./');
+      }
+      return undefined;
+    })
+  );
 });
 
 // Network-first strategy: every deploy updates Web + Android + iPhone apps automatically!

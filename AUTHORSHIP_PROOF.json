@@ -3,9 +3,9 @@
   "author": "Marlon Pérez Gómez",
   "copyright": "© 2026 Marlon Pérez Gómez. Todos los derechos reservados.",
   "license": "UNLICENSED",
-  "generatedAtUtc": "2026-12-21T19:24:32.384Z",
+  "generatedAtUtc": "2026-12-25T20:52:42.598Z",
   "fileCount": 253,
-  "masterSha256": "23315e86c666d736311d8a04ea10072dca1b5d5a4637952cf3dfc3785d31e5ec",
+  "masterSha256": "f18f3edfe2db7345865cadc3d30490361a825ed40f22e86b44beeac8fafe573b",
   "files": {
     "COPYRIGHT.md": {
       "sha256": "5286be58c97e2a3a63ae00b3775b145ebf2cd5b16988a7c9e87c52f705f4c66c",
@@ -16,8 +16,8 @@
       "bytes": 789
     },
     "index.html": {
-      "sha256": "6d9c603e9232ab240386511c0bf2eb192cf4d1b0f02fb3b7ae122f3032ce5b9c",
-      "bytes": 81895
+      "sha256": "d5bd90275ff911019a5b5dea6acc902d81a7a5d62d5f120788e46c90a4914066",
+      "bytes": 82014
     },
     "package.json": {
       "sha256": "6a9c375c181708b58a00252e9de9ae5b45665a6e061b45e34740998f114287c3",
@@ -784,8 +784,8 @@
       "bytes": 1418
     },
     "server/index.js": {
-      "sha256": "761f33cbbc44499d84940da6685fb8201e70c80a3d0770392e00cabdb2c36851",
-      "bytes": 178978
+      "sha256": "6951cf80384589bb74e9e44e507aa5267fac64a33a53d3a548391a2002f1b44e",
+      "bytes": 181503
     },
     "server/private-assets/heroes/.gitkeep": {
       "sha256": "33b6d9d939b5ee16c1863e3921d6251009489498a8828bb15fec44c863f075b7",
@@ -936,8 +936,8 @@
       "bytes": 18194
     },
     "src/main.js": {
-      "sha256": "c0dc4a949225c687ce056eea1de29bfbceb0c2040ad44d5b203d1e168c73c863",
-      "bytes": 180082
+      "sha256": "8723359b99df0d94ea21796ba3f51ae0d59d65e899299f632ed202a78c821759",
+      "bytes": 184881
     },
     "src/scene/TreeScene.js": {
       "sha256": "fe7647dee03b50ee71e32e8bd9ed8a7e59ae0b166e4111ca91eabdd1a00c471a",

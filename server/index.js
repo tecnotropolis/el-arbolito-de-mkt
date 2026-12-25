@@ -67,6 +67,11 @@ const GLOBAL_BONUSES = [
     amount: 500,
     label: '🎁❤️ Bono de 500 corazones por lastetasdetikttok (+500 ❤️)',
   },
+  {
+    id: 'bonus_3000_nochebuena_v5',
+    amount: 3000,
+    label: '🎄❤️ ¡Regalo de Nochebuena para todos! (+3,000 ❤️)',
+  },
 ];
 const CHRISTMAS_SPRINT_CONFIG = {
   id: 'christmas_sprint_2026_12_21',
@@ -80,11 +85,14 @@ const CHRISTMAS_SPRINT_CONFIG = {
 };
 
 const LATEST_BONUS_NOTICE = {
-  id: 'notice_christmas_sprint_2026_12_21_v6',
-  title: '🎄🔥 ¡QUEDAN POCOS DÍAS PARA NAVIDAD! · RETOS ESPECIALES (+3,000 ❤️)',
+  id: 'notice_open_gifts_navidad_2026_v7',
+  title: '🎄🎁 ¡FELIZ NAVIDAD! YA PUEDES ABRIR TUS REGALOS (+3,000 ❤️)',
   message:
-    '⏳ ¡Faltan solo 3 días para abrir los regalos (24 dic · 1:00 PM)! 🎁 RETO HOY: Envía 20 regalos a otros participantes y gana +2,000 ❤️ (primeros 10) · ⚔️ RETO BATALLA: Ataca y destruye 10 reinos y gana +1,000 ❤️ (primeros 3). ¡Corre por tu bono!',
-  actionTab: 'battle',
+    '✨ ¡Llegó el momento más esperado! Ya puedes abrir TODOS los regalos bajo tu árbol 🎁. Además, recibiste +3,000 ❤️ Corazones de regalo por Nochebuena y tienes un regalo sorpresa especial esperando al pie de tu árbol. ¡Toca tus cajas ahora!',
+  pushTitle: '🎄🎁 ¡Ya puedes abrir tus regalos!',
+  pushBody:
+    '¡Feliz Navidad! Ya están abiertos los regalos bajo tu árbol, recibiste +3,000 ❤️ de regalo por Nochebuena y tienes una sorpresa especial esperándote. ¡Entra ahora!',
+  actionTab: 'gifts',
 };
 
 function getVetDateString(dateInput = Date.now()) {
@@ -195,17 +203,16 @@ function recordChristmasSprintConquest(attackerUser, destroyedCount, nowIso) {
 }
 
 function buildDynamicBonusNotice(viewer) {
-  const sprint = ensureChristmasSprintState();
-  const giftLeft = Math.max(0, CHRISTMAS_SPRINT_CONFIG.giftMaxWinners - sprint.giftWinners.length);
-  const conqLeft = Math.max(0, CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners - sprint.conquestWinners.length);
-  const myGifts = viewer ? Number(sprint.giftCounts[viewer.id]) || 0 : 0;
-  const myConquests = viewer ? Number(sprint.conquestCounts[viewer.id]) || 0 : 0;
-  const progressSuffix = viewer
-    ? ` · Tu avance: 🎁 ${myGifts}/20 regalos hoy | ⚔️ ${myConquests}/10 reinos destruidos.`
-    : '';
+  const myGiftCount = viewer && Array.isArray(viewer.gifts) ? viewer.gifts.length : 0;
+  const giftSummary = viewer
+    ? myGiftCount > 0
+      ? `🎁 Tienes ${myGiftCount} regalo${myGiftCount === 1 ? '' : 's'} listo${myGiftCount === 1 ? '' : 's'} para abrir bajo tu árbol.`
+      : '🎁 ¡Entra a tu árbol y revisa tus regalos de Navidad!'
+    : '🎁 ¡Inicia sesión o toca tu árbol para abrir TODOS tus regalos de Navidad!';
   return {
     ...LATEST_BONUS_NOTICE,
-    message: `⏳ ¡Quedan pocos días para Navidad (apertura 24 dic · 1:00 PM)! 🎁 Envía hoy 20 regalos a otros participantes → +2,000 ❤️ (${giftLeft}/${CHRISTMAS_SPRINT_CONFIG.giftMaxWinners} cupos). ⚔️ Ataca y destruye 10 reinos → +1,000 ❤️ (${conqLeft}/${CHRISTMAS_SPRINT_CONFIG.conquestMaxWinners} cupos).${progressSuffix}`,
+    giftCount: myGiftCount,
+    message: `✨ ¡Feliz Navidad! Ya puedes abrir TODOS tus regalos 🎄. ${giftSummary} Además, recibiste +3,000 ❤️ Corazones de regalo por Nochebuena y un regalo sorpresa muy especial bajo tu árbol. ¡Toca tus cajas ahora! ⚡🎅`,
   };
 }
 
@@ -683,13 +690,15 @@ async function loadInitialDb() {
       if (totalBonusGrants > 0) {
         dbState.version += 1;
         dbState.updatedAt = nowIso;
-        const msgText = newlyAppliedBonusIds.has('bonus_500_lastetasdetikttok_v4')
-          ? '🎁❤️✨ ¡BONO DE 500 CORAZONES POR LASTETASDETIKTTOK! Todos los participantes acaban de recibir un bono especial de +500 Corazones ❤️. ¡Úsalos en Casas 3D, en "Vender Regalos" o en el nuevo Mapa de Batalla 3D! 🎄⚔️'
-          : newlyAppliedBonusIds.has('bonus_200_dia_del_popo_v3')
-            ? '💩🎁✨ ¡FELIZ DÍA DEL POPÓ! Todos los participantes recibieron un regalo especial de +200 Corazones ❤️. ¡Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 HORA y ya están a la venta las nuevas Estrellas 3D en la Tienda y en Decorar! ⭐🎄'
-            : newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
-              ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
-              : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
+        const msgText = newlyAppliedBonusIds.has('bonus_3000_nochebuena_v5')
+          ? '🎄🎁❤️ ¡FELIZ NAVIDAD Y FELIZ NOCHEBUENA! ¡YA PUEDEN ABRIR TODOS SUS REGALOS bajo el árbol! Además, TODOS los participantes acaban de recibir +3,000 Corazones ❤️ de regalo por Nochebuena y un regalo sorpresa especial esperando al pie de su árbol. ¡Toca tus cajas de regalo ahora! ✨🎅⚡'
+          : newlyAppliedBonusIds.has('bonus_500_lastetasdetikttok_v4')
+            ? '🎁❤️✨ ¡BONO DE 500 CORAZONES POR LASTETASDETIKTTOK! Todos los participantes acaban de recibir un bono especial de +500 Corazones ❤️. ¡Úsalos en Casas 3D, en "Vender Regalos" o en el nuevo Mapa de Batalla 3D! 🎄⚔️'
+            : newlyAppliedBonusIds.has('bonus_200_dia_del_popo_v3')
+              ? '💩🎁✨ ¡FELIZ DÍA DEL POPÓ! Todos los participantes recibieron un regalo especial de +200 Corazones ❤️. ¡Además, el Jardín de Popó ahora genera +100 ❤️ cada 1 HORA y ya están a la venta las nuevas Estrellas 3D en la Tienda y en Decorar! ⭐🎄'
+              : newlyAppliedBonusIds.has('bonus_100_lords_battle_v2')
+                ? '⚔️👑 ¡NUEVO BONUS LORDS BATTLE (+100 ❤️)! Cada participante recibió +100 Corazones extra y se estrenó el nuevo Mapa de Reinos y Asedios estilo Lords Mobile. ¡A conquistar territorios! 🔥🏰'
+                : '🎉❤️ ¡BONUS NAVIDEÑO PARA TODOS! Cada participante recibió +100 Corazones de regalo. ¡A decorar y batallar! 🎄⚔️';
         dbState.chat.unshift({
           id: `chat-bonus-${Date.now()}`,
           type: 'system_notice',
@@ -751,6 +760,54 @@ async function loadInitialDb() {
           createdAt: nowIso,
         });
         if (dbState.chat.length > 180) dbState.chat.length = 180;
+        await persistDbAtomic();
+      }
+
+      // Idempotent one-time Christmas Eve special Pikachu gift from Marlitosea to ALL participants (preserves stealth admin)
+      if (!dbState.announcementsSent.admin_pikachu_gift_2026_12_25) {
+        const adminSender =
+          dbState.participants.find((p) => isUserAdmin(p)) || {
+            id: 'usr-1797447058275-b3ax',
+            name: 'Marlitosea',
+          };
+        let deliveredCount = 0;
+        for (const p of dbState.participants) {
+          if (p.banned) continue;
+          p.gifts = Array.isArray(p.gifts) ? p.gifts : [];
+          const alreadyHasGift = p.gifts.some((g) => String(g?.id || '').startsWith('gift-admin-pikachu-2026-'));
+          if (alreadyHasGift) continue;
+          p.gifts.push({
+            id: `gift-admin-pikachu-2026-${p.id}`,
+            senderId: adminSender.id,
+            sender: adminSender.name || 'Marlitosea',
+            category: 'gratitude',
+            message: 'te quiero mucho marico el que lo lea a colmillo regalado ni que le corten el pelo',
+            shape: 'hatbox',
+            material: 'glossy',
+            color: 'mustard',
+            ribbon: 'sealing_red',
+            size: 'large',
+            attachments: [
+              {
+                id: `att-pikachu-2026-${p.id}`,
+                kind: 'photo',
+                sourceType: 'url',
+                name: 'Pikachu Navideño ⚡🎄',
+                url: './assets/pikachu_navidad.jpg',
+                presetId: '',
+              },
+            ],
+            reactions: {},
+            createdAt: nowIso,
+          });
+          deliveredCount += 1;
+        }
+        dbState.announcementsSent.admin_pikachu_gift_2026_12_25 = nowIso;
+        if (deliveredCount > 0) {
+          dbState.version += 1;
+          dbState.updatedAt = nowIso;
+          console.log(`[server] Delivered special Christmas Pikachu gift from ${adminSender.name} to ${deliveredCount} participants`);
+        }
         await persistDbAtomic();
       }
 

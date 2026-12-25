@@ -227,6 +227,7 @@ const el = {
   megaUpdateBannerText: document.getElementById('mega-update-banner-text'),
   btnCloseMegaBanner: document.getElementById('btn-close-mega-banner'),
   btnMegaOpenHouses: document.getElementById('btn-mega-open-houses'),
+  btnMegaEnablePush: document.getElementById('btn-mega-enable-push'),
   btnMegaOpenMarket: document.getElementById('btn-mega-open-market'),
   btnMegaOpenBattle: document.getElementById('btn-mega-open-battle'),
 
@@ -4035,8 +4036,113 @@ function openShopToCategory(catId = 'all') {
   openDrawer('shop');
 }
 
+function syncMobilePushButton() {
+  if (!el.btnMegaEnablePush) return;
+  const supported = typeof window !== 'undefined' && 'Notification' in window;
+  if (!supported || Notification.permission !== 'default') {
+    el.btnMegaEnablePush.hidden = true;
+    return;
+  }
+  el.btnMegaEnablePush.hidden = false;
+}
+
+async function fireMobileGiftNotification(notice, { force = false } = {}) {
+  if (!notice?.id) return false;
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+
+  const sentKey = `mi_arbol_os_notified_${notice.id}`;
+  if (!force) {
+    try {
+      if (localStorage.getItem(sentKey)) return false;
+    } catch {
+      // ignore
+    }
+  }
+
+  const title = notice.pushTitle || '🎄🎁 ¡Ya puedes abrir tus regalos!';
+  const body =
+    notice.pushBody ||
+    notice.message ||
+    '¡Feliz Navidad! Ya puedes abrir los regalos bajo tu árbol y recibiste +3,000 ❤️ de regalo por Nochebuena.';
+  const options = {
+    body,
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    image: './assets/pikachu_navidad.jpg',
+    tag: notice.id,
+    renotify: true,
+    vibrate: [200, 100, 200, 100, 250],
+    data: { url: './', action: 'open_gifts' },
+  };
+
+  try {
+    localStorage.setItem(sentKey, String(Date.now()));
+  } catch {
+    // ignore
+  }
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, options);
+        return true;
+      }
+    }
+  } catch {
+    // fallback to window Notification
+  }
+
+  try {
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      focusAndOpenMyGifts();
+      n.close();
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function focusAndOpenMyGifts() {
+  closeDrawers(true);
+  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
+  if (!currentUser) {
+    openAuthModal('🎄 ¡Ya puedes abrir tus regalos! Inicia sesión para abrir las cajas de tu árbol y ver tus +3,000 ❤️ de Nochebuena.');
+    return;
+  }
+  visitingParticipantId = null;
+  syncOwnStateFromCommunity();
+  treeScene.updateTree(state.tree);
+  treeScene.updateGifts(state.gifts);
+  treeScene.triggerMagicWave();
+  updateCopyAndSummary();
+
+  const myGifts = Array.isArray(state.gifts) ? state.gifts : [];
+  if (myGifts.length === 0) {
+    showToast('🎄 Aún no tienes cajas bajo tu árbol, pero ya tienes +3,000 ❤️ de Nochebuena en tu saldo.', 5500);
+    return;
+  }
+  const specialGift =
+    myGifts.find((g) => String(g?.id || '').startsWith('gift-admin-pikachu-2026-')) ||
+    myGifts[myGifts.length - 1];
+  if (specialGift && !specialGift.isLocked) {
+    openGiftCard(specialGift, { forceAnonymousSender: false });
+    showToast(`🎁 ¡Tienes ${myGifts.length} regalo${myGifts.length === 1 ? '' : 's'} abiertos! Toca cada caja bajo tu árbol para descubrirlos todos ✨`, 6000);
+  } else {
+    showToast('🎁 ¡Toca cualquier caja de regalo al pie de tu árbol para abrirla!', 5200);
+  }
+}
+
 function showMegaUpdateBannerIfNeeded(notice) {
   if (!notice?.id || !el.megaUpdateBanner || !el.megaUpdateBannerText) return;
+  // Trigger native mobile/browser notification automatically if permission is already granted
+  fireMobileGiftNotification(notice).catch(() => {});
+  syncMobilePushButton();
+
   const dismissedKey = `mi_arbol_dismissed_notice_${notice.id}`;
   try {
     if (localStorage.getItem(dismissedKey)) return;
@@ -4065,9 +4171,49 @@ el.btnCloseMegaBanner?.addEventListener('click', () => {
 
 el.btnMegaOpenHouses?.addEventListener('click', () => {
   sound.playSoftClick();
-  if (el.megaUpdateBanner) el.megaUpdateBanner.hidden = true;
-  openDrawer('community');
+  focusAndOpenMyGifts();
 });
+
+el.btnMegaEnablePush?.addEventListener('click', async () => {
+  sound.playSoftClick();
+  if (!('Notification' in window)) {
+    showToast('🔔 Tu navegador no soporta notificaciones nativas, pero ya puedes abrir tus regalos aquí mismo 🎁', 5000);
+    syncMobilePushButton();
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    syncMobilePushButton();
+    if (permission === 'granted') {
+      const ok = await fireMobileGiftNotification(
+        community.latestBonusNotice || {
+          id: 'notice_open_gifts_navidad_2026_v7',
+          pushTitle: '🎄🎁 ¡Ya puedes abrir tus regalos!',
+          pushBody: '¡Feliz Navidad! Ya puedes abrir todos los regalos bajo tu árbol y recibiste +3,000 ❤️ de regalo por Nochebuena.',
+        },
+        { force: true }
+      );
+      showToast(
+        ok
+          ? '🔔 ¡Notificación enviada a tu celular! Ya puedes abrir tus regalos 🎁✨'
+          : '✅ ¡Avisos activados! Ya puedes abrir todos tus regalos bajo el árbol 🎁',
+        5500
+      );
+    } else {
+      showToast('ℹ️ Puedes activar las notificaciones luego en los ajustes de tu navegador. ¡Ya puedes abrir tus regalos! 🎁', 5200);
+    }
+  } catch {
+    syncMobilePushButton();
+  }
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'OPEN_MY_GIFTS') {
+      focusAndOpenMyGifts();
+    }
+  });
+}
 
 el.btnMegaOpenMarket?.addEventListener('click', () => {
   sound.playSoftClick();
